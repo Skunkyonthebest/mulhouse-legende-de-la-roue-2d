@@ -1,0 +1,266 @@
+// HUD Arcade inspiré de mockup-gameplay.png :
+// 1P, portraits des 3 chats + PV individuels, arme dorsale + munitions, jauge statique,
+// titre de mission, score et flèche rouge clignotante « GO! -> ».
+
+import { VIEW_W } from '../core/camera2d.js';
+import { CATS_CONFIG } from '../player/catsConfig.js';
+
+export class ArcadeHUD {
+  constructor() {
+    this.goArrowTimer = 0;
+    this.portraitZones = []; // Zones cliquables/tactiles pour switcher de chat directement sur le HUD
+  }
+
+  triggerGoArrow(duration = 3.2) {
+    this.goArrowTimer = duration;
+  }
+
+  update(dt) {
+    if (this.goArrowTimer > 0) {
+      this.goArrowTimer -= dt;
+    }
+  }
+
+  render(ctx, game) {
+    const { player, assets } = game;
+    this.portraitZones = [];
+
+    // --- HAUT GAUCHE : 1P + Portraits des 3 chats ---
+    ctx.fillStyle = 'rgba(14, 16, 30, 0.85)';
+    ctx.fillRect(6, 5, 162, 34);
+    ctx.strokeStyle = '#90a4ae';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(6.5, 5.5, 161, 33);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('1P', 10, 21);
+
+    for (let i = 0; i < 3; i++) {
+      const cfg = CATS_CONFIG[i];
+      const st = player.team[i];
+      const active = i === player.activeIndex;
+      const px = 28 + i * 28;
+      const py = 8;
+
+      this.portraitZones.push({ x: px, y: py, w: 24, h: 28, index: i });
+
+      // Cadre portrait
+      ctx.fillStyle = active ? '#263238' : '#121520';
+      ctx.fillRect(px, py, 24, 22);
+      ctx.strokeStyle = active ? '#ffca28' : '#546e7a';
+      ctx.lineWidth = active ? 2 : 1;
+      ctx.strokeRect(px + 0.5, py + 0.5, 23, 21);
+
+      const pImg = assets.get(cfg.sprites.portrait);
+      if (pImg) {
+        ctx.save();
+        if (st.stunTimer > 0) ctx.globalAlpha = 0.35;
+        ctx.drawImage(pImg, px + 1, py + 1, 22, 20);
+        ctx.restore();
+      }
+
+      // Numéro de touche
+      ctx.fillStyle = active ? '#ffca28' : '#b0bec5';
+      ctx.font = 'bold 7px monospace';
+      ctx.fillText(cfg.keyLabel, px + 2, py + 8);
+
+      // Cooldown si sonné
+      if (st.stunTimer > 0) {
+        ctx.fillStyle = '#ff5252';
+        ctx.font = 'bold 9px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(Math.ceil(st.stunTimer) + 's', px + 12, py + 16);
+        ctx.textAlign = 'left';
+      }
+
+      // Barre de vie individuelle
+      const hpRatio = Math.max(0, st.hp / st.maxHp);
+      ctx.fillStyle = '#263238';
+      ctx.fillRect(px, py + 23, 24, 4);
+      ctx.fillStyle = hpRatio > 0.45 ? '#66bb6a' : hpRatio > 0.2 ? '#ffa726' : '#ef5350';
+      ctx.fillRect(px, py + 23, Math.ceil(24 * hpRatio), 4);
+    }
+
+    // Slot Arme active (Bretzelisateur)
+    const wx = 114;
+    const wy = 8;
+    ctx.fillStyle = '#181c2c';
+    ctx.fillRect(wx, wy, 48, 28);
+    ctx.strokeStyle = player.weapon ? '#ffca28' : '#455a64';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(wx + 0.5, wy + 0.5, 47, 27);
+
+    if (player.weapon) {
+      const icon = assets.get('bretzel_small');
+      if (icon) ctx.drawImage(icon, wx + 3, wy + 4, 20, 18);
+      ctx.fillStyle = '#ffca28';
+      ctx.font = 'bold 9px monospace';
+      ctx.fillText(String(player.weapon.ammo).padStart(2, '0'), wx + 26, wy + 16);
+      ctx.fillStyle = '#cfd8dc';
+      ctx.font = '6px monospace';
+      ctx.fillText('BRETZ', wx + 24, wy + 24);
+    } else {
+      ctx.fillStyle = '#78909c';
+      ctx.font = 'bold 7px monospace';
+      ctx.fillText('PATTES', wx + 7, wy + 17);
+    }
+
+    // Jauge d'énergie statique (sous le bloc 1P)
+    const gx = 6;
+    const gy = 42;
+    const gw = 122;
+    const ready = player.staticEnergy >= 100;
+    ctx.fillStyle = 'rgba(14, 16, 30, 0.85)';
+    ctx.fillRect(gx, gy, gw, 10);
+    ctx.fillStyle = ready
+      ? Math.floor(performance.now() / 160) % 2 === 0
+        ? '#fff59d'
+        : '#4fc3f7'
+      : '#29b6f6';
+    ctx.fillRect(gx + 1, gy + 1, Math.floor(((gw - 2) * player.staticEnergy) / 100), 8);
+    ctx.strokeStyle = ready ? '#ffca28' : '#78909c';
+    ctx.strokeRect(gx + 0.5, gy + 0.5, gw - 1, 9);
+
+    ctx.font = 'bold 7px monospace';
+    const superText = ready
+      ? `SUPER PRÊT! (${CATS_CONFIG[player.activeIndex].superName})`
+      : `STATIQUE ${Math.floor(player.staticEnergy)}%`;
+    ctx.fillStyle = '#000';
+    ctx.fillText(superText, gx + 5, gy + 8);
+    ctx.fillStyle = ready ? '#ffeb3b' : '#ffffff';
+    ctx.fillText(superText, gx + 4, gy + 7);
+
+    // Badge Mode Trop-Plein ou compteur bretzels
+    if (player.fatModeTimer > 0) {
+      ctx.fillStyle = '#ff9800';
+      ctx.fillRect(132, 42, 86, 10);
+      ctx.fillStyle = '#111';
+      ctx.font = 'bold 7px monospace';
+      ctx.fillText(`TROP-PLEIN ${player.fatModeTimer.toFixed(1)}s`, 135, 49);
+    } else if (player.bretzelStreak > 0) {
+      ctx.fillStyle = 'rgba(14, 16, 30, 0.8)';
+      ctx.fillRect(132, 42, 62, 10);
+      ctx.fillStyle = '#ffca28';
+      ctx.font = 'bold 7px monospace';
+      ctx.fillText(`BRETZEL ${player.bretzelStreak}/5`, 135, 49);
+    }
+
+    // --- HAUT CENTRE : Titre Mission ---
+    ctx.font = 'bold 9px monospace';
+    ctx.textAlign = 'center';
+    const titleX = VIEW_W / 2 + 22;
+    ctx.fillStyle = '#000000';
+    ctx.fillText(game.level.title, titleX + 1, 16);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(game.level.title, titleX, 15);
+
+    // --- HAUT DROITE : SCORE (laissant de la place aux boutons outils) ---
+    ctx.textAlign = 'right';
+    const scoreStr = `SCORE: ${String(game.score).padStart(6, '0')}`;
+    ctx.fillStyle = '#000000';
+    ctx.fillText(scoreStr, VIEW_W - 46 + 1, 16);
+    ctx.fillStyle = '#fff59d';
+    ctx.fillText(scoreStr, VIEW_W - 46, 15);
+    ctx.textAlign = 'left';
+
+    // --- BARRE DE BLINDAGE BOB (quand monté sur le dragon) ---
+    if (game.bob && game.bob.mounted) {
+      const bx = 6;
+      const by = 55;
+      const bw = 122;
+      ctx.fillStyle = 'rgba(20, 12, 12, 0.88)';
+      ctx.fillRect(bx, by, bw, 10);
+      ctx.fillStyle = '#ff7043';
+      ctx.fillRect(bx + 1, by + 1, Math.floor(((bw - 2) * game.bob.armor) / game.bob.maxArmor), 8);
+      ctx.strokeStyle = '#ffca28';
+      ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 9);
+      ctx.fillStyle = '#fff59d';
+      ctx.font = 'bold 7px monospace';
+      ctx.fillText(`BOB ${Math.ceil(game.bob.armor)}%  [BAS+SAUT: ÉJECT]`, bx + 4, by + 8);
+    }
+
+    // --- COMPTEUR CARNET DE MULHOUSE (discret en haut à droite sous score) ---
+    if (game.carnet) {
+      ctx.textAlign = 'right';
+      ctx.font = 'bold 7px monospace';
+      ctx.fillStyle = '#80deea';
+      ctx.fillText(
+        `CARNET ${game.carnet.getUnlockedCount()}/${game.carnet.entries.length} [P]`,
+        VIEW_W - 46,
+        27
+      );
+      ctx.textAlign = 'left';
+    }
+
+    // --- BARRE DE VIE DU BOSS (Amiral Ciboulo) ---
+    if (game.boss && game.boss.alive && !game.boss.dying) {
+      const bw = 250;
+      const bx = Math.floor((VIEW_W - bw) / 2);
+      const by = 234;
+      ctx.fillStyle = 'rgba(12, 10, 24, 0.9)';
+      ctx.fillRect(bx - 2, by - 10, bw + 4, 20);
+      ctx.strokeStyle = '#ff5252';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx - 1.5, by - 9.5, bw + 3, 19);
+
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 7px monospace';
+      ctx.fillStyle = '#fff59d';
+      ctx.fillText(`BOSS : ${game.boss.name}`, VIEW_W / 2, by - 2);
+
+      const ratio = Math.max(0, game.boss.hp / game.boss.maxHp);
+      ctx.fillStyle = '#263238';
+      ctx.fillRect(bx, by + 1, bw, 7);
+      ctx.fillStyle = ratio > 0.5 ? '#ef5350' : '#ff9800';
+      ctx.fillRect(bx, by + 1, Math.floor(bw * ratio), 7);
+      ctx.textAlign = 'left';
+    }
+
+    // --- INDICATEUR D'ARÈNE VERROUILLÉE (vague + ennemis restants) ---
+    if (game.activeArena && !game.activeArena.isBossArena) {
+      const rem = game.enemies.filter(
+        (e) => e.alive && e.arenaId === game.activeArena.id
+      ).length;
+      const waveNum = Math.min(game.activeArena.waveIndex + 1, game.activeArena.waves.length);
+      const totalWaves = game.activeArena.waves.length;
+      const bw = 132;
+      const bx = Math.floor((VIEW_W - bw) / 2) + 22;
+      const by = 22;
+      ctx.fillStyle = 'rgba(183, 28, 28, 0.88)';
+      ctx.fillRect(bx, by, bw, 12);
+      ctx.strokeStyle = '#ffca28';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 11);
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 7px monospace';
+      ctx.fillStyle = '#fff59d';
+      ctx.fillText(
+        `VAGUE ${waveNum}/${totalWaves} • RESTE : ${rem}`,
+        bx + bw / 2,
+        by + 9
+      );
+      ctx.textAlign = 'left';
+    }
+
+    // --- FLÈCHE ROUGE CLIGNOTANTE « GO! -> » ---
+    if (this.goArrowTimer > 0 && Math.floor(performance.now() / 190) % 2 === 0) {
+      const gx2 = VIEW_W - 76;
+      const gy2 = 56;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(gx2 - 2, gy2 - 2, 68, 22);
+      ctx.fillStyle = '#e53935';
+      ctx.fillRect(gx2, gy2, 64, 18);
+      ctx.strokeStyle = '#ffeb3b';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(gx2 + 0.5, gy2 + 0.5, 63, 17);
+
+      ctx.fillStyle = '#fff59d';
+      ctx.font = 'bold 12px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('GO! ➔', gx2 + 32, gy2 + 13);
+      ctx.textAlign = 'left';
+    }
+  }
+}

@@ -1,0 +1,277 @@
+{
+  "skunk_idle": {
+    "src": "assets/sprites/skunk_idle.png",
+    "w": 68,
+    "h": 42
+  },
+  "skunk_attack": {
+    "src": "assets/sprites/skunk_attack.png",
+    "w": 78,
+    "h": 46
+  },
+  "skunk_super": {
+    "src": "assets/sprites/skunk_super.png",
+    "w": 95,
+    "h": 46
+  },
+  "poppy_idle": {
+    "src": "assets/sprites/poppy_idle.png",
+    "w": 60,
+    "h": 43
+  },
+  "poppy_attack": {
+    "src": "assets/sprites/poppy_attack.png",
+    "w": 72,
+    "h": 47
+  },
+  "poppy_super": {
+    "src": "assets/sprites/poppy_super.png",
+    "w": 79,
+    "h": 39
+  },
+  "coco_idle": {
+    "src": "assets/sprites/coco_idle.png",
+    "w": 55,
+    "h": 36
+  },
+  "coco_run": {
+    "src": "assets/sprites/coco_run.png",
+    "w": 69,
+    "h": 31
+  },
+  "coco_super": {
+    "src": "assets/sprites/coco_super.png",
+    "w": 64,
+    "h": 45
+  },
+  "schnouki_soldat": {
+    "src": "assets/sprites/schnouki_soldat.png",
+    "w": 42,
+    "h": 38
+  },
+  "schnouki_lourd": {
+    "src": "assets/sprites/schnouki_lourd.png",
+    "w": 56,
+    "h": 47
+  },
+  "schnouki_volant": {
+    "src": "assets/sprites/schnouki_volant.png",
+    "w": 44,
+    "h": 45
+  },
+  "schnouki_kamikaze": {
+    "src": "assets/sprites/schnouki_kamikaze.png",
+    "w": 36,
+    "h": 44
+  },
+  "schnouki_technicien": {
+    "src": "assets/sprites/schnouki_technicien.png",
+    "w": 42,
+    "h": 37
+  },
+  "boss_ciboulo": {
+    "src": "assets/sprites/boss_ciboulo.png",
+    "w": 135,
+    "h": 109
+  },
+  "boss_akak": {
+    "src": "assets/sprites/boss_akak.png",
+    "w": 154,
+    "h": 116
+  },
+  "boss_klepto": {
+    "src": "assets/sprites/boss_klepto.png",
+    "w": 142,
+    "h": 110
+  },
+  "weapon_bretzel_idle": {
+    "src": "assets/sprites/weapon_bretzel_idle.png",
+    "w": 35,
+    "h": 26
+  },
+  "weapon_bretzel_fire": {
+    "src": "assets/sprites/weapon_bretzel_fire.png",
+    "w": 78,
+    "h": 33
+  },
+  "skunk_bretzel_fire": {
+    "src": "assets/sprites/skunk_bretzel_fire.png",
+    "w": 80,
+    "h": 48
+  },
+  "schnouki_hit_bretzel": {
+    "src": "assets/sprites/schnouki_hit_bretzel.png",
+    "w": 62,
+    "h": 47
+  },
+  "schnouki_transform_bretzel": {
+    "src": "assets/sprites/schnouki_transform_bretzel.png",
+    "w": 50,
+    "h": 49
+  },
+  "bretzel_steam": {
+    "src": "assets/sprites/bretzel_steam.png",
+    "w": 32,
+    "h": 26
+  },
+  "bretzel_small": {
+    "src": "assets/sprites/bretzel_small.png",
+    "w": 18,
+    "h": 17
+  },
+  "bretzel_big": {
+    "src": "assets/sprites/bretzel_big.png",
+    "w": 33,
+    "h": 29
+  },
+  "bretzel_chest": {
+    "src": "assets/sprites/bretzel_chest.png",
+    "w": 35,
+    "h": 32
+  },
+  "skunk_fat_mode": {
+    "src": "assets/sprites/skunk_fat_mode.png",
+    "w": 59,
+    "h": 38
+  },
+  "bob_idle": {
+    "src": "assets/sprites/bob_idle.png",
+    "w": 99,
+    "h": 72
+  },
+  "bob_fly": {
+    "src": "assets/sprites/bob_fly.png",
+    "w": 97,
+    "h": 73
+  },
+  "bob_fire": {
+    "src": "assets/sprites/bob_fire.png",
+    "w": 141,
+    "h": 74
+  },
+  "weapon_laser": {
+    "src": "assets/sprites/weapon_laser.png",
+    "w": 49,
+    "h": 29
+  },
+  "weapon_gas": {
+    "src": "assets/sprites/weapon_gas.png",
+    "w": 48,
+    "h": 30
+  },
+  "weapon_bubble": {
+    "src": "assets/sprites/weapon_bubble.png",
+    "w": 40,
+    "h": 28
+  },
+  "weapon_rockets": {
+    "src": "assets/sprites/weapon_rockets.png",
+    "w": 45,
+    "h": 28
+  },
+  "crate_intact": {
+    "src": "assets/sprites/crate_intact.png",
+    "w": 30,
+    "h": 31
+  },
+  "crate_explode": {
+    "src": "assets/sprites/crate_explode.png",
+    "w": 47,
+    "h": 40
+  },
+  "pickup_bretzel": {
+    "src": "assets/sprites/pickup_bretzel.png",
+    "w": 22,
+    "h": 21
+  },
+  "pickup_energy": {
+    "src": "assets/sprites/pickup_energy.png",
+    "w": 27,
+    "h": 23
+  },
+  "hostage_book": {
+    "src": "assets/sprites/hostage_book.png",
+    "w": 28,
+    "h": 28
+  },
+  "bldg_colombage_1": {
+    "src": "assets/sprites/bldg_colombage_1.png",
+    "w": 128,
+    "h": 139
+  },
+  "bldg_hotel_de_ville": {
+    "src": "assets/sprites/bldg_hotel_de_ville.png",
+    "w": 183,
+    "h": 157
+  },
+  "bldg_brasserie": {
+    "src": "assets/sprites/bldg_brasserie.png",
+    "w": 127,
+    "h": 139
+  },
+  "bldg_colombage_terrasse": {
+    "src": "assets/sprites/bldg_colombage_terrasse.png",
+    "w": 148,
+    "h": 166
+  },
+  "plat_scaffold": {
+    "src": "assets/sprites/plat_scaffold.png",
+    "w": 122,
+    "h": 71
+  },
+  "plat_balcony": {
+    "src": "assets/sprites/plat_balcony.png",
+    "w": 110,
+    "h": 47
+  },
+  "ground_pave": {
+    "src": "assets/sprites/ground_pave.png",
+    "w": 128,
+    "h": 51
+  },
+  "ground_tram": {
+    "src": "assets/sprites/ground_tram.png",
+    "w": 128,
+    "h": 51
+  },
+  "prop_lamp": {
+    "src": "assets/sprites/prop_lamp.png",
+    "w": 24,
+    "h": 59
+  },
+  "prop_cafe": {
+    "src": "assets/sprites/prop_cafe.png",
+    "w": 40,
+    "h": 24
+  },
+  "prop_fountain": {
+    "src": "assets/sprites/prop_fountain.png",
+    "w": 65,
+    "h": 66
+  },
+  "prop_barrels": {
+    "src": "assets/sprites/prop_barrels.png",
+    "w": 36,
+    "h": 52
+  },
+  "bg_skyline": {
+    "src": "assets/sprites/bg_skyline.png",
+    "w": 484,
+    "h": 124
+  },
+  "portrait_skunk": {
+    "src": "assets/sprites/portrait_skunk.png",
+    "w": 24,
+    "h": 24
+  },
+  "portrait_poppy": {
+    "src": "assets/sprites/portrait_poppy.png",
+    "w": 24,
+    "h": 24
+  },
+  "portrait_coco": {
+    "src": "assets/sprites/portrait_coco.png",
+    "w": 24,
+    "h": 24
+  }
+}

@@ -1,0 +1,26 @@
+# Dépendances & build Vite
+node_modules/
+dist/
+.vite/
+
+# Fichiers système / environnement VM
+upload/
+.android/
+.gradle/
+.gemini/
+.npm/
+.cache/
+.config/
+.local/
+.bash_history
+.bash_logout
+.bashrc
+.profile
+.gitconfig
+.lesshst
+.python_history
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db

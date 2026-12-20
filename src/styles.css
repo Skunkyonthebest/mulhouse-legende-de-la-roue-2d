@@ -1,0 +1,217 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0d0a14;
+  color: #f8f4e8;
+  font-family: 'Courier New', Courier, monospace;
+  touch-action: none;
+}
+
+#game-shell {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, #1e1530 0%, #09060e 100%);
+  overflow: hidden;
+}
+
+#game-canvas {
+  display: block;
+  width: min(100vw, calc(100dvh * 16 / 9));
+  height: min(100dvh, calc(100vw * 9 / 16));
+  image-rendering: -moz-crisp-edges;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  box-shadow: 0 0 36px rgba(0, 0, 0, 0.85);
+  background: #1a1228;
+  touch-action: none;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Boutons utilitaires en haut à droite */
+#top-tools {
+  position: fixed;
+  top: max(6px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+  display: flex;
+  gap: 6px;
+  z-index: 30;
+}
+
+.tool-btn {
+  width: 34px;
+  height: 34px;
+  border: 2px solid rgba(255, 224, 130, 0.65);
+  border-radius: 6px;
+  background: rgba(18, 14, 30, 0.78);
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tool-btn:active {
+  transform: scale(0.92);
+  background: rgba(255, 193, 7, 0.35);
+}
+
+/* Contrôles tactiles mobiles */
+#touch-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 12px max(14px, env(safe-area-inset-right)) max(30px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+}
+
+.touch-left,
+.touch-right {
+  pointer-events: auto;
+}
+
+.dpad {
+  position: relative;
+  width: 138px;
+  height: 138px;
+}
+
+.tbtn {
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  background: rgba(18, 16, 32, 0.58);
+  color: #fff;
+  font-family: inherit;
+  font-weight: 900;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  cursor: pointer;
+  backdrop-filter: blur(2px);
+}
+
+.tbtn.active {
+  background: rgba(255, 196, 61, 0.72);
+  border-color: #ffe082;
+  color: #160f20;
+  transform: scale(0.94);
+}
+
+.dpad-up,
+.dpad-down,
+.dpad-left,
+.dpad-right {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  font-size: 18px;
+}
+
+.dpad-up { top: 0; left: 46px; }
+.dpad-down { bottom: 0; left: 46px; }
+.dpad-left { top: 46px; left: 0; }
+.dpad-right { top: 46px; right: 0; }
+
+.touch-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.touch-cats {
+  display: flex;
+  gap: 8px;
+}
+
+.tcat {
+  width: 40px;
+  height: 36px;
+  font-size: 15px;
+  border-color: rgba(120, 210, 255, 0.7);
+}
+
+.touch-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  gap: 8px;
+}
+
+.btn-attack,
+.btn-jump,
+.btn-super {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  font-size: 11px;
+}
+
+.btn-attack {
+  border-color: rgba(255, 140, 66, 0.85);
+  background: rgba(180, 60, 20, 0.62);
+}
+
+.btn-jump {
+  border-color: rgba(110, 230, 140, 0.85);
+  background: rgba(25, 120, 55, 0.62);
+}
+
+.btn-super {
+  border-color: rgba(90, 200, 255, 0.9);
+  background: rgba(25, 85, 175, 0.65);
+}
+
+.btn-super.ready {
+  box-shadow: 0 0 14px rgba(100, 220, 255, 0.95);
+  border-color: #fff;
+}
+
+#rotate-hint {
+  position: fixed;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  background: rgba(15, 10, 26, 0.92);
+  border: 2px solid #ffb300;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 92vw;
+}
+
+#btn-dismiss-rotate {
+  background: #ffb300;
+  color: #160f20;
+  border: none;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-weight: bold;
+  cursor: pointer;
+}
