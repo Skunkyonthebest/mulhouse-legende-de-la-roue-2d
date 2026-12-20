@@ -3,20 +3,27 @@
 export function triggerCatSuper(player, game) {
   const cat = player.getActiveConfig();
   const mult = player.fatModeTimer > 0 ? 2 : 1;
+  const aimUp = Boolean(player.aimUp);
   game.audio.playSuper(cat.id);
   player.superAnimTimer = 0.55;
+  player.superAimUp = aimUp;
   player.invulnTimer = Math.max(player.invulnTimer, 0.55);
+  player.animator?.triggerSquash(aimUp ? 0.86 : 1.18, aimUp ? 1.18 : 0.86);
 
   if (cat.id === 'skunk') {
-    // BAWAAAWWW ! — onde sonore géante + projection hors écran des Schnoukis proches
+    // BAWAAAWWW ! — onde sonore géante (horizontale ou verticale si aimUp)
     game.camera.shake(7, 0.4);
     game.loop.triggerHitStop(0.08);
     game.particles.spawnBigBanner(player.x + player.w / 2, player.y - 16, 'BAWAAAWWW !', '#ffca28');
-    game.particles.spawnSonicRings(
-      player.x + (player.facing > 0 ? player.w : 0),
-      player.y + player.h * 0.45,
-      player.facing
-    );
+    if (aimUp) {
+      game.particles.spawnSonicRingsUp(player.x + player.w / 2, player.y - 6);
+    } else {
+      game.particles.spawnSonicRings(
+        player.x + (player.facing > 0 ? player.w : 0),
+        player.y + player.h * 0.45,
+        player.facing
+      );
+    }
 
     const range = 220;
     const cx = player.x + player.w / 2;
@@ -24,10 +31,13 @@ export function triggerCatSuper(player, game) {
       if (!enemy.alive || enemy.transformed) continue;
       const ex = enemy.x + enemy.w / 2;
       const dx = ex - cx;
-      const dy = Math.abs(enemy.y - player.y);
-      if (Math.abs(dx) <= range && dy <= 110) {
+      const dy = aimUp ? player.y - enemy.y : Math.abs(enemy.y - player.y);
+      const inZone = aimUp
+        ? Math.abs(dx) <= 135 && dy >= -24 && dy <= 210
+        : Math.abs(dx) <= range && dy <= 110;
+      if (inZone) {
         const dir = dx >= 0 ? 1 : -1;
-        enemy.takeDamage(65 * mult, dir * 520, -240, game, { launchOffscreen: true });
+        enemy.takeDamage(65 * mult, dir * (aimUp ? 220 : 520), aimUp ? -360 : -240, game, { launchOffscreen: true });
       }
     }
     for (const crate of game.destructibles) {
@@ -42,20 +52,21 @@ export function triggerCatSuper(player, game) {
   }
 
   if (cat.id === 'poppy') {
-    // Rush d'impact — charge électrique sur 1 cible + onde AoE autour
+    // Rush d'impact — charge électrique (ou bond électrique ascendant si aimUp)
     game.camera.shake(6, 0.32);
     game.loop.triggerHitStop(0.06);
     game.particles.spawnBigBanner(player.x + player.w / 2, player.y - 16, "RUSH D'IMPACT !", '#4fc3f7');
 
-    // Trouver l'ennemi le plus proche dans le champ
+    // Trouver l'ennemi le plus proche dans le champ (priorité aux cibles hautes si aimUp)
     let target = null;
-    let bestDist = 260;
+    let bestScore = 260;
     const cx = player.x + player.w / 2;
     for (const enemy of game.enemies) {
       if (!enemy.alive || enemy.transformed) continue;
       const d = Math.hypot(enemy.x - cx, enemy.y - player.y);
-      if (d < bestDist) {
-        bestDist = d;
+      const score = aimUp && enemy.y < player.y - 10 ? d * 0.6 : d;
+      if (d < 260 && score < bestScore) {
+        bestScore = score;
         target = enemy;
       }
     }
@@ -63,20 +74,17 @@ export function triggerCatSuper(player, game) {
     if (target) {
       const dir = target.x >= player.x ? 1 : -1;
       player.facing = dir;
-      // Traînée électrique entre départ et cible
       game.particles.spawnLightningTrail(player.x + player.w / 2, player.y + player.h / 2, target.x + target.w / 2, target.y + target.h / 2);
       player.x = Math.max(
         game.camera.getLeftBound() + 4,
         Math.min(game.camera.getRightBound() - player.w - 4, target.x - dir * 18)
       );
       player.y = Math.min(game.level.groundY - player.h, target.y);
-      player.vx = dir * 180;
-      player.vy = -80;
+      player.vx = aimUp ? dir * 80 : dir * 180;
+      player.vy = aimUp ? -210 : -80;
 
-      // Lourds dégâts sur la cible principale
       target.takeDamage(70 * mult, dir * 240, -160, game);
 
-      // Onde AoE électrique autour de l'impact
       const ix = target.x + target.w / 2;
       const iy = target.y + target.h / 2;
       game.particles.spawnShockwave(ix, iy, '#4fc3f7', 95);
@@ -88,21 +96,33 @@ export function triggerCatSuper(player, game) {
           other.takeDamage(38 * mult, od * 220, -140, game);
         }
       }
+    } else if (aimUp) {
+      player.vy = -250;
+      player.onGround = false;
+      game.particles.spawnShockwave(player.x + player.w / 2, player.y - 4, '#4fc3f7', 85);
+      if (game.boss && game.boss.alive && Math.abs(game.boss.x + game.boss.w / 2 - cx) <= 130) {
+        game.boss.takeDamage(55 * mult, game);
+      }
     } else {
-      // Dash électrique vers l'avant même sans cible proche
       player.vx = player.facing * 360;
       game.particles.spawnShockwave(player.x + player.w / 2, player.y + player.h / 2, '#4fc3f7', 75);
     }
     return;
   }
 
-  // Coco : Hyper Ball — boule bleue qui ricoche rapidement d'ennemi en ennemi
+  // Coco : Hyper Ball — boule bleue qui ricoche (ou vrille ascendante bleue si aimUp)
   game.camera.shake(4, 0.25);
   game.particles.spawnBigBanner(player.x + player.w / 2, player.y - 16, 'HYPER BALL !', '#80deea');
+  if (aimUp) {
+    player.vy = -240;
+    player.onGround = false;
+    game.particles.spawnShockwave(player.x + player.w / 2, player.y, '#80deea', 75);
+  }
   player.hyperBall = {
     bouncesLeft: 6,
-    timer: 0,
+    timer: aimUp ? 0.14 : 0,
     damage: 34 * mult,
     hitIds: new Set(),
+    aimUp,
   };
 }

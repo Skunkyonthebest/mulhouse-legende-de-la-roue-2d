@@ -60,7 +60,7 @@ export class PlayerProjectile {
       }
     }
 
-    // Impact sur Schnoukis -> transformation en bretzel fumant !
+    // Impact sur Schnoukis
     for (const enemy of game.enemies) {
       if (!enemy.alive || enemy.transformed) continue;
       if (aabbOverlap(this, enemy)) {
@@ -68,8 +68,17 @@ export class PlayerProjectile {
           enemy.hitByBretzelBeam(this.damage, game);
           this.alive = false;
           return;
-        } else if (this.type === 'meteor') {
+        } else if (this.type === 'meteor' || this.type === 'rocket') {
           this._explodeMeteor(game);
+          this.alive = false;
+          return;
+        } else if (this.type === 'laser') {
+          enemy.takeDamage(this.damage, Math.sign(this.vx || 1) * 90, -40, game, { ignoreShield: true });
+          game.particles.spawnHitSparks(this.x + this.w / 2, this.y + this.h / 2, '#4fc3f7', 4);
+          // Le Rayon Laser perce les ennemis !
+        } else if (this.type === 'gas') {
+          enemy.takeDamage(this.damage, Math.sign(this.vx || 1) * 40, -30, game);
+          game.particles.spawnFloatingText(enemy.x + enemy.w / 2, enemy.y - 6, 'Zzz', '#a5d6a7');
           this.alive = false;
           return;
         } else {
@@ -84,9 +93,11 @@ export class PlayerProjectile {
     for (const crate of game.destructibles) {
       if (crate.alive && aabbOverlap(this, crate)) {
         crate.takeDamage(this.damage, game);
-        if (this.type === 'meteor') this._explodeMeteor(game);
-        this.alive = false;
-        return;
+        if (this.type === 'meteor' || this.type === 'rocket') this._explodeMeteor(game);
+        if (this.type !== 'laser') {
+          this.alive = false;
+          return;
+        }
       }
     }
   }
@@ -116,28 +127,62 @@ export class PlayerProjectile {
   render(ctx, assets) {
     const cx = Math.floor(this.x + this.w / 2);
     const cy = Math.floor(this.y + this.h / 2);
+    const angle = Math.atan2(this.vy, this.vx);
 
     if (this.type === 'bretzel') {
-      // Rayon doré spiralé + mini bretzel
+      // Rayon doré spiralé + mini bretzel (orienté selon la direction du tir)
       ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
       ctx.strokeStyle = '#ffca28';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(cx - Math.sign(this.vx) * 12, cy + Math.sin(this.phase) * 4);
-      ctx.lineTo(cx, cy);
+      ctx.moveTo(-12, Math.sin(this.phase) * 4);
+      ctx.lineTo(0, 0);
       ctx.stroke();
 
       ctx.strokeStyle = '#fff59d';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(cx - Math.sign(this.vx) * 10, cy - Math.sin(this.phase) * 4);
-      ctx.lineTo(cx + Math.sign(this.vx) * 4, cy);
+      ctx.moveTo(-10, -Math.sin(this.phase) * 4);
+      ctx.lineTo(4, 0);
       ctx.stroke();
+      ctx.restore();
 
       const bImg = assets.get('bretzel_small');
       if (bImg) {
         ctx.drawImage(bImg, cx - 7, cy - 6, 14, 12);
       }
+    } else if (this.type === 'laser') {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.fillStyle = '#29b6f6';
+      ctx.fillRect(-14, -3, 28, 6);
+      ctx.fillStyle = '#e1f5fe';
+      ctx.fillRect(-12, -1, 24, 2);
+      ctx.restore();
+    } else if (this.type === 'gas') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(129, 199, 132, 0.75)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 7 + Math.sin(this.phase * 0.5) * 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#c8e6c9';
+      ctx.beginPath();
+      ctx.arc(cx - 2, cy - 2, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (this.type === 'rocket') {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.fillStyle = '#ef5350';
+      ctx.fillRect(-7, -3, 14, 6);
+      ctx.fillStyle = '#ffca28';
+      ctx.fillRect(-11, -2, 4, 4);
+      ctx.fillStyle = '#eceff1';
+      ctx.fillRect(4, -2, 4, 4);
       ctx.restore();
     } else if (this.type === 'flame') {
       ctx.save();

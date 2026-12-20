@@ -1,7 +1,8 @@
-// Contrôleur du trio de chats : switch instantané, physique plateforme, combat, Bretzelisateur & Trop-Plein
+// Contrôleur du trio de chats : switch instantané, physique plateforme, combat, armes dorsales & animations
 
 import { CATS_CONFIG } from './catsConfig.js';
 import { triggerCatSuper } from './supers.js';
+import { CatAnimator, ANIM_STATES } from '../core/animator.js';
 import {
   COYOTE_TIME,
   JUMP_BUFFER_TIME,
@@ -36,6 +37,8 @@ export class CatController {
     this.vy = 0;
     this.facing = 1;
     this.onGround = false;
+    this.wasOnGround = false;
+    this.prevVy = 0;
     this.touchingWall = 0;
 
     this.coyoteTimer = 0;
@@ -45,18 +48,27 @@ export class CatController {
     this.attackCooldown = 0;
     this.attackAnimTimer = 0;
     this.superAnimTimer = 0;
+    this.hurtAnimTimer = 0;
     this.invulnTimer = 0;
     this.hitFlashTimer = 0;
     this.switchFlashTimer = 0;
-    this.walkPhase = 0;
+
+    this.runDustTimer = 0;
+    this.wallSlideDustTimer = 0;
+
+    // Gestionnaire d'animations multi-états + squash & stretch
+    this.animator = new CatAnimator(cfg.id);
 
     // Énergie statique commune au trio (0..100)
     this.staticEnergy = 45; // Démarre presque à moitié pour tester vite les Supers
 
-    // Arme dorsale active (Goal 1 : Bretzelisateur)
-    this.weapon = null; // { id: 'bretzelisateur', ammo: 18, maxAmmo: 18 }
+    // Arme dorsale active ('bretzelisateur' | 'laser' | 'gas' | 'rockets')
+    this.weapon = null;
     this.aimX = 1;
     this.aimY = 0;
+    this.aimUp = false;
+    this.attackAimUp = false;
+    this.superAimUp = false;
 
     // Compteur de bretzels mangés d'affilée -> Mode Trop-Plein à 5
     this.bretzelStreak = 0;
@@ -94,6 +106,7 @@ export class CatController {
     if (this.bretzelStreak >= 5 && this.fatModeTimer <= 0) {
       this.bretzelStreak = 0;
       this.fatModeTimer = FAT_MODE_DURATION;
+      this.animator.triggerSquash(1.24, 0.8);
       game.audio.playFatMode();
       game.camera.shake(4, 0.25);
       game.particles.spawnBigBanner(this.x + this.w / 2, this.y - 22, 'TROP-PLEIN DE BRETZELS !', '#ffb74d');
@@ -118,9 +131,13 @@ export class CatController {
     this.switchFlashTimer = 0.22;
     this.invulnTimer = Math.max(this.invulnTimer, 0.2);
 
+    this.animator.setCat(cfg.id);
+    this.animator.triggerSquash(1.16, 0.86);
+
     if (!silent && game) {
       game.audio.playSwitch();
       game.particles.spawnSwitchLightning(this.x + this.w / 2, this.y + this.h / 2, cfg.accent);
+      game.particles.spawnPawDust(this.x + this.w / 2, this.y + this.h, 0, 5);
       game.particles.spawnFloatingText(this.x + this.w / 2, this.y - 10, cfg.name.toUpperCase() + ' !', cfg.accent);
     }
     return true;
@@ -144,10 +161,12 @@ export class CatController {
     state.hp = Math.max(0, state.hp - amount);
     this.invulnTimer = 0.7;
     this.hitFlashTimer = 0.14;
+    this.hurtAnimTimer = 0.26;
     this.vx = knockX * cfg.knockbackTaken;
     this.vy = -120 * cfg.knockbackTaken;
     this.bretzelStreak = 0;
 
+    this.animator.triggerSquash(1.18, 0.84);
     game.audio.playHurt();
     game.camera.shake(3.5, 0.16);
     game.particles.spawnHitSparks(this.x + this.w / 2, this.y + this.h / 2, '#ff5252', 7);
@@ -182,8 +201,15 @@ export class CatController {
 
     // Timers
     if (this.attackCooldown > 0) this.attackCooldown -= dt;
-    if (this.attackAnimTimer > 0) this.attackAnimTimer -= dt;
-    if (this.superAnimTimer > 0) this.superAnimTimer -= dt;
+    if (this.attackAnimTimer > 0) {
+      this.attackAnimTimer -= dt;
+      if (this.attackAnimTimer <= 0) this.attackAimUp = false;
+    }
+    if (this.superAnimTimer > 0) {
+      this.superAnimTimer -= dt;
+      if (this.superAnimTimer <= 0) this.superAimUp = false;
+    }
+    if (this.hurtAnimTimer > 0) this.hurtAnimTimer -= dt;
     if (this.invulnTimer > 0) this.invulnTimer -= dt;
     if (this.hitFlashTimer > 0) this.hitFlashTimer -= dt;
     if (this.switchFlashTimer > 0) this.switchFlashTimer -= dt;
@@ -199,10 +225,31 @@ export class CatController {
     }
 
     const cfg = this.getActiveConfig();
+    const animProfile = this.animator.getProfile(cfg.id);
+
+    // Visée vers le haut (ArrowUp / KeyZ / KeyW / D-pad ▲ / verrouillage de visée)
+    this.aimUp = input.isAimUp();
 
     // Si Coco est en Hyper Ball (ricochets auto)
     if (this.hyperBall) {
       this._updateHyperBall(dt, game);
+      this.animator.update(
+        dt,
+        {
+          catId: cfg.id,
+          onGround: false,
+          vx: this.vx,
+          vy: this.vy,
+          touchingWall: 0,
+          canWallJump: cfg.canWallJump,
+          attackAnimTimer: 0,
+          superAnimTimer: this.superAnimTimer,
+          hurtTimer: 0,
+          aimUp: this.superAimUp || this.aimUp,
+          hyperBall: true,
+        },
+        game.assets
+      );
       return;
     }
 
@@ -210,13 +257,10 @@ export class CatController {
     const moveDir = (input.isRight() ? 1 : 0) - (input.isLeft() ? 1 : 0);
     if (moveDir !== 0) {
       this.facing = moveDir;
-      this.walkPhase += dt * (cfg.speed * 0.09);
-    } else {
-      this.walkPhase = 0;
     }
 
     // Visée façon Metal Slug (gauche/droite + haut / diagonale haut)
-    if (input.isUp()) {
+    if (this.aimUp) {
       this.aimX = moveDir !== 0 ? moveDir * 0.707 : 0;
       this.aimY = moveDir !== 0 ? -0.707 : -1;
     } else {
@@ -250,14 +294,15 @@ export class CatController {
       this.jumpBufferTimer -= dt;
     }
 
-    // Exécution du saut normal (coyote + buffer)
+    // Exécution du saut normal (coyote + buffer) -> squash & stretch au décollage + poussière
     if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
       this.vy = cfg.jumpVel;
       this.onGround = false;
       this.coyoteTimer = 0;
       this.jumpBufferTimer = 0;
+      this.animator.triggerSquash(0.84, 1.2);
       game.audio.playJump();
-      game.particles.spawnDust(this.x + this.w / 2, this.y + this.h);
+      game.particles.spawnPawDust(this.x + this.w / 2, this.y + this.h, -this.facing, 5);
     } else if (
       // Wall-jump exclusif à Coco
       cfg.canWallJump &&
@@ -265,23 +310,44 @@ export class CatController {
       !this.onGround &&
       this.touchingWall !== 0
     ) {
+      const wallSide = this.touchingWall;
       this.vy = cfg.jumpVel * 0.95;
-      this.vx = -this.touchingWall * cfg.speed * 1.15;
-      this.facing = -this.touchingWall;
+      this.vx = -wallSide * cfg.speed * 1.15;
+      this.facing = -wallSide;
       this.jumpBufferTimer = 0;
+      this.animator.triggerSquash(0.82, 1.22);
       game.audio.playJump();
-      game.particles.spawnDust(this.x + this.w / 2, this.y + this.h / 2);
+      game.particles.spawnPawDust(
+        this.x + (wallSide > 0 ? this.w : 0),
+        this.y + this.h * 0.65,
+        -wallSide,
+        5
+      );
     }
 
     // Wall-slide pour Coco
-    if (cfg.canWallJump && !this.onGround && this.touchingWall !== 0 && this.vy > 45) {
+    const isWallSliding = cfg.canWallJump && !this.onGround && this.touchingWall !== 0 && this.vy > 0;
+    if (isWallSliding && this.vy > 45) {
       this.vy = 45;
+    }
+    if (isWallSliding) {
+      this.wallSlideDustTimer -= dt;
+      if (this.wallSlideDustTimer <= 0) {
+        this.wallSlideDustTimer = 0.14;
+        const wx = this.touchingWall > 0 ? this.x + this.w - 1 : this.x + 1;
+        game.particles.spawnPawDust(wx, this.y + this.h * 0.6, -this.touchingWall * 0.4, 2);
+      }
+    } else {
+      this.wallSlideDustTimer = 0;
     }
 
     // Saut variable (couper la montée si bouton relâché tôt)
     if (!input.isJumpHeld() && this.vy < -120) {
       this.vy *= 0.85;
     }
+
+    this.wasOnGround = this.onGround;
+    this.prevVy = this.vy;
 
     // Physique AABB contre le niveau + bornes caméra
     resolveEntityWorld(this, dt, game.level, {
@@ -290,8 +356,28 @@ export class CatController {
       maxX: game.camera.getRightBound() - 2,
     });
 
+    // Détection d'atterrissage -> squash & stretch + poussière pixel art sous les pattes
+    if (!this.wasOnGround && this.onGround) {
+      const heavy = this.prevVy > 220;
+      this.animator.triggerSquash(heavy ? 1.22 : 1.14, heavy ? 0.8 : 0.88);
+      game.particles.spawnLandingDust(this.x + this.w / 2, this.y + this.h, heavy ? 7 : 4);
+    }
+
+    // Poussière pixel art périodique sous les pattes pendant la course
+    if (this.onGround && Math.abs(this.vx) > 26) {
+      this.runDustTimer -= dt;
+      if (this.runDustTimer <= 0) {
+        this.runDustTimer = animProfile.dustInterval;
+        const backPawX = this.x + this.w / 2 - this.facing * (this.w * 0.35);
+        game.particles.spawnPawDust(backPawX, this.y + this.h, -this.facing, cfg.id === 'skunk' ? 3 : 2);
+      }
+    } else {
+      this.runDustTimer = 0.05;
+    }
+
     // Attaque de base ou Tir d'arme dorsale
     if ((input.wasAttackPressed() || input.isAttackHeld()) && this.attackCooldown <= 0) {
+      this.attackAimUp = this.aimUp;
       if (this.weapon && this.weapon.ammo > 0) {
         this._fireWeapon(game);
       } else {
@@ -304,6 +390,30 @@ export class CatController {
       this.staticEnergy = 0;
       triggerCatSuper(this, game);
     }
+
+    // Mise à jour de la machine d'états d'animation (variantes *_UP automatiques si aimUp actif)
+    const effectiveAimUp =
+      this.aimUp ||
+      (this.attackAnimTimer > 0 && this.attackAimUp) ||
+      (this.superAnimTimer > 0 && this.superAimUp);
+
+    this.animator.update(
+      dt,
+      {
+        catId: cfg.id,
+        onGround: this.onGround,
+        vx: this.vx,
+        vy: this.vy,
+        touchingWall: this.touchingWall,
+        canWallJump: cfg.canWallJump,
+        attackAnimTimer: this.attackAnimTimer,
+        superAnimTimer: this.superAnimTimer,
+        hurtTimer: this.hurtAnimTimer,
+        aimUp: effectiveAimUp,
+        hyperBall: Boolean(this.hyperBall),
+      },
+      game.assets
+    );
   }
 
   _updateHyperBall(dt, game) {
@@ -330,6 +440,7 @@ export class CatController {
 
       if (!target || hb.bouncesLeft <= 0) {
         this.hyperBall = null;
+        this.superAimUp = false;
         this.vy = -120;
         return;
       }
@@ -359,16 +470,25 @@ export class CatController {
   _meleeAttack(game) {
     const cfg = this.getActiveConfig();
     const mult = this.fatModeTimer > 0 ? 2 : 1;
+    const isUp = this.aimUp;
     this.attackCooldown = cfg.attackCooldown;
     this.attackAnimTimer = Math.min(0.24, cfg.attackCooldown * 0.85);
+    this.animator.triggerSquash(isUp ? 0.9 : 1.1, isUp ? 1.1 : 0.92);
     game.audio.playPaw(cfg.id === 'skunk');
 
-    const hitBox = {
-      x: this.facing > 0 ? this.x + this.w - 4 : this.x - cfg.attackRange + 4,
-      y: this.y - 6,
-      w: cfg.attackRange,
-      h: this.h + 12,
-    };
+    const hitBox = isUp
+      ? {
+          x: this.x + (this.facing > 0 ? -4 : -cfg.attackRange * 0.45),
+          y: this.y - cfg.attackRange * 0.8,
+          w: this.w + cfg.attackRange * 0.55,
+          h: this.h + cfg.attackRange * 0.85,
+        }
+      : {
+          x: this.facing > 0 ? this.x + this.w - 4 : this.x - cfg.attackRange + 4,
+          y: this.y - 6,
+          w: cfg.attackRange,
+          h: this.h + 12,
+        };
 
     let hitAny = false;
     for (const enemy of game.enemies) {
@@ -376,8 +496,8 @@ export class CatController {
       if (aabbOverlap(hitBox, enemy)) {
         enemy.takeDamage(
           cfg.damage * mult,
-          this.facing * cfg.knockbackDeal * mult,
-          -120,
+          this.facing * cfg.knockbackDeal * mult * (isUp ? 0.55 : 1),
+          isUp ? -190 : -120,
           game
         );
         this.addEnergy(12);
@@ -415,14 +535,20 @@ export class CatController {
   }
 
   _fireWeapon(game) {
-    if (this.weapon.id === 'bretzelisateur') {
+    const wid = this.weapon.id;
+    const cx = this.x + this.w / 2;
+    const bottomY = this.y + this.h;
+    const wt = this.animator.getWeaponTransform(wid, this.aimX, this.aimY, this.aimUp);
+    const startX = cx + this.facing * wt.x + this.aimX * wt.muzzleDist;
+    const startY = bottomY + wt.y + this.aimY * wt.muzzleDist;
+    const mult = this.fatModeTimer > 0 ? 1.65 : 1;
+
+    this.weapon.ammo -= 1;
+
+    if (wid === 'bretzelisateur') {
       this.attackCooldown = 0.22;
       this.attackAnimTimer = 0.2;
-      this.weapon.ammo -= 1;
       game.audio.playBretzelBeam();
-
-      const startX = this.x + this.w / 2 + this.aimX * 16;
-      const startY = this.y + 6 + this.aimY * 10;
       const speed = 340;
       game.projectiles.push(
         new PlayerProjectile(
@@ -431,31 +557,68 @@ export class CatController {
           this.aimX * speed,
           this.aimY * speed,
           'bretzel',
-          this.fatModeTimer > 0 ? 40 : 24
+          Math.round(24 * mult)
         )
       );
       game.particles.spawnHitSparks(startX, startY, '#ffca28', 4);
+    } else if (wid === 'laser') {
+      this.attackCooldown = 0.16;
+      this.attackAnimTimer = 0.16;
+      game.audio.playBretzelBeam();
+      const speed = 440;
+      game.projectiles.push(
+        new PlayerProjectile(
+          startX,
+          startY,
+          this.aimX * speed,
+          this.aimY * speed,
+          'laser',
+          Math.round(22 * mult)
+        )
+      );
+      game.particles.spawnHitSparks(startX, startY, '#4fc3f7', 4);
+    } else if (wid === 'gas') {
+      this.attackCooldown = 0.28;
+      this.attackAnimTimer = 0.22;
+      game.audio.playPaw(false);
+      const speed = 190;
+      game.projectiles.push(
+        new PlayerProjectile(
+          startX,
+          startY,
+          this.aimX * speed,
+          this.aimY * speed,
+          'gas',
+          Math.round(16 * mult)
+        )
+      );
+      game.particles.spawnHitSparks(startX, startY, '#a5d6a7', 4);
+    } else if (wid === 'rockets') {
+      this.attackCooldown = 0.34;
+      this.attackAnimTimer = 0.24;
+      game.audio.playExplosion();
+      const speed = 280;
+      game.projectiles.push(
+        new PlayerProjectile(
+          startX,
+          startY,
+          this.aimX * speed,
+          this.aimY * speed,
+          'rocket',
+          Math.round(36 * mult)
+        )
+      );
+      game.particles.spawnHitSparks(startX, startY, '#ff7043', 5);
+    }
 
-      if (this.weapon.ammo <= 0) {
-        this.weapon = null;
-        game.particles.spawnFloatingText(this.x + this.w / 2, this.y - 12, 'MUNITIONS VIDES', '#cfd8dc');
-      }
+    if (this.weapon.ammo <= 0) {
+      this.weapon = null;
+      game.particles.spawnFloatingText(this.x + this.w / 2, this.y - 12, 'MUNITIONS VIDES', '#cfd8dc');
     }
   }
 
   render(ctx, assets) {
     const cfg = this.getActiveConfig();
-    let spriteKey = cfg.sprites.idle;
-    if (this.fatModeTimer > 0) {
-      spriteKey = cfg.sprites.fat;
-    } else if (this.superAnimTimer > 0) {
-      spriteKey = cfg.sprites.super;
-    } else if (this.attackAnimTimer > 0) {
-      spriteKey = cfg.sprites.attack;
-    }
-
-    const img = assets.get(spriteKey);
-    if (!img) return;
 
     // Clignotement semi-transparent d'invulnérabilité (le chat reste toujours visible)
     const isBlinkDim =
@@ -463,17 +626,15 @@ export class CatController {
       Math.floor(this.invulnTimer * 20) % 2 === 0 &&
       this.switchFlashTimer <= 0;
 
-    const bobY = this.onGround && Math.abs(this.vx) > 12 ? Math.sin(this.walkPhase) * 1.5 : 0;
     const cx = Math.floor(this.x + this.w / 2);
-    const bottomY = Math.floor(this.y + this.h + bobY);
+    const bottomY = Math.floor(this.y + this.h);
 
+    // Ombre au sol (ancrée à la ligne de base)
     ctx.save();
-    if (isBlinkDim) ctx.globalAlpha = 0.45;
     ctx.translate(cx, bottomY);
-
-    // Ombre au sol
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
-    ctx.fillRect(-16, -2, 32, 4);
+    const shadowHalfW = this.onGround ? 15 : 10;
+    ctx.fillStyle = this.onGround ? 'rgba(0, 0, 0, 0.34)' : 'rgba(0, 0, 0, 0.2)';
+    ctx.fillRect(-shadowHalfW, -2, shadowHalfW * 2, 4);
 
     // Aura Mode Trop-Plein de Bretzels
     if (this.fatModeTimer > 0) {
@@ -483,37 +644,37 @@ export class CatController {
       ctx.arc(0, -18, 22 + Math.sin(performance.now() * 0.02) * 2, 0, Math.PI * 2);
       ctx.stroke();
     }
-
-    if (this.facing < 0) {
-      ctx.scale(-1, 1);
-    }
-
-    const drawX = Math.floor(-img.width / 2);
-    const drawY = Math.floor(-img.height + 2);
-    ctx.drawImage(img, drawX, drawY);
-
-    // Arme dorsale clipsée (Bretzelisateur)
-    if (this.weapon && this.weapon.id === 'bretzelisateur') {
-      const wKey = this.attackAnimTimer > 0 ? 'weapon_bretzel_fire' : 'weapon_bretzel_idle';
-      const wImg = assets.get(wKey);
-      if (wImg) {
-        ctx.save();
-        ctx.translate(2, -this.h + 2);
-        if (this.aimY < -0.5) {
-          ctx.rotate(this.aimX === 0 ? -Math.PI / 2 : -Math.PI / 4);
-        }
-        ctx.drawImage(wImg, -14, -Math.floor(wImg.height * 0.65));
-        ctx.restore();
-      }
-    }
-
-    // Flash blanc au coup ou au switch
-    if (this.hitFlashTimer > 0 || this.switchFlashTimer > 0) {
-      ctx.globalCompositeOperation = 'source-atop';
-      ctx.fillStyle = this.switchFlashTimer > 0 ? 'rgba(128, 222, 234, 0.75)' : 'rgba(255, 255, 255, 0.8)';
-      ctx.fillRect(drawX, drawY, img.width, img.height);
-    }
-
     ctx.restore();
+
+    const flashColor =
+      this.switchFlashTimer > 0
+        ? 'rgba(128, 222, 234, 0.75)'
+        : this.hitFlashTimer > 0
+        ? 'rgba(255, 255, 255, 0.8)'
+        : null;
+
+    // En wall-slide (Coco), orienter les griffes vers le mur touché
+    const renderFacing =
+      this.animator.state === ANIM_STATES.WALL_SLIDE && this.touchingWall !== 0
+        ? this.touchingWall
+        : this.facing;
+
+    const effectiveAimUp =
+      this.aimUp ||
+      (this.attackAnimTimer > 0 && this.attackAimUp) ||
+      (this.superAnimTimer > 0 && this.superAimUp);
+
+    this.animator.renderSprite(ctx, assets, cx, bottomY, {
+      facing: renderFacing,
+      overrideKey: this.fatModeTimer > 0 ? cfg.sprites.fat : null,
+      alpha: isBlinkDim ? 0.45 : 1,
+      flashColor,
+      weapon: this.weapon,
+      aimX: this.aimX,
+      aimY: this.aimY,
+      aimUp: effectiveAimUp,
+      firing: this.attackAnimTimer > 0,
+    });
   }
 }
+

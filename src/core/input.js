@@ -15,6 +15,7 @@ export class InputManager {
     };
     this.touchJustPressed = new Set();
     this.catSwitchRequest = null; // 0, 1, 2, ou 'next'
+    this.aimUpLocked = false;
     this.anyInteractionCallbacks = [];
 
     window.addEventListener('keydown', (e) => {
@@ -36,6 +37,9 @@ export class InputManager {
         else if (e.code === 'Digit2') this.catSwitchRequest = 1;
         else if (e.code === 'Digit3') this.catSwitchRequest = 2;
         else if (e.code === 'KeyE') this.catSwitchRequest = 'next';
+        else if (e.code === 'KeyC' || e.code === 'KeyU') {
+          this.aimUpLocked = !this.aimUpLocked;
+        }
       }
       this.keys.add(e.code);
       this._notifyInteraction();
@@ -81,6 +85,10 @@ export class InputManager {
     }
   }
 
+  setAimUpLock(locked) {
+    this.aimUpLocked = Boolean(locked);
+  }
+
   isLeft() {
     return this.keys.has('KeyA') || this.keys.has('ArrowLeft') || this.touchState.left;
   }
@@ -90,7 +98,16 @@ export class InputManager {
   }
 
   isUp() {
-    return this.keys.has('KeyW') || this.keys.has('ArrowUp') || this.touchState.up;
+    return (
+      this.keys.has('KeyW') ||
+      this.keys.has('KeyZ') ||
+      this.keys.has('ArrowUp') ||
+      this.touchState.up
+    );
+  }
+
+  isAimUp() {
+    return this.isUp() || this.aimUpLocked;
   }
 
   isDown() {

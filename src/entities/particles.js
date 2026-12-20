@@ -53,17 +53,41 @@ export class ParticleSystem {
   }
 
   spawnDust(x, y) {
-    for (let i = 0; i < 5; i++) {
+    this.spawnLandingDust(x, y, 5);
+  }
+
+  spawnPawDust(x, y, dirX = 0, count = 3) {
+    const palette = ['#ede7dc', '#d7ccc8', '#bcaaa4'];
+    for (let i = 0; i < count; i++) {
+      const size = i % 2 === 0 ? 2 : 3;
       this.particles.push({
-        x: x + (Math.random() * 12 - 6),
+        x: x + (Math.random() * 8 - 4),
+        y: y - 2 - Math.random() * 2,
+        vx: dirX * (16 + Math.random() * 24) + (Math.random() * 14 - 7),
+        vy: -10 - Math.random() * 18,
+        size,
+        color: palette[i % palette.length],
+        life: 0.18 + Math.random() * 0.1,
+        maxLife: 0.28,
+        gravity: 35,
+      });
+    }
+  }
+
+  spawnLandingDust(x, y, count = 6) {
+    const palette = ['#f5efe6', '#d7ccc8', '#a1887f'];
+    for (let i = 0; i < count; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      this.particles.push({
+        x: x + side * (2 + Math.random() * 6),
         y: y - 2,
-        vx: Math.random() * 44 - 22,
-        vy: -15 - Math.random() * 22,
-        size: 3,
-        color: '#d7ccc8',
-        life: 0.25,
-        maxLife: 0.25,
-        gravity: 0,
+        vx: side * (22 + Math.random() * 34),
+        vy: -10 - Math.random() * 20,
+        size: i % 3 === 0 ? 3 : 2,
+        color: palette[i % palette.length],
+        life: 0.2 + Math.random() * 0.12,
+        maxLife: 0.32,
+        gravity: 40,
       });
     }
   }
@@ -92,6 +116,20 @@ export class ParticleSystem {
         life: 0.42,
         maxLife: 0.42,
         color: i === 0 ? '#fff59d' : '#ff9800',
+      });
+    }
+  }
+
+  spawnSonicRingsUp(x, y) {
+    for (let i = 0; i < 3; i++) {
+      this.effects.push({
+        type: 'sonicUp',
+        x,
+        y: y - (12 + i * 16),
+        r: 12 + i * 7,
+        life: 0.44,
+        maxLife: 0.44,
+        color: i === 0 ? '#fff59d' : '#ffca28',
       });
     }
   }
@@ -127,6 +165,9 @@ export class ParticleSystem {
       if (e.type === 'sonic') {
         e.x += e.facing * 260 * dt;
         e.r += 90 * dt;
+      } else if (e.type === 'sonicUp') {
+        e.y -= 220 * dt;
+        e.r += 85 * dt;
       }
     }
 
@@ -169,6 +210,12 @@ export class ParticleSystem {
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.ellipse(Math.floor(e.x), Math.floor(e.y), e.r * 0.45, e.r, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (e.type === 'sonicUp') {
+        ctx.strokeStyle = e.color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(Math.floor(e.x), Math.floor(e.y), e.r, e.r * 0.35, 0, 0, Math.PI * 2);
         ctx.stroke();
       } else if (e.type === 'bolt') {
         ctx.strokeStyle = e.color;

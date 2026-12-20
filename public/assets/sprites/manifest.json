@@ -1,48 +1,331 @@
 {
   "skunk_idle": {
-    "src": "assets/sprites/skunk_idle.png",
+    "src": "assets/sprites/cats/skunk_idle.png",
+    "w": 64,
+    "h": 42,
+    "anchor": "bottom-center",
+    "anchorX": 32,
+    "anchorY": 42
+  },
+  "skunk_idle_up": {
+    "src": "assets/sprites/cats/skunk_idle_up.png",
+    "w": 58,
+    "h": 42,
+    "anchor": "bottom-center",
+    "anchorX": 29,
+    "anchorY": 42
+  },
+  "skunk_run_0": {
+    "src": "assets/sprites/cats/skunk_run_0.png",
     "w": 68,
-    "h": 42
+    "h": 42,
+    "anchor": "bottom-center",
+    "anchorX": 34,
+    "anchorY": 42
+  },
+  "skunk_run_1": {
+    "src": "assets/sprites/cats/skunk_run_1.png",
+    "w": 68,
+    "h": 42,
+    "anchor": "bottom-center",
+    "anchorX": 34,
+    "anchorY": 42
+  },
+  "skunk_run_2": {
+    "src": "assets/sprites/cats/skunk_run_2.png",
+    "w": 68,
+    "h": 42,
+    "anchor": "bottom-center",
+    "anchorX": 34,
+    "anchorY": 42
+  },
+  "skunk_run_3": {
+    "src": "assets/sprites/cats/skunk_run_3.png",
+    "w": 68,
+    "h": 42,
+    "anchor": "bottom-center",
+    "anchorX": 34,
+    "anchorY": 42
+  },
+  "skunk_jump": {
+    "src": "assets/sprites/cats/skunk_jump.png",
+    "w": 60,
+    "h": 44,
+    "anchor": "bottom-center",
+    "anchorX": 30,
+    "anchorY": 44
+  },
+  "skunk_fall": {
+    "src": "assets/sprites/cats/skunk_fall.png",
+    "w": 60,
+    "h": 42,
+    "anchor": "bottom-center",
+    "anchorX": 30,
+    "anchorY": 42
   },
   "skunk_attack": {
-    "src": "assets/sprites/skunk_attack.png",
+    "src": "assets/sprites/cats/skunk_attack.png",
     "w": 78,
-    "h": 46
+    "h": 42,
+    "anchor": "bottom-center",
+    "anchorX": 39,
+    "anchorY": 42
+  },
+  "skunk_attack_up": {
+    "src": "assets/sprites/cats/skunk_attack_up.png",
+    "w": 66,
+    "h": 45,
+    "anchor": "bottom-center",
+    "anchorX": 33,
+    "anchorY": 45
   },
   "skunk_super": {
-    "src": "assets/sprites/skunk_super.png",
-    "w": 95,
-    "h": 46
+    "src": "assets/sprites/cats/skunk_super.png",
+    "w": 100,
+    "h": 44,
+    "anchor": "bottom-center",
+    "anchorX": 50,
+    "anchorY": 44
+  },
+  "skunk_super_up": {
+    "src": "assets/sprites/cats/skunk_super_up.png",
+    "w": 66,
+    "h": 76,
+    "anchor": "bottom-center",
+    "anchorX": 33,
+    "anchorY": 76
+  },
+  "skunk_hurt": {
+    "src": "assets/sprites/cats/skunk_hurt.png",
+    "w": 58,
+    "h": 53,
+    "anchor": "bottom-center",
+    "anchorX": 29,
+    "anchorY": 53
   },
   "poppy_idle": {
-    "src": "assets/sprites/poppy_idle.png",
-    "w": 60,
-    "h": 43
+    "src": "assets/sprites/cats/poppy_idle.png",
+    "w": 54,
+    "h": 40,
+    "anchor": "bottom-center",
+    "anchorX": 27,
+    "anchorY": 40
+  },
+  "poppy_idle_up": {
+    "src": "assets/sprites/cats/poppy_idle_up.png",
+    "w": 54,
+    "h": 40,
+    "anchor": "bottom-center",
+    "anchorX": 27,
+    "anchorY": 40
+  },
+  "poppy_run_0": {
+    "src": "assets/sprites/cats/poppy_run_0.png",
+    "w": 64,
+    "h": 40,
+    "anchor": "bottom-center",
+    "anchorX": 32,
+    "anchorY": 40
+  },
+  "poppy_run_1": {
+    "src": "assets/sprites/cats/poppy_run_1.png",
+    "w": 64,
+    "h": 40,
+    "anchor": "bottom-center",
+    "anchorX": 32,
+    "anchorY": 40
+  },
+  "poppy_run_2": {
+    "src": "assets/sprites/cats/poppy_run_2.png",
+    "w": 68,
+    "h": 40,
+    "anchor": "bottom-center",
+    "anchorX": 34,
+    "anchorY": 40
+  },
+  "poppy_run_3": {
+    "src": "assets/sprites/cats/poppy_run_3.png",
+    "w": 66,
+    "h": 40,
+    "anchor": "bottom-center",
+    "anchorX": 33,
+    "anchorY": 40
+  },
+  "poppy_jump": {
+    "src": "assets/sprites/cats/poppy_jump.png",
+    "w": 58,
+    "h": 40,
+    "anchor": "bottom-center",
+    "anchorX": 29,
+    "anchorY": 40
+  },
+  "poppy_fall": {
+    "src": "assets/sprites/cats/poppy_fall.png",
+    "w": 56,
+    "h": 40,
+    "anchor": "bottom-center",
+    "anchorX": 28,
+    "anchorY": 40
   },
   "poppy_attack": {
-    "src": "assets/sprites/poppy_attack.png",
-    "w": 72,
-    "h": 47
+    "src": "assets/sprites/cats/poppy_attack.png",
+    "w": 70,
+    "h": 40,
+    "anchor": "bottom-center",
+    "anchorX": 35,
+    "anchorY": 40
+  },
+  "poppy_attack_up": {
+    "src": "assets/sprites/cats/poppy_attack_up.png",
+    "w": 76,
+    "h": 45,
+    "anchor": "bottom-center",
+    "anchorX": 38,
+    "anchorY": 45
   },
   "poppy_super": {
-    "src": "assets/sprites/poppy_super.png",
-    "w": 79,
-    "h": 39
+    "src": "assets/sprites/cats/poppy_super.png",
+    "w": 72,
+    "h": 40,
+    "anchor": "bottom-center",
+    "anchorX": 36,
+    "anchorY": 40
+  },
+  "poppy_super_up": {
+    "src": "assets/sprites/cats/poppy_super_up.png",
+    "w": 60,
+    "h": 67,
+    "anchor": "bottom-center",
+    "anchorX": 30,
+    "anchorY": 67
+  },
+  "poppy_hurt": {
+    "src": "assets/sprites/cats/poppy_hurt.png",
+    "w": 62,
+    "h": 47,
+    "anchor": "bottom-center",
+    "anchorX": 31,
+    "anchorY": 47
   },
   "coco_idle": {
-    "src": "assets/sprites/coco_idle.png",
-    "w": 55,
-    "h": 36
+    "src": "assets/sprites/cats/coco_idle.png",
+    "w": 36,
+    "h": 36,
+    "anchor": "bottom-center",
+    "anchorX": 18,
+    "anchorY": 36
   },
-  "coco_run": {
-    "src": "assets/sprites/coco_run.png",
-    "w": 69,
-    "h": 31
+  "coco_idle_up": {
+    "src": "assets/sprites/cats/coco_idle_up.png",
+    "w": 36,
+    "h": 36,
+    "anchor": "bottom-center",
+    "anchorX": 18,
+    "anchorY": 36
+  },
+  "coco_run_0": {
+    "src": "assets/sprites/cats/coco_run_0.png",
+    "w": 58,
+    "h": 36,
+    "anchor": "bottom-center",
+    "anchorX": 29,
+    "anchorY": 36
+  },
+  "coco_run_1": {
+    "src": "assets/sprites/cats/coco_run_1.png",
+    "w": 56,
+    "h": 36,
+    "anchor": "bottom-center",
+    "anchorX": 28,
+    "anchorY": 36
+  },
+  "coco_run_2": {
+    "src": "assets/sprites/cats/coco_run_2.png",
+    "w": 58,
+    "h": 36,
+    "anchor": "bottom-center",
+    "anchorX": 29,
+    "anchorY": 36
+  },
+  "coco_run_3": {
+    "src": "assets/sprites/cats/coco_run_3.png",
+    "w": 56,
+    "h": 36,
+    "anchor": "bottom-center",
+    "anchorX": 28,
+    "anchorY": 36
+  },
+  "coco_jump": {
+    "src": "assets/sprites/cats/coco_jump.png",
+    "w": 48,
+    "h": 36,
+    "anchor": "bottom-center",
+    "anchorX": 24,
+    "anchorY": 36
+  },
+  "coco_fall": {
+    "src": "assets/sprites/cats/coco_fall.png",
+    "w": 48,
+    "h": 36,
+    "anchor": "bottom-center",
+    "anchorX": 24,
+    "anchorY": 36
+  },
+  "coco_wall_slide": {
+    "src": "assets/sprites/cats/coco_wall_slide.png",
+    "w": 36,
+    "h": 37,
+    "anchor": "bottom-center",
+    "anchorX": 18,
+    "anchorY": 37
+  },
+  "coco_attack": {
+    "src": "assets/sprites/cats/coco_attack.png",
+    "w": 60,
+    "h": 36,
+    "anchor": "bottom-center",
+    "anchorX": 30,
+    "anchorY": 36
+  },
+  "coco_attack_up": {
+    "src": "assets/sprites/cats/coco_attack_up.png",
+    "w": 44,
+    "h": 41,
+    "anchor": "bottom-center",
+    "anchorX": 22,
+    "anchorY": 41
   },
   "coco_super": {
-    "src": "assets/sprites/coco_super.png",
-    "w": 64,
-    "h": 45
+    "src": "assets/sprites/cats/coco_super.png",
+    "w": 42,
+    "h": 38,
+    "anchor": "bottom-center",
+    "anchorX": 21,
+    "anchorY": 38
+  },
+  "coco_super_up": {
+    "src": "assets/sprites/cats/coco_super_up.png",
+    "w": 32,
+    "h": 57,
+    "anchor": "bottom-center",
+    "anchorX": 16,
+    "anchorY": 57
+  },
+  "coco_hurt": {
+    "src": "assets/sprites/cats/coco_hurt.png",
+    "w": 48,
+    "h": 41,
+    "anchor": "bottom-center",
+    "anchorX": 24,
+    "anchorY": 41
+  },
+  "coco_run": {
+    "src": "assets/sprites/cats/coco_run_0.png",
+    "w": 58,
+    "h": 36,
+    "anchor": "bottom-center",
+    "anchorX": 29,
+    "anchorY": 36
   },
   "schnouki_soldat": {
     "src": "assets/sprites/schnouki_soldat.png",
@@ -66,7 +349,7 @@
   },
   "schnouki_technicien": {
     "src": "assets/sprites/schnouki_technicien.png",
-    "w": 42,
+    "w": 41,
     "h": 37
   },
   "boss_ciboulo": {
@@ -122,7 +405,7 @@
   "bretzel_big": {
     "src": "assets/sprites/bretzel_big.png",
     "w": 33,
-    "h": 29
+    "h": 26
   },
   "bretzel_chest": {
     "src": "assets/sprites/bretzel_chest.png",
@@ -273,5 +556,115 @@
     "src": "assets/sprites/portrait_coco.png",
     "w": 24,
     "h": 24
+  },
+  "animations": {
+    "skunk": {
+      "IDLE": [
+        "skunk_idle"
+      ],
+      "IDLE_UP": [
+        "skunk_idle_up"
+      ],
+      "RUN": [
+        "skunk_run_0",
+        "skunk_run_1",
+        "skunk_run_2",
+        "skunk_run_3"
+      ],
+      "JUMP": [
+        "skunk_jump"
+      ],
+      "FALL": [
+        "skunk_fall"
+      ],
+      "ATTACK": [
+        "skunk_attack"
+      ],
+      "ATTACK_UP": [
+        "skunk_attack_up"
+      ],
+      "SUPER": [
+        "skunk_super"
+      ],
+      "SUPER_UP": [
+        "skunk_super_up"
+      ],
+      "HURT": [
+        "skunk_hurt"
+      ]
+    },
+    "poppy": {
+      "IDLE": [
+        "poppy_idle"
+      ],
+      "IDLE_UP": [
+        "poppy_idle_up"
+      ],
+      "RUN": [
+        "poppy_run_0",
+        "poppy_run_1",
+        "poppy_run_2",
+        "poppy_run_3"
+      ],
+      "JUMP": [
+        "poppy_jump"
+      ],
+      "FALL": [
+        "poppy_fall"
+      ],
+      "ATTACK": [
+        "poppy_attack"
+      ],
+      "ATTACK_UP": [
+        "poppy_attack_up"
+      ],
+      "SUPER": [
+        "poppy_super"
+      ],
+      "SUPER_UP": [
+        "poppy_super_up"
+      ],
+      "HURT": [
+        "poppy_hurt"
+      ]
+    },
+    "coco": {
+      "IDLE": [
+        "coco_idle"
+      ],
+      "IDLE_UP": [
+        "coco_idle_up"
+      ],
+      "RUN": [
+        "coco_run_0",
+        "coco_run_1",
+        "coco_run_2",
+        "coco_run_3"
+      ],
+      "JUMP": [
+        "coco_jump"
+      ],
+      "FALL": [
+        "coco_fall"
+      ],
+      "WALL_SLIDE": [
+        "coco_wall_slide"
+      ],
+      "ATTACK": [
+        "coco_attack"
+      ],
+      "ATTACK_UP": [
+        "coco_attack_up"
+      ],
+      "SUPER": [
+        "coco_super"
+      ],
+      "SUPER_UP": [
+        "coco_super_up"
+      ],
+      "HURT": [
+        "coco_hurt"
+      ]
+    }
   }
 }

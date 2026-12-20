@@ -4,6 +4,7 @@ export class AssetLoader {
   constructor() {
     this.sprites = new Map();
     this.meta = {};
+    this.animations = {};
   }
 
   async loadAll() {
@@ -12,8 +13,11 @@ export class AssetLoader {
       throw new Error(`Impossible de charger manifest.json (${res.status})`);
     }
     this.meta = await res.json();
+    this.animations = this.meta.animations || {};
 
-    const entries = Object.entries(this.meta);
+    const entries = Object.entries(this.meta).filter(
+      ([, info]) => info && typeof info === 'object' && typeof info.src === 'string'
+    );
     await Promise.all(
       entries.map(
         ([key, info]) =>
@@ -33,4 +37,13 @@ export class AssetLoader {
   get(key) {
     return this.sprites.get(key) || null;
   }
+
+  getMeta(key) {
+    return this.meta[key] || null;
+  }
+
+  getCatAnimations(catId) {
+    return this.animations[catId] || null;
+  }
 }
+

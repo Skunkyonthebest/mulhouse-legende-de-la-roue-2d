@@ -93,14 +93,20 @@ export class ArcadeHUD {
     ctx.strokeRect(wx + 0.5, wy + 0.5, 47, 27);
 
     if (player.weapon) {
-      const icon = assets.get('bretzel_small');
-      if (icon) ctx.drawImage(icon, wx + 3, wy + 4, 20, 18);
+      const weaponMeta = {
+        bretzelisateur: { icon: 'bretzel_small', label: 'BRETZ' },
+        laser: { icon: 'weapon_laser', label: 'LASER' },
+        gas: { icon: 'weapon_gas', label: 'GAZ' },
+        rockets: { icon: 'weapon_rockets', label: 'ROQ' },
+      }[player.weapon.id] || { icon: 'bretzel_small', label: 'ARME' };
+      const icon = assets.get(weaponMeta.icon);
+      if (icon) ctx.drawImage(icon, wx + 3, wy + 5, 20, 16);
       ctx.fillStyle = '#ffca28';
       ctx.font = 'bold 9px monospace';
       ctx.fillText(String(player.weapon.ammo).padStart(2, '0'), wx + 26, wy + 16);
       ctx.fillStyle = '#cfd8dc';
       ctx.font = '6px monospace';
-      ctx.fillText('BRETZ', wx + 24, wy + 24);
+      ctx.fillText(weaponMeta.label, wx + 24, wy + 24);
     } else {
       ctx.fillStyle = '#78909c';
       ctx.font = 'bold 7px monospace';
