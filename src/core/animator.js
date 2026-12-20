@@ -32,6 +32,8 @@ export const CAT_ANIM_PROFILES = {
       horizontal: { x: 2, y: -27, muzzleDist: 20 },
       diagonalUp: { x: 4, y: -30, muzzleDist: 20 },
       up: { x: 5, y: -32, muzzleDist: 20 },
+      diagonalDown: { x: 4, y: -24, muzzleDist: 20 },
+      down: { x: 3, y: -20, muzzleDist: 18 },
     },
   },
   poppy: {
@@ -46,6 +48,8 @@ export const CAT_ANIM_PROFILES = {
       horizontal: { x: 1, y: -26, muzzleDist: 19 },
       diagonalUp: { x: 3, y: -29, muzzleDist: 19 },
       up: { x: 4, y: -31, muzzleDist: 19 },
+      diagonalDown: { x: 3, y: -23, muzzleDist: 19 },
+      down: { x: 2, y: -19, muzzleDist: 18 },
     },
   },
   coco: {
@@ -60,6 +64,8 @@ export const CAT_ANIM_PROFILES = {
       horizontal: { x: 1, y: -22, muzzleDist: 17 },
       diagonalUp: { x: 2, y: -25, muzzleDist: 17 },
       up: { x: 3, y: -28, muzzleDist: 18 },
+      diagonalDown: { x: 2, y: -20, muzzleDist: 17 },
+      down: { x: 2, y: -17, muzzleDist: 16 },
     },
   },
 };
@@ -305,23 +311,35 @@ export class CatAnimator {
 
   /**
    * Calcule le point d'ancrage local (par rapport au bottom-center du chat, orienté vers la droite)
-   * et l'angle de rotation pour toute arme dorsale (Bretzelisateur, Laser, Gaz, Mini-Roquettes).
+   * et l'angle de rotation pour toute arme dorsale (Bretzelisateur, Laser, Gaz, Mini-Roquettes)
+   * en visée horizontale, diagonale haut/bas (±45°) ou verticale (±90°).
    */
   getWeaponTransform(weaponId, aimX, aimY, aimUp) {
     const profile = this.getProfile(this.catId);
     const mount = WEAPON_MOUNT_OFFSETS[weaponId] || WEAPON_MOUNT_OFFSETS.bretzelisateur;
 
-    const isStraightUp = aimUp && Math.abs(aimX) < 0.25;
-    const isDiagonalUp = aimUp && !isStraightUp;
+    const isUp = aimUp || aimY < -0.35;
+    const isDown = !isUp && aimY > 0.35;
+    const isStraightVertical = Math.abs(aimX) < 0.25;
 
     let base = profile.weaponAnchors.horizontal;
     let angle = 0;
-    if (isStraightUp) {
-      base = profile.weaponAnchors.up;
-      angle = -Math.PI / 2;
-    } else if (isDiagonalUp) {
-      base = profile.weaponAnchors.diagonalUp;
-      angle = -Math.PI / 4;
+    if (isUp) {
+      if (isStraightVertical) {
+        base = profile.weaponAnchors.up;
+        angle = -Math.PI / 2;
+      } else {
+        base = profile.weaponAnchors.diagonalUp;
+        angle = -Math.PI / 4;
+      }
+    } else if (isDown) {
+      if (isStraightVertical) {
+        base = profile.weaponAnchors.down || profile.weaponAnchors.horizontal;
+        angle = Math.PI / 2;
+      } else {
+        base = profile.weaponAnchors.diagonalDown || profile.weaponAnchors.horizontal;
+        angle = Math.PI / 4;
+      }
     }
 
     // Légère adaptation de hauteur selon la posture (course basse vs saut/attaque vers le haut)
@@ -334,8 +352,8 @@ export class CatAnimator {
       stateYOffset = -2;
     }
 
-    const ax = base.x + (aimUp ? mount.upOffsetX : mount.offsetX);
-    const ay = base.y + (aimUp ? mount.upOffsetY : mount.offsetY) + stateYOffset;
+    const ax = base.x + (isUp ? mount.upOffsetX : mount.offsetX);
+    const ay = base.y + (isUp ? mount.upOffsetY : mount.offsetY) + stateYOffset;
 
     return {
       x: ax,

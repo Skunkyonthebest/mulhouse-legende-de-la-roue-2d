@@ -134,6 +134,19 @@ export class ParticleSystem {
     }
   }
 
+  spawnSlashArc(x, y, angle, color = '#fff59d', radius = 22) {
+    this.effects.push({
+      type: 'slashArc',
+      x,
+      y,
+      angle,
+      r: radius,
+      life: 0.22,
+      maxLife: 0.22,
+      color,
+    });
+  }
+
   spawnFloatingText(x, y, text, color = '#ffffff') {
     this.texts.push({ x, y, text, color, vy: -32, life: 0.8, maxLife: 0.8, big: false });
   }
@@ -216,6 +229,20 @@ export class ParticleSystem {
         ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.ellipse(Math.floor(e.x), Math.floor(e.y), e.r, e.r * 0.35, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (e.type === 'slashArc') {
+        ctx.translate(Math.floor(e.x), Math.floor(e.y));
+        ctx.rotate(e.angle);
+        const rad = e.r + t * 5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3.5 * (1 - t * 0.5);
+        ctx.beginPath();
+        ctx.arc(0, 0, rad, -0.78, 0.78);
+        ctx.stroke();
+        ctx.strokeStyle = e.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(2, 0, rad - 3, -0.68, 0.68);
         ctx.stroke();
       } else if (e.type === 'bolt') {
         ctx.strokeStyle = e.color;

@@ -16,14 +16,12 @@
     <div id="game-shell">
       <canvas id="game-canvas" width="480" height="270"></canvas>
 
-      <!-- Contrôles tactiles mobiles (auto-affichés sur tactile ou via bouton) -->
+      <!-- Contrôles tactiles mobiles : glisser du doigt à gauche + boutons d'action à droite -->
       <div id="touch-controls" class="hidden" aria-label="Contrôles tactiles">
-        <div class="touch-left">
-          <div class="dpad">
-            <button class="tbtn dpad-up" data-action="up" aria-label="Haut">▲</button>
-            <button class="tbtn dpad-left" data-action="left" aria-label="Gauche">◀</button>
-            <button class="tbtn dpad-right" data-action="right" aria-label="Droite">▶</button>
-            <button class="tbtn dpad-down" data-action="down" aria-label="Bas">▼</button>
+        <div id="touch-move-zone" class="touch-move-zone" aria-label="Zone de déplacement et visée au doigt">
+          <div id="finger-hint" class="finger-hint">👆 GLISSER (8 DIR.)</div>
+          <div id="finger-ring" class="finger-ring hidden">
+            <div id="finger-knob" class="finger-knob"></div>
           </div>
         </div>
 

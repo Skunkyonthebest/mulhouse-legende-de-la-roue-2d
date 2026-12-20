@@ -67,6 +67,8 @@ export class CatController {
     this.aimX = 1;
     this.aimY = 0;
     this.aimUp = false;
+    this.aimDown = false;
+    this.aimDiagonal = false;
     this.attackAimUp = false;
     this.superAimUp = false;
 
@@ -227,8 +229,19 @@ export class CatController {
     const cfg = this.getActiveConfig();
     const animProfile = this.animator.getProfile(cfg.id);
 
-    // Visée vers le haut (ArrowUp / KeyZ / KeyW / D-pad ▲ / verrouillage de visée)
-    this.aimUp = input.isAimUp();
+    // Direction horizontale continue (clavier ou glisser du doigt mobile)
+    const moveAxis = input.getMoveX();
+    if (Math.abs(moveAxis) > 0.15) {
+      this.facing = moveAxis > 0 ? 1 : -1;
+    }
+
+    // Visée 8 directions (horizontal, diagonales haut/bas ±45°, haut -90°, bas +90° en l'air)
+    const aim = input.getAimVector(this.facing, !this.onGround);
+    this.aimX = aim.x;
+    this.aimY = aim.y;
+    this.aimUp = aim.up;
+    this.aimDown = aim.down;
+    this.aimDiagonal = aim.diagonal;
 
     // Si Coco est en Hyper Ball (ricochets auto)
     if (this.hyperBall) {
@@ -253,24 +266,10 @@ export class CatController {
       return;
     }
 
-    // Direction horizontale
-    const moveDir = (input.isRight() ? 1 : 0) - (input.isLeft() ? 1 : 0);
-    if (moveDir !== 0) {
-      this.facing = moveDir;
-    }
-
-    // Visée façon Metal Slug (gauche/droite + haut / diagonale haut)
-    if (this.aimUp) {
-      this.aimX = moveDir !== 0 ? moveDir * 0.707 : 0;
-      this.aimY = moveDir !== 0 ? -0.707 : -1;
-    } else {
-      this.aimX = this.facing;
-      this.aimY = 0;
-    }
-
-    // Mouvement horizontal fluide
+    // Mouvement horizontal fluide (analogique au doigt ou plein régime au clavier)
     const speedBoost = this.fatModeTimer > 0 ? 0.92 : 1.0;
-    const targetVx = moveDir * cfg.speed * speedBoost;
+    const moveScale = Math.abs(moveAxis) > 0.65 ? Math.sign(moveAxis) : moveAxis;
+    const targetVx = moveScale * cfg.speed * speedBoost;
     const accel = this.onGround ? 18 : 11;
     this.vx += (targetVx - this.vx) * Math.min(1, dt * accel);
 
@@ -375,7 +374,7 @@ export class CatController {
       this.runDustTimer = 0.05;
     }
 
-    // Attaque de base ou Tir d'arme dorsale
+    // Attaque de base (horizontale, verticale ou diagonale) ou Tir d'arme dorsale
     if ((input.wasAttackPressed() || input.isAttackHeld()) && this.attackCooldown <= 0) {
       this.attackAimUp = this.aimUp;
       if (this.weapon && this.weapon.ammo > 0) {
@@ -471,35 +470,72 @@ export class CatController {
     const cfg = this.getActiveConfig();
     const mult = this.fatModeTimer > 0 ? 2 : 1;
     const isUp = this.aimUp;
+    const isDown = this.aimDown;
+    const isDiag = this.aimDiagonal;
+
     this.attackCooldown = cfg.attackCooldown;
     this.attackAnimTimer = Math.min(0.24, cfg.attackCooldown * 0.85);
     this.animator.triggerSquash(isUp ? 0.9 : 1.1, isUp ? 1.1 : 0.92);
     game.audio.playPaw(cfg.id === 'skunk');
 
-    const hitBox = isUp
-      ? {
-          x: this.x + (this.facing > 0 ? -4 : -cfg.attackRange * 0.45),
-          y: this.y - cfg.attackRange * 0.8,
-          w: this.w + cfg.attackRange * 0.55,
-          h: this.h + cfg.attackRange * 0.85,
-        }
-      : {
-          x: this.facing > 0 ? this.x + this.w - 4 : this.x - cfg.attackRange + 4,
-          y: this.y - 6,
-          w: cfg.attackRange,
-          h: this.h + 12,
-        };
+    const cx = this.x + this.w / 2;
+    const cy = this.y + this.h * 0.48;
+    const reach = cfg.attackRange;
+    const aimAngle = Math.atan2(this.aimY, this.aimX);
+
+    // Effet d'arc de griffes orienté exactement selon l'angle (horizontal, haut, bas ou diagonales ±45°)
+    game.particles.spawnSlashArc(
+      cx + this.aimX * 10,
+      cy + this.aimY * 10,
+      aimAngle,
+      cfg.accent,
+      Math.round(reach * 0.52)
+    );
+
+    // Hitbox orientée 8 directions (horizontale, diagonale haut/bas, verticale haut/bas)
+    let hitBox;
+    if (isDiag) {
+      const boxW = Math.round(reach * 0.95);
+      const boxH = Math.round(reach * 0.95);
+      const centerX = cx + this.aimX * (reach * 0.62);
+      const centerY = cy + this.aimY * (reach * 0.62);
+      hitBox = {
+        x: centerX - boxW / 2,
+        y: centerY - boxH / 2,
+        w: boxW,
+        h: boxH,
+      };
+    } else if (isUp) {
+      hitBox = {
+        x: this.x + (this.facing > 0 ? -4 : -reach * 0.45),
+        y: this.y - reach * 0.85,
+        w: this.w + reach * 0.55,
+        h: this.h + reach * 0.85,
+      };
+    } else if (isDown) {
+      hitBox = {
+        x: this.x - 6,
+        y: this.y + this.h * 0.35,
+        w: this.w + 12,
+        h: reach * 0.95,
+      };
+    } else {
+      hitBox = {
+        x: this.facing > 0 ? this.x + this.w - 4 : this.x - reach + 4,
+        y: this.y - 6,
+        w: reach,
+        h: this.h + 12,
+      };
+    }
+
+    const kbX = (Math.abs(this.aimX) > 0.15 ? Math.sign(this.aimX) : this.facing) * cfg.knockbackDeal * mult;
+    const kbY = isUp ? -200 : isDown ? -70 : -120;
 
     let hitAny = false;
     for (const enemy of game.enemies) {
       if (!enemy.alive || enemy.transformed) continue;
       if (aabbOverlap(hitBox, enemy)) {
-        enemy.takeDamage(
-          cfg.damage * mult,
-          this.facing * cfg.knockbackDeal * mult * (isUp ? 0.55 : 1),
-          isUp ? -190 : -120,
-          game
-        );
+        enemy.takeDamage(cfg.damage * mult, kbX * (isUp && !isDiag ? 0.55 : 1), kbY, game);
         this.addEnergy(12);
         hitAny = true;
       }
@@ -529,6 +565,11 @@ export class CatController {
     }
 
     if (hitAny) {
+      // Petit rebond arcade (pogo) sur attaque diagonale basse / plongeante en l'air
+      if (isDown && !this.onGround && this.vy > -110) {
+        this.vy = -190;
+        this.animator.triggerSquash(0.86, 1.18);
+      }
       game.loop.triggerHitStop(cfg.id === 'skunk' ? 0.055 : 0.032);
       game.camera.shake(cfg.id === 'skunk' ? 3.5 : 2, 0.12);
     }
@@ -675,6 +716,18 @@ export class CatController {
       aimUp: effectiveAimUp,
       firing: this.attackAnimTimer > 0,
     });
+
+    // Repère de visée discret lors d'une visée diagonale ou verticale
+    if (Math.abs(this.aimY) > 0.35) {
+      const rx = Math.floor(cx + this.aimX * 30);
+      const ry = Math.floor(bottomY - this.h * 0.55 + this.aimY * 30);
+      ctx.save();
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(rx - 2, ry - 2, 5, 5);
+      ctx.fillStyle = this.aimDiagonal ? '#ffca28' : '#80deea';
+      ctx.fillRect(rx - 1, ry - 1, 3, 3);
+      ctx.restore();
+    }
   }
 }
 

@@ -103,16 +103,22 @@ export class BobMount {
       return;
     }
 
-    // Vol libre 8 directions
-    const dx = (input.isRight() ? 1 : 0) - (input.isLeft() ? 1 : 0);
-    const dy = (input.isDown() ? 1 : 0) - (input.isUp() ? 1 : 0);
-    const len = dx !== 0 && dy !== 0 ? 0.707 : 1;
+    // Vol libre 8 directions (clavier ou glisser au doigt)
+    let dx = (input.isRight() ? 1 : 0) - (input.isLeft() ? 1 : 0);
+    let dy = (input.isDown() ? 1 : 0) - (input.isUp() ? 1 : 0);
+    if (dx === 0 && dy === 0 && input.touchVec?.active) {
+      dx = Math.abs(input.touchVec.x) > 0.18 ? input.touchVec.x : 0;
+      dy = Math.abs(input.touchVec.y) > 0.18 ? input.touchVec.y : 0;
+    }
+    const mag = Math.hypot(dx, dy);
+    const nx = mag > 1 ? dx / mag : dx;
+    const ny = mag > 1 ? dy / mag : dy;
     const speed = 175;
 
-    if (dx !== 0) this.facing = dx > 0 ? 1 : -1;
+    if (Math.abs(nx) > 0.15) this.facing = nx > 0 ? 1 : -1;
 
-    this.x += dx * len * speed * dt;
-    this.y += dy * len * speed * dt;
+    this.x += nx * speed * dt;
+    this.y += ny * speed * dt;
 
     // Bornes de la zone de jeu et de la caméra
     this.x = Math.max(
@@ -128,24 +134,27 @@ export class BobMount {
     player.vx = 0;
     player.vy = 0;
 
+    // Direction de tir (horizontale, haut/bas ou diagonales !)
+    const aim = input.getAimVector(this.facing, true);
+
     // Souffle de feu continu (Attaque)
     if (input.isAttackHeld() && this.fireTimer <= 0) {
       this.fireTimer = 0.085;
       this.fireAnim = 0.16;
       game.audio.playFlame();
-      const sx = this.x + (this.facing > 0 ? this.w - 4 : -10);
-      const sy = this.y + 12;
+      const sx = this.x + this.w / 2 + aim.x * 26;
+      const sy = this.y + 16 + aim.y * 16;
       game.projectiles.push(
         new PlayerProjectile(
           sx,
-          sy + (Math.random() * 8 - 4),
-          this.facing * 260,
-          (Math.random() - 0.5) * 45,
+          sy + (Math.random() * 6 - 3),
+          aim.x * 260 + (Math.random() - 0.5) * 24,
+          aim.y * 260 + (Math.random() - 0.5) * 32,
           'flame',
           14
         )
       );
-      game.particles.spawnHitSparks(sx, sy + 6, '#ff9800', 2);
+      game.particles.spawnHitSparks(sx, sy + 4, '#ff9800', 2);
     }
 
     // Météore enflammé (Super / Shift)
@@ -154,10 +163,10 @@ export class BobMount {
       this.fireAnim = 0.32;
       game.audio.playMeteor();
       game.camera.shake(4.5, 0.2);
-      const sx = this.x + (this.facing > 0 ? this.w - 2 : -18);
-      const sy = this.y + 10;
+      const sx = this.x + this.w / 2 + aim.x * 26;
+      const sy = this.y + 14 + aim.y * 14;
       game.projectiles.push(
-        new PlayerProjectile(sx, sy, this.facing * 240, 22, 'meteor', 68)
+        new PlayerProjectile(sx, sy, aim.x * 245, aim.y * 245 + (aim.y === 0 ? 18 : 0), 'meteor', 68)
       );
       game.particles.spawnBigBanner(this.x + this.w / 2, this.y - 10, 'MÉTÉORE !', '#ff7043');
     }

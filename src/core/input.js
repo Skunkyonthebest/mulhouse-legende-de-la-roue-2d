@@ -13,6 +13,7 @@ export class InputManager {
       attack: false,
       super: false,
     };
+    this.touchVec = { x: 0, y: 0, active: false };
     this.touchJustPressed = new Set();
     this.catSwitchRequest = null; // 0, 1, 2, ou 'next'
     this.aimUpLocked = false;
@@ -74,6 +75,19 @@ export class InputManager {
     if (pressed) this._notifyInteraction();
   }
 
+  setTouchVector(nx, ny, active) {
+    this.touchVec.x = active ? Math.max(-1, Math.min(1, nx)) : 0;
+    this.touchVec.y = active ? Math.max(-1, Math.min(1, ny)) : 0;
+    this.touchVec.active = Boolean(active);
+
+    // Synchronise aussi les drapeaux booléens (pour Bob, menus et descente de plateforme)
+    this.touchState.left = active && this.touchVec.x < -0.24;
+    this.touchState.right = active && this.touchVec.x > 0.24;
+    this.touchState.up = active && this.touchVec.y < -0.32;
+    this.touchState.down = active && this.touchVec.y > 0.36;
+    if (active) this._notifyInteraction();
+  }
+
   requestCatSwitch(index) {
     this.catSwitchRequest = index;
     this._notifyInteraction();
@@ -83,6 +97,9 @@ export class InputManager {
     for (const k of Object.keys(this.touchState)) {
       this.touchState[k] = false;
     }
+    this.touchVec.x = 0;
+    this.touchVec.y = 0;
+    this.touchVec.active = false;
   }
 
   setAimUpLock(locked) {
@@ -95,6 +112,73 @@ export class InputManager {
 
   isRight() {
     return this.keys.has('KeyD') || this.keys.has('ArrowRight') || this.touchState.right;
+  }
+
+  /** Déplacement horizontal continu (-1..1) combinant clavier et glisser au doigt */
+  getMoveX() {
+    const kb = (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) -
+      (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0);
+    if (kb !== 0) return kb;
+    if (this.touchVec.active && Math.abs(this.touchVec.x) > 0.2) {
+      return this.touchVec.x;
+    }
+    return 0;
+  }
+
+  /**
+   * Vecteur de visée 8 directions (horizontal, diagonales haut/bas ±45°, haut -90°, bas +90°).
+   * Supporte à la fois le clavier (flèches / ZQSD / WASD / verrouillage C-U) et le glisser au doigt.
+   */
+  getAimVector(facing, allowStraightDown = false) {
+    const DIAG = Math.SQRT1_2;
+
+    // 1. Glisser au doigt (stick flottant) prioritaire si actif avec une inclinaison franche
+    if (this.touchVec.active) {
+      const tx = this.touchVec.x;
+      const ty = this.touchVec.y;
+      const mag = Math.hypot(tx, ty);
+      if (mag > 0.22) {
+        const ax = Math.abs(tx);
+        const ay = Math.abs(ty);
+        const dirX = tx >= 0 ? 1 : -1;
+
+        if (ty < -0.3) {
+          if (ax > 0.28) return { x: dirX * DIAG, y: -DIAG, up: true, down: false, diagonal: true };
+          return { x: 0, y: -1, up: true, down: false, diagonal: false };
+        }
+        if (ty > 0.34) {
+          if (ax > 0.28) return { x: dirX * DIAG, y: DIAG, up: false, down: true, diagonal: true };
+          if (allowStraightDown) return { x: 0, y: 1, up: false, down: true, diagonal: false };
+          return { x: dirX * DIAG, y: DIAG, up: false, down: true, diagonal: true };
+        }
+        if (ay < 0.34 && ax > 0.2) {
+          return { x: dirX, y: 0, up: false, down: false, diagonal: false };
+        }
+      }
+    }
+
+    // 2. Clavier (ou verrouillage visée haut)
+    const moveDir = (this.isRight() ? 1 : 0) - (this.isLeft() ? 1 : 0);
+    const up = this.isAimUp();
+    const down = this.isDown();
+
+    if (up && !down) {
+      if (moveDir !== 0) {
+        return { x: moveDir * DIAG, y: -DIAG, up: true, down: false, diagonal: true };
+      }
+      return { x: 0, y: -1, up: true, down: false, diagonal: false };
+    }
+    if (down && !up) {
+      if (moveDir !== 0) {
+        return { x: moveDir * DIAG, y: DIAG, up: false, down: true, diagonal: true };
+      }
+      if (allowStraightDown) {
+        return { x: 0, y: 1, up: false, down: true, diagonal: false };
+      }
+      return { x: facing * DIAG, y: DIAG, up: false, down: true, diagonal: true };
+    }
+
+    return { x: facing, y: 0, up: false, down: false, diagonal: false };
   }
 
   isUp() {

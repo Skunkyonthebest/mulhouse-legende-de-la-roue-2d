@@ -17,3 +17,10 @@
 - **Intégration & feedback** : branchement dans `src/player/catController.js` et `src/player/supers.js`, recalibration des ancrages et tirs des 4 armes dorsales (Bretzelisateur, Laser, Gaz Soporifique, Mini-Roquettes) à l'horizontale comme vers le haut, ajout du `squash & stretch` au décollage/atterrissage/switch et particules de poussière pixel art sous les pattes (`src/entities/particles.js`).
 - **Validation** : `npm run build` OK et test live navigateur sur `http://localhost:5173` — zéro erreur console, pattes animées au sol avec poussière, retournement horizontal, saut/chute, poses `IDLE_UP` / `ATTACK_UP` confirmées sur Skunk, Poppy et Coco, et correctif du flash blanc détouré sur la silhouette seule.
 
+## Jalon 2.6 — Optimisation écran mobile, contrôle au doigt & attaques/tirs en diagonale (2026-12-20)
+- **Écran mobile (`src/styles.css`, `index.html`)** : viewport adaptatif `100dvw`/`100dvh` avec gestion des `safe-area-inset`, plein écran propre en paysage et canvas pleine largeur en haut + deck tactile dégagé en bas en portrait, zéro barre de défilement.
+- **Contrôle au doigt (`src/ui/touchControls.js`, `src/core/input.js`)** : suppression complète de la croix directionnelle (D-pad) au profit d'une zone de glisser du doigt (`#touch-move-zone`) à stick flottant 8 directions avec suivi dynamique d'ancre pour demi-tours instantanés.
+- **Tirs & attaques diagonales (`src/player/catController.js`, `src/core/animator.js`, `src/player/bobMount.js`, `src/entities/particles.js`)** : visée 8 directions complète (horizontal, diagonales haut/bas ±45°, haut/bas ±90°), rotation des 4 armes dorsales et tirs Bob en diagonale, hitbox mêlée orientée avec arc de griffes (`slashArc`), rebond *pogo* aérien et repère de visée discret.
+- **Validation** : build Vite OK et test navigateur mobile portrait (`390×844`) & paysage (`844×390`) — zéro erreur console, D-pad supprimé, glisser au doigt + visée diagonale validés.
+
+
