@@ -20,6 +20,7 @@ export class TouchControlsUI {
     this.dpadBtns = Array.from(this.dpad?.querySelectorAll('[data-dir]') || []);
 
     this.toggleBtn = document.getElementById('btn-touch-toggle');
+    this.fullscreenBtn = document.getElementById('btn-fullscreen');
     this.muteBtn = document.getElementById('btn-mute');
     this.rotateHint = document.getElementById('rotate-hint');
     this.dismissRotate = document.getElementById('btn-dismiss-rotate');
@@ -48,6 +49,31 @@ export class TouchControlsUI {
         if (!this.manualVisible) this._clearDpad();
         this._syncVisibility();
       });
+    }
+
+    if (this.fullscreenBtn) {
+      const canFs = Boolean(
+        document.documentElement.requestFullscreen ||
+        document.documentElement.webkitRequestFullscreen
+      );
+      if (!canFs) {
+        this.fullscreenBtn.classList.add('hidden');
+      } else {
+        this.fullscreenBtn.addEventListener('click', async () => {
+          try {
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+              const el = document.documentElement;
+              if (el.requestFullscreen) await el.requestFullscreen();
+              else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+            } else {
+              if (document.exitFullscreen) await document.exitFullscreen();
+              else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+            }
+          } catch {
+            // Ignore si bloqué par le navigateur
+          }
+        });
+      }
     }
 
     if (this.muteBtn) {

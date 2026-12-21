@@ -20,27 +20,20 @@ body {
 }
 
 #game-shell {
-  position: relative;
+  position: fixed;
+  inset: 0;
   width: 100dvw;
   height: 100dvh;
-  display: flex;
-  flex-direction: column;
   background: #09060e;
   overflow: hidden;
-  padding-top: env(safe-area-inset-top);
-  padding-left: env(safe-area-inset-left);
-  padding-right: env(safe-area-inset-right);
 }
 
-/* Zone de jeu maximisée : s'étire horizontalement et verticalement en quasi plein écran */
+/* PLEIN ÉCRAN 100% : étiré horizontalement ET verticalement sur tout l'écran (PC & Mobile) */
 #canvas-stage {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  width: 100%;
-  display: flex;
-  align-items: stretch;
-  justify-content: stretch;
+  position: fixed;
+  inset: 0;
+  width: 100dvw;
+  height: 100dvh;
   overflow: hidden;
 }
 
@@ -64,20 +57,20 @@ body {
 #top-tools {
   position: fixed;
   top: max(4px, env(safe-area-inset-top));
-  right: max(6px, env(safe-area-inset-right));
+  right: max(5px, env(safe-area-inset-right));
   display: flex;
-  gap: 5px;
+  gap: 4px;
   z-index: 30;
 }
 
 .tool-btn {
-  width: 30px;
-  height: 30px;
-  border: 1.5px solid rgba(255, 224, 130, 0.7);
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid rgba(255, 224, 130, 0.65);
   border-radius: 6px;
-  background: rgba(14, 10, 26, 0.72);
+  background: rgba(14, 10, 26, 0.62);
   color: #fff;
-  font-size: 14px;
+  font-size: 13px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -86,42 +79,43 @@ body {
 
 .tool-btn:active {
   transform: scale(0.92);
-  background: rgba(255, 193, 7, 0.35);
+  background: rgba(255, 193, 7, 0.4);
 }
 
-/* Dock tactile SOUS l'écran de jeu : compact pour laisser le jeu en quasi plein écran */
+/* Touches tactiles semi-transparentes en bas de l'écran (sans réduire la taille du jeu !) */
 #touch-controls {
-  flex: 0 0 auto;
-  width: 100%;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 20;
+  pointer-events: none;
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  background: linear-gradient(180deg, #120d20 0%, #09060e 100%);
-  border-top: 1.5px solid rgba(255, 202, 40, 0.35);
-  padding: 6px max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  align-items: flex-end;
+  padding: 0 max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
 }
 
 .touch-left,
 .touch-right {
+  pointer-events: auto;
   display: flex;
   align-items: center;
 }
 
-/* Croix directionnelle 8 directions (cardinales + coins diagonaux) */
+/* Croix directionnelle 8 directions compacte & translucide en bas à gauche */
 .dpad {
   display: grid;
-  grid-template-columns: repeat(3, 36px);
+  grid-template-columns: repeat(3, 38px);
   grid-template-rows: repeat(3, 36px);
   gap: 3px;
   touch-action: none;
 }
 
 .tbtn {
-  border: 1.5px solid rgba(255, 255, 255, 0.45);
-  background: rgba(24, 20, 42, 0.85);
-  color: #fff;
+  border: 1.5px solid rgba(255, 255, 255, 0.42);
+  background: rgba(16, 12, 30, 0.42);
+  color: rgba(255, 255, 255, 0.92);
   font-family: inherit;
   font-weight: 900;
   border-radius: 9px;
@@ -130,10 +124,11 @@ body {
   justify-content: center;
   touch-action: none;
   cursor: pointer;
+  backdrop-filter: blur(1.5px);
 }
 
 .tbtn.active {
-  background: rgba(255, 196, 61, 0.9);
+  background: rgba(255, 196, 61, 0.85);
   border-color: #fff59d;
   color: #160f20;
   transform: scale(0.93);
@@ -141,22 +136,23 @@ body {
 
 .dpad-card {
   font-size: 15px;
-  border-color: rgba(255, 224, 130, 0.65);
+  border-color: rgba(255, 224, 130, 0.6);
 }
 
 .dpad-diag {
-  font-size: 12px;
-  color: rgba(255, 245, 157, 0.85);
-  background: rgba(20, 16, 36, 0.6);
-  border-color: rgba(255, 224, 130, 0.35);
+  font-size: 11px;
+  color: rgba(255, 245, 157, 0.82);
+  background: rgba(16, 12, 30, 0.28);
+  border-color: rgba(255, 224, 130, 0.3);
   border-radius: 7px;
 }
 
 .dpad-center {
   border-radius: 50%;
-  background: rgba(255, 202, 40, 0.14);
-  border: 1px solid rgba(255, 202, 40, 0.25);
+  background: rgba(255, 202, 40, 0.12);
+  border: 1px solid rgba(255, 202, 40, 0.22);
   margin: 7px;
+  pointer-events: none;
 }
 
 .touch-right {
@@ -167,44 +163,44 @@ body {
 
 .touch-cats {
   display: flex;
-  gap: 6px;
+  gap: 5px;
 }
 
 .tcat {
-  width: 38px;
+  width: 36px;
   height: 28px;
   font-size: 13px;
-  border-color: rgba(120, 210, 255, 0.78);
+  border-color: rgba(120, 210, 255, 0.7);
 }
 
 .touch-actions {
   display: grid;
-  grid-template-columns: repeat(3, 48px);
+  grid-template-columns: repeat(3, 50px);
   gap: 7px;
 }
 
 .btn-attack,
 .btn-jump,
 .btn-super {
-  width: 48px;
-  height: 48px;
+  width: 50px;
+  height: 50px;
   border-radius: 50%;
   font-size: 10px;
 }
 
 .btn-attack {
-  border-color: rgba(255, 140, 66, 0.9);
-  background: rgba(180, 60, 20, 0.78);
+  border-color: rgba(255, 140, 66, 0.85);
+  background: rgba(180, 60, 20, 0.5);
 }
 
 .btn-jump {
-  border-color: rgba(110, 230, 140, 0.9);
-  background: rgba(25, 120, 55, 0.78);
+  border-color: rgba(110, 230, 140, 0.85);
+  background: rgba(25, 120, 55, 0.5);
 }
 
 .btn-super {
-  border-color: rgba(90, 200, 255, 0.92);
-  background: rgba(25, 85, 175, 0.8);
+  border-color: rgba(90, 200, 255, 0.88);
+  background: rgba(25, 85, 175, 0.52);
 }
 
 .btn-super.ready {
@@ -212,27 +208,27 @@ body {
   border-color: #fff;
 }
 
-/* Mode PAYSAGE mobile : barre ultra-compacte sous le jeu pour maximiser la hauteur */
+/* Mode PAYSAGE mobile : contrôles compacts & translucides aux coins bas, jeu 100% plein écran */
 @media (max-height: 500px) and (orientation: landscape) {
   .tool-btn {
-    width: 26px;
-    height: 26px;
-    font-size: 12px;
+    width: 24px;
+    height: 24px;
+    font-size: 11px;
   }
 
   #touch-controls {
-    padding: 3px max(8px, env(safe-area-inset-right)) max(3px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    padding: 0 max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
   }
 
   .dpad {
-    grid-template-columns: repeat(3, 27px);
-    grid-template-rows: repeat(3, 24px);
+    grid-template-columns: repeat(3, 32px);
+    grid-template-rows: repeat(3, 29px);
     gap: 2px;
   }
 
   .dpad-card {
-    font-size: 12px;
-    border-radius: 6px;
+    font-size: 13px;
+    border-radius: 7px;
   }
 
   .dpad-diag {
@@ -241,43 +237,43 @@ body {
   }
 
   .dpad-center {
-    margin: 5px;
+    margin: 6px;
   }
 
   .touch-right {
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .touch-cats {
-    gap: 4px;
+    gap: 5px;
   }
 
   .tcat {
-    width: 30px;
-    height: 30px;
-    font-size: 12px;
+    width: 32px;
+    height: 25px;
+    font-size: 11px;
   }
 
   .touch-actions {
-    grid-template-columns: repeat(3, 44px);
+    grid-template-columns: repeat(3, 46px);
     gap: 6px;
   }
 
   .btn-attack,
   .btn-jump,
   .btn-super {
-    width: 44px;
-    height: 44px;
+    width: 46px;
+    height: 46px;
     font-size: 9px;
   }
 }
 
-/* Mode PORTRAIT mobile : jeu étiré sur ~84% de la hauteur + dock compact dessous */
+/* Mode PORTRAIT mobile : jeu 100% plein écran, contrôles compacts en bas */
 @media (max-width: 768px) and (orientation: portrait) {
+  .tool-btn {
+    width: 24px;
+    height: 24px;
+    font-size: 11px;
+  }
+
   #touch-controls {
-    padding: 6px 10px max(8px, env(safe-area-inset-bottom)) 10px;
+    padding: 0 8px max(8px, env(safe-area-inset-bottom)) 8px;
   }
 
   .dpad {
@@ -287,43 +283,22 @@ body {
   }
 
   .touch-actions {
-    grid-template-columns: repeat(3, 50px);
-    gap: 7px;
+    grid-template-columns: repeat(3, 48px);
+    gap: 6px;
   }
 
   .btn-attack,
   .btn-jump,
   .btn-super {
-    width: 50px;
-    height: 50px;
+    width: 48px;
+    height: 48px;
     font-size: 10px;
   }
 }
 
 #rotate-hint {
-  position: fixed;
-  top: max(4px, env(safe-area-inset-top));
-  left: 6px;
-  z-index: 40;
-  background: rgba(15, 10, 26, 0.88);
-  border: 1.5px solid #ffb300;
-  border-radius: 6px;
-  padding: 3px 7px;
-  font-size: 10px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  display: none !important;
 }
 
-#btn-dismiss-rotate {
-  background: #ffb300;
-  color: #160f20;
-  border: none;
-  border-radius: 4px;
-  padding: 2px 6px;
-  font-weight: bold;
-  font-size: 10px;
-  cursor: pointer;
-}
 
 
