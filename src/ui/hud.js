@@ -156,19 +156,19 @@ export class ArcadeHUD {
     // --- HAUT CENTRE : Titre Mission ---
     ctx.font = 'bold 9px monospace';
     ctx.textAlign = 'center';
-    const titleX = VIEW_W / 2 + 22;
+    const titleX = VIEW_W / 2 + 12;
     ctx.fillStyle = '#000000';
     ctx.fillText(game.level.title, titleX + 1, 16);
     ctx.fillStyle = '#ffffff';
     ctx.fillText(game.level.title, titleX, 15);
 
-    // --- HAUT DROITE : SCORE (laissant de la place aux boutons outils) ---
+    // --- HAUT DROITE : SCORE (dégagé des boutons outils 📖📱🔊) ---
     ctx.textAlign = 'right';
     const scoreStr = `SCORE: ${String(game.score).padStart(6, '0')}`;
     ctx.fillStyle = '#000000';
-    ctx.fillText(scoreStr, VIEW_W - 46 + 1, 16);
+    ctx.fillText(scoreStr, VIEW_W - 64 + 1, 16);
     ctx.fillStyle = '#fff59d';
-    ctx.fillText(scoreStr, VIEW_W - 46, 15);
+    ctx.fillText(scoreStr, VIEW_W - 64, 15);
     ctx.textAlign = 'left';
 
     // --- BARRE DE BLINDAGE BOB (quand monté sur le dragon) ---
@@ -194,7 +194,7 @@ export class ArcadeHUD {
       ctx.fillStyle = '#80deea';
       ctx.fillText(
         `CARNET ${game.carnet.getUnlockedCount()}/${game.carnet.entries.length} [P]`,
-        VIEW_W - 46,
+        VIEW_W - 64,
         27
       );
       ctx.textAlign = 'left';

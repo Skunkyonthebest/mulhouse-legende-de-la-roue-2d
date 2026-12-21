@@ -88,6 +88,17 @@ export class InputManager {
     if (active) this._notifyInteraction();
   }
 
+  setTouchDirections(left, right, up, down) {
+    this.touchState.left = Boolean(left);
+    this.touchState.right = Boolean(right);
+    this.touchState.up = Boolean(up);
+    this.touchState.down = Boolean(down);
+    this.touchVec.active = false;
+    this.touchVec.x = 0;
+    this.touchVec.y = 0;
+    if (left || right || up || down) this._notifyInteraction();
+  }
+
   requestCatSwitch(index) {
     this.catSwitchRequest = index;
     this._notifyInteraction();
@@ -114,11 +125,10 @@ export class InputManager {
     return this.keys.has('KeyD') || this.keys.has('ArrowRight') || this.touchState.right;
   }
 
-  /** Déplacement horizontal continu (-1..1) combinant clavier et glisser au doigt */
+  /** Déplacement horizontal (-1..1) combinant clavier et touches directionnelles tactiles */
   getMoveX() {
-    const kb = (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) -
-      (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0);
-    if (kb !== 0) return kb;
+    const dir = (this.isRight() ? 1 : 0) - (this.isLeft() ? 1 : 0);
+    if (dir !== 0) return dir;
     if (this.touchVec.active && Math.abs(this.touchVec.x) > 0.2) {
       return this.touchVec.x;
     }

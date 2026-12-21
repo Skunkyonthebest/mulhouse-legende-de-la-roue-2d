@@ -1,17 +1,23 @@
-// Pont entre l'overlay HTML tactile mobile multi-touch (glisser du doigt à gauche + actions à droite) et InputManager
+// Pont entre le dock tactile SOUS l'écran de jeu (croix 8 directions + actions multi-touch) et InputManager
 
-const STICK_MAX_RADIUS = 44;
-const STICK_DEADZONE = 7;
+const DIR_FLAGS = {
+  up: [false, false, true, false],
+  down: [false, false, false, true],
+  left: [true, false, false, false],
+  right: [false, true, false, false],
+  'up-left': [true, false, true, false],
+  'up-right': [false, true, true, false],
+  'down-left': [true, false, false, true],
+  'down-right': [false, true, false, true],
+};
 
 export class TouchControlsUI {
   constructor(input, audio) {
     this.input = input;
     this.audio = audio;
     this.root = document.getElementById('touch-controls');
-    this.moveZone = document.getElementById('touch-move-zone');
-    this.fingerHint = document.getElementById('finger-hint');
-    this.fingerRing = document.getElementById('finger-ring');
-    this.fingerKnob = document.getElementById('finger-knob');
+    this.dpad = document.getElementById('dpad');
+    this.dpadBtns = Array.from(this.dpad?.querySelectorAll('[data-dir]') || []);
 
     this.toggleBtn = document.getElementById('btn-touch-toggle');
     this.muteBtn = document.getElementById('btn-mute');
@@ -27,11 +33,8 @@ export class TouchControlsUI {
 
     this.manualVisible = this.isTouchDevice;
     this.rotateDismissed = false;
-
-    // État du doigt actif sur la zone de déplacement/visée
-    this.dragPointerId = null;
-    this.originX = 0;
-    this.originY = 0;
+    this.dpadPointerId = null;
+    this.activeDir = null;
 
     this._bindEvents();
     this._syncVisibility();
@@ -42,7 +45,7 @@ export class TouchControlsUI {
     if (this.toggleBtn) {
       this.toggleBtn.addEventListener('click', () => {
         this.manualVisible = !this.manualVisible;
-        if (!this.manualVisible) this._endDrag();
+        if (!this.manualVisible) this._clearDpad();
         this._syncVisibility();
       });
     }
@@ -66,61 +69,67 @@ export class TouchControlsUI {
 
     if (!this.root) return;
 
-    // Zone de glisser du doigt (déplacement + visée 8 directions / diagonales)
-    if (this.moveZone) {
-      this.moveZone.addEventListener('pointerdown', (e) => {
-        if (this.dragPointerId !== null) return;
-        e.preventDefault();
-        this.dragPointerId = e.pointerId;
-        this.originX = e.clientX;
-        this.originY = e.clientY;
-        try {
-          this.moveZone.setPointerCapture(e.pointerId);
-        } catch {
-          // Ignore si capture non disponible (ex. événements synthétiques)
+    // Croix directionnelle 8 directions : appui direct OU glissement du pouce entre les touches !
+    if (this.dpad) {
+      const updateFromPoint = (clientX, clientY) => {
+        const el = document.elementFromPoint(clientX, clientY);
+        const btn = el?.closest?.('[data-dir]');
+        if (btn && btn.dataset.dir && DIR_FLAGS[btn.dataset.dir]) {
+          this._setActiveDir(btn.dataset.dir);
+          return;
         }
-        this.fingerHint?.classList.add('faded');
-        this._showRing(this.originX, this.originY, 0, 0);
-        this.input.setTouchVector(0, 0, true);
-      });
-
-      this.moveZone.addEventListener('pointermove', (e) => {
-        if (e.pointerId !== this.dragPointerId) return;
-        e.preventDefault();
-        let dx = e.clientX - this.originX;
-        let dy = e.clientY - this.originY;
-        let dist = Math.hypot(dx, dy);
-
-        // Suivi dynamique de l'ancre si le doigt glisse loin : demi-tour instantané !
-        if (dist > STICK_MAX_RADIUS * 1.35) {
-          const pull = dist - STICK_MAX_RADIUS * 1.15;
-          this.originX += (dx / dist) * pull;
-          this.originY += (dy / dist) * pull;
-          dx = e.clientX - this.originX;
-          dy = e.clientY - this.originY;
-          dist = Math.hypot(dx, dy);
+        // Si le pouce déborde légèrement hors du bloc, calculer la direction 8-way depuis le centre du D-pad
+        const rect = this.dpad.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dx = clientX - cx;
+        const dy = clientY - cy;
+        if (Math.hypot(dx, dy) < 8) {
+          this._setActiveDir(null);
+          return;
         }
-
-        const clampedDist = Math.min(dist, STICK_MAX_RADIUS);
-        const kx = dist > 0.001 ? (dx / dist) * clampedDist : 0;
-        const ky = dist > 0.001 ? (dy / dist) * clampedDist : 0;
-        this._showRing(this.originX, this.originY, kx, ky);
-
-        if (dist < STICK_DEADZONE) {
-          this.input.setTouchVector(0, 0, true);
-        } else {
-          this.input.setTouchVector(kx / STICK_MAX_RADIUS, ky / STICK_MAX_RADIUS, true);
-        }
-      });
-
-      const releaseDrag = (e) => {
-        if (e.pointerId !== this.dragPointerId) return;
-        e.preventDefault();
-        this._endDrag();
+        const angle = Math.atan2(dy, dx); // -PI..PI
+        const sector = Math.round(angle / (Math.PI / 4));
+        const map = {
+          0: 'right',
+          1: 'down-right',
+          2: 'down',
+          3: 'down-left',
+          4: 'left',
+          '-4': 'left',
+          '-3': 'up-left',
+          '-2': 'up',
+          '-1': 'up-right',
+        };
+        this._setActiveDir(map[sector] || null);
       };
-      this.moveZone.addEventListener('pointerup', releaseDrag);
-      this.moveZone.addEventListener('pointercancel', releaseDrag);
-      this.moveZone.addEventListener('lostpointercapture', releaseDrag);
+
+      this.dpad.addEventListener('pointerdown', (e) => {
+        if (this.dpadPointerId !== null) return;
+        e.preventDefault();
+        this.dpadPointerId = e.pointerId;
+        try {
+          this.dpad.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore pour événements synthétiques
+        }
+        updateFromPoint(e.clientX, e.clientY);
+      });
+
+      this.dpad.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== this.dpadPointerId) return;
+        e.preventDefault();
+        updateFromPoint(e.clientX, e.clientY);
+      });
+
+      const releaseDpad = (e) => {
+        if (e.pointerId !== this.dpadPointerId) return;
+        e.preventDefault();
+        this._clearDpad();
+      };
+      this.dpad.addEventListener('pointerup', releaseDpad);
+      this.dpad.addEventListener('pointercancel', releaseDpad);
+      this.dpad.addEventListener('lostpointercapture', releaseDpad);
     }
 
     // Boutons d'action à droite (ATK, SAUT, SUPER)
@@ -152,21 +161,23 @@ export class TouchControlsUI {
     });
   }
 
-  _showRing(cx, cy, kx, ky) {
-    if (!this.fingerRing || !this.fingerKnob) return;
-    this.fingerRing.classList.remove('hidden');
-    this.fingerRing.style.left = `${cx}px`;
-    this.fingerRing.style.top = `${cy}px`;
-    this.fingerKnob.style.transform = `translate3d(${kx}px, ${ky}px, 0)`;
+  _setActiveDir(dirKey) {
+    if (this.activeDir === dirKey) return;
+    this.activeDir = dirKey;
+    for (const btn of this.dpadBtns) {
+      btn.classList.toggle('active', btn.dataset.dir === dirKey);
+    }
+    if (!dirKey || !DIR_FLAGS[dirKey]) {
+      this.input.setTouchDirections(false, false, false, false);
+      return;
+    }
+    const [left, right, up, down] = DIR_FLAGS[dirKey];
+    this.input.setTouchDirections(left, right, up, down);
   }
 
-  _endDrag() {
-    this.dragPointerId = null;
-    this.fingerRing?.classList.add('hidden');
-    if (this.fingerKnob) {
-      this.fingerKnob.style.transform = 'translate3d(0, 0, 0)';
-    }
-    this.input.setTouchVector(0, 0, false);
+  _clearDpad() {
+    this.dpadPointerId = null;
+    this._setActiveDir(null);
   }
 
   _syncVisibility() {
@@ -190,9 +201,9 @@ export class TouchControlsUI {
 
   updateVisualState(mode, player) {
     if (!this.root) return;
-    // Sur l'écran de sélection ou en pause, cacher l'overlay et réinitialiser le glisser
+    // Sur l'écran de sélection ou en pause, cacher le dock et réinitialiser le D-pad
     if (mode !== 'playing') {
-      if (this.dragPointerId !== null) this._endDrag();
+      if (this.dpadPointerId !== null || this.activeDir !== null) this._clearDpad();
       this.root.classList.add('hidden');
       return;
     }
@@ -211,4 +222,5 @@ export class TouchControlsUI {
     });
   }
 }
+
 
