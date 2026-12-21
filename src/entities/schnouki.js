@@ -389,16 +389,14 @@ export class Schnouki {
 
     const drawX = Math.floor(-img.width / 2);
     const drawY = Math.floor(-img.height + 2);
-    ctx.drawImage(img, drawX, drawY);
-
-    // Clignotement rouge d'alerte pour le Kamikaze
     const kamikazeFlash = this.type === 'kamikaze' && Math.floor(this.age * 16) % 2 === 0;
-    if (this.hitFlash > 0 || kamikazeFlash) {
-      ctx.globalCompositeOperation = 'source-atop';
-      ctx.fillStyle =
-        this.hitFlash > 0 ? 'rgba(255, 255, 255, 0.8)' : 'rgba(255, 82, 82, 0.45)';
-      ctx.fillRect(drawX, drawY, img.width, img.height);
+    if (this.hitFlash > 0) {
+      ctx.filter = 'brightness(2.8)';
+    } else if (kamikazeFlash) {
+      ctx.filter = 'brightness(1.45) saturate(2.2)';
     }
+    ctx.drawImage(img, drawX, drawY);
+    ctx.filter = 'none';
     ctx.restore();
 
     // Petite barre de vie au-dessus si blessé

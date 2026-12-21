@@ -192,20 +192,28 @@ export class ArcadeHUD {
     ctx.fillText(scoreStr, scoreRight, scoreY);
     ctx.textAlign = 'left';
 
-    // --- BARRE DE BLINDAGE BOB (quand monté sur le dragon) ---
+    // --- INDICATEUR MONTURE DRAGON BOB (permanent jusqu'à la fin de la mission) ---
     if (game.bob && game.bob.mounted) {
       const bx = 6;
       const by = 55;
-      const bw = 122;
+      const bw = 138;
+      const ready = game.bob.meteorCooldown <= 0;
+      const ratio = ready
+        ? 1
+        : Math.max(0, 1 - game.bob.meteorCooldown / game.bob.meteorCooldownMax);
       ctx.fillStyle = 'rgba(20, 12, 12, 0.88)';
       ctx.fillRect(bx, by, bw, 10);
-      ctx.fillStyle = '#ff7043';
-      ctx.fillRect(bx + 1, by + 1, Math.floor(((bw - 2) * game.bob.armor) / game.bob.maxArmor), 8);
-      ctx.strokeStyle = '#ffca28';
+      ctx.fillStyle = ready ? '#ff7043' : '#8d6e63';
+      ctx.fillRect(bx + 1, by + 1, Math.floor((bw - 2) * ratio), 8);
+      ctx.strokeStyle = ready ? '#ffca28' : '#78909c';
       ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 9);
       ctx.fillStyle = '#fff59d';
       ctx.font = 'bold 7px monospace';
-      ctx.fillText(`BOB ${Math.ceil(game.bob.armor)}%  [BAS+SAUT: ÉJECT]`, bx + 4, by + 8);
+      ctx.fillText(
+        ready ? 'BOB EN VOL • MÉTÉORE PRÊT!' : 'BOB EN VOL • RECHARGE...',
+        bx + 4,
+        by + 8
+      );
     }
 
     // --- COMPTEUR CARNET DE MULHOUSE (discret en haut à droite sous score) ---

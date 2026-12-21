@@ -10,7 +10,7 @@ globs:
 
 - **Physique AABB déterministe** : pas de moteur tiers ; borner impérativement `deltaTime <= 0.05` (50 ms) pour éviter tout tunneling.
 - **Game feel plateforme** : gravité asymétrique (chute plus nerveuse que la montée), coyote time `0.12s`, jump buffer `0.12s`, plateformes traversables par le dessous.
-- **Spécificités de mouvement** : `wall-slide` et `wall-jump` réservés à Coco ; vol libre 8 directions lorsque le chat chevauche Bob (éjection par `Bas + Saut` ou blindage vide).
+- **Spécificités de mouvement** : `wall-slide` et `wall-jump` réservés à Coco ; vol libre 8 directions lorsque le chat chevauche Bob (une fois monté sur Bob, on reste définitivement dessus jusqu'à la fin de la mission, avec écailles protectrices et switch de chat libre sur la selle).
 - **Hiérarchie stricte du trio** :
   - Force : `Skunk > Poppy > Coco`
   - Vitesse : `Coco > Poppy > Skunk`

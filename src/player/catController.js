@@ -532,10 +532,13 @@ export class CatController {
     const kbY = isUp ? -200 : isDown ? -70 : -120;
 
     let hitAny = false;
+    const hitTargets = new Set();
+
     for (const enemy of game.enemies) {
       if (!enemy.alive || enemy.transformed) continue;
       if (aabbOverlap(hitBox, enemy)) {
         enemy.takeDamage(cfg.damage * mult, kbX * (isUp && !isDiag ? 0.55 : 1), kbY, game);
+        hitTargets.add(enemy);
         this.addEnergy(12);
         hitAny = true;
       }
@@ -544,6 +547,7 @@ export class CatController {
     for (const crate of game.destructibles) {
       if (crate.alive && aabbOverlap(hitBox, crate)) {
         crate.takeDamage(cfg.damage * mult, game);
+        hitTargets.add(crate);
         this.addEnergy(8);
         hitAny = true;
       }
@@ -551,6 +555,7 @@ export class CatController {
 
     if (game.boss && game.boss.alive && aabbOverlap(hitBox, game.boss.getHitbox())) {
       game.boss.takeDamage(cfg.damage * mult, game);
+      hitTargets.add(game.boss);
       this.addEnergy(10);
       hitAny = true;
     }
@@ -563,6 +568,35 @@ export class CatController {
         }
       }
     }
+
+    // Même désarmé, la patte projette une onde statique à distance (suit la visée horizontale / haut / diagonale)
+    const waveSpeed = cfg.id === 'coco' ? 345 : cfg.id === 'poppy' ? 295 : 250;
+    const waveW = cfg.id === 'skunk' ? 18 : cfg.id === 'poppy' ? 15 : 13;
+    const waveH = cfg.id === 'skunk' ? 24 : cfg.id === 'poppy' ? 20 : 16;
+    const waveLife = cfg.id === 'skunk' ? 0.78 : cfg.id === 'poppy' ? 0.68 : 0.6;
+    const waveDmg = Math.round(cfg.damage * 0.75) * mult;
+    const startX = this.x + this.w / 2 + this.aimX * 16 - waveW / 2;
+    const startY = this.y + this.h * 0.42 + this.aimY * 14 - waveH / 2;
+
+    game.projectiles.push(
+      new PlayerProjectile(
+        startX,
+        startY,
+        this.aimX * waveSpeed,
+        this.aimY * waveSpeed,
+        'paw_wave',
+        waveDmg,
+        {
+          w: waveW,
+          h: waveH,
+          life: waveLife,
+          color: cfg.accent,
+          knockback: Math.round(cfg.knockbackDeal * 0.75) * mult,
+          ignoreTargets: hitTargets,
+        }
+      )
+    );
+    game.particles.spawnHitSparks(startX + waveW / 2, startY + waveH / 2, cfg.accent, 3);
 
     if (hitAny) {
       // Petit rebond arcade (pogo) sur attaque diagonale basse / plongeante en l'air

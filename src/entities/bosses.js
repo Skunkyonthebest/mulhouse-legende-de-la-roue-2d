@@ -235,12 +235,9 @@ export class AmiralCiboulo {
     if (img) {
       const dx = Math.floor(cx - img.width / 2);
       const dy = Math.floor(this.y - 12);
+      if (this.hitFlash > 0) ctx.filter = 'brightness(2.6)';
       ctx.drawImage(img, dx, dy);
-      if (this.hitFlash > 0) {
-        ctx.globalCompositeOperation = 'source-atop';
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-        ctx.fillRect(dx, dy, img.width, img.height);
-      }
+      ctx.filter = 'none';
     }
     ctx.restore();
   }

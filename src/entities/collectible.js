@@ -24,7 +24,8 @@ export class Collectible {
       maxX: game.level.width,
     });
 
-    if (aabbOverlap(this, game.player)) {
+    const collector = game.bob && game.bob.mounted ? game.bob : game.player;
+    if (aabbOverlap(this, collector)) {
       this.alive = false;
       if (this.type === 'bretzel') {
         game.player.eatBretzel(game);

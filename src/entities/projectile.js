@@ -3,16 +3,20 @@
 import { aabbOverlap } from '../core/physics.js';
 
 export class PlayerProjectile {
-  constructor(x, y, vx, vy, type = 'bretzel', damage = 24) {
+  constructor(x, y, vx, vy, type = 'bretzel', damage = 24, opts = {}) {
     this.x = x;
     this.y = y;
     this.vx = vx;
     this.vy = vy;
-    this.w = 16;
-    this.h = 12;
+    this.w = opts.w || 16;
+    this.h = opts.h || 12;
     this.type = type;
     this.damage = damage;
-    this.life = 1.1;
+    this.life = opts.life || 1.1;
+    this.maxLife = this.life;
+    this.color = opts.color || '#80deea';
+    this.knockback = opts.knockback || 110;
+    this.ignoreTargets = opts.ignoreTargets || null;
     this.alive = true;
     this.phase = Math.random() * Math.PI * 2;
   }
@@ -47,8 +51,14 @@ export class PlayerProjectile {
     }
 
     // Impact sur Boss 1 (Amiral Ciboulo)
-    if (game.boss && game.boss.alive && aabbOverlap(this, game.boss.getHitbox())) {
+    if (
+      game.boss &&
+      game.boss.alive &&
+      !(this.ignoreTargets && this.ignoreTargets.has(game.boss)) &&
+      aabbOverlap(this, game.boss.getHitbox())
+    ) {
       game.boss.takeDamage(this.damage, game);
+      if (this.type === 'paw_wave') game.player.addEnergy(8);
       if (this.type === 'meteor') {
         game.audio.playExplosion();
         game.camera.shake(6, 0.3);
@@ -60,9 +70,10 @@ export class PlayerProjectile {
       }
     }
 
-    // Impact sur Schnoukis
+    // Impact sur Schnoukis (transformation bretzel, laser perçant, gaz, roquette ou onde de patte)
     for (const enemy of game.enemies) {
       if (!enemy.alive || enemy.transformed) continue;
+      if (this.ignoreTargets && this.ignoreTargets.has(enemy)) continue;
       if (aabbOverlap(this, enemy)) {
         if (this.type === 'bretzel') {
           enemy.hitByBretzelBeam(this.damage, game);
@@ -82,7 +93,12 @@ export class PlayerProjectile {
           this.alive = false;
           return;
         } else {
-          enemy.takeDamage(this.damage, Math.sign(this.vx) * 110, -60, game);
+          const dirX = Math.sign(this.vx) || game.player.facing;
+          enemy.takeDamage(this.damage, dirX * this.knockback, -75, game);
+          if (this.type === 'paw_wave') {
+            game.player.addEnergy(8);
+            game.particles.spawnHitSparks(this.x + this.w / 2, this.y + this.h / 2, this.color, 5);
+          }
           this.alive = false;
           return;
         }
@@ -91,8 +107,10 @@ export class PlayerProjectile {
 
     // Impact sur caisses destructibles & pylônes-boucliers
     for (const crate of game.destructibles) {
+      if (this.ignoreTargets && this.ignoreTargets.has(crate)) continue;
       if (crate.alive && aabbOverlap(this, crate)) {
         crate.takeDamage(this.damage, game);
+        if (this.type === 'paw_wave') game.player.addEnergy(5);
         if (this.type === 'meteor' || this.type === 'rocket') this._explodeMeteor(game);
         if (this.type !== 'laser') {
           this.alive = false;
@@ -128,6 +146,37 @@ export class PlayerProjectile {
     const cx = Math.floor(this.x + this.w / 2);
     const cy = Math.floor(this.y + this.h / 2);
     const angle = Math.atan2(this.vy, this.vx);
+
+    if (this.type === 'paw_wave') {
+      const ang = Math.atan2(this.vy, this.vx);
+      const radius = Math.max(8, this.h * 0.55);
+      const alpha = Math.min(1, (this.life / this.maxLife) * 2.2);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+
+      // Onde statique en croissant (lueur externe + cœur lumineux + 3 griffures)
+      ctx.strokeStyle = this.color;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(-3, 0, radius, -Math.PI * 0.42, Math.PI * 0.42);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(-1, 0, radius * 0.82, -Math.PI * 0.36, Math.PI * 0.36);
+      ctx.stroke();
+
+      // Petits traits d'énergie traînants
+      ctx.fillStyle = this.color;
+      ctx.fillRect(-10, -4, 5, 1.5);
+      ctx.fillRect(-12, 0, 6, 1.5);
+      ctx.fillRect(-10, 3, 5, 1.5);
+      ctx.restore();
+      return;
+    }
 
     if (this.type === 'bretzel') {
       // Rayon doré spiralé + mini bretzel (orienté selon la direction du tir)

@@ -1,9 +1,12 @@
 // Monture « Dragon Slug » — BOB :
-// Vol libre 8 directions, souffle de feu continu (F), météore enflammé (Shift),
-// blindage dédié et éjection (Bas + Saut ou blindage vide).
+// Une fois monté, on reste définitivement sur Bob jusqu'à la fin de la mission :
+// vol libre 8 directions, souffle de feu continu (F), météore enflammé (Shift),
+// écailles protectrices (-40 % dégâts) et switch libre des chats sur la selle.
 
 import { aabbOverlap } from '../core/physics.js';
 import { PlayerProjectile } from '../entities/projectile.js';
+
+const METEOR_COOLDOWN = 2.6;
 
 export class BobMount {
   constructor(x, y) {
@@ -11,76 +14,56 @@ export class BobMount {
     this.y = y;
     this.w = 64;
     this.h = 46;
-    this.armor = 100;
-    this.maxArmor = 100;
     this.facing = 1;
     this.mounted = false;
     this.alive = true;
-    this.remountCooldown = 0;
     this.fireTimer = 0;
     this.meteorCooldown = 0;
+    this.meteorCooldownMax = METEOR_COOLDOWN;
     this.fireAnim = 0;
     this.hitFlash = 0;
+    this.invulnTimer = 0;
     this.age = 0;
   }
 
   mount(player, game) {
-    if (!this.alive || this.mounted || this.remountCooldown > 0) return false;
+    if (!this.alive || this.mounted) return false;
     this.mounted = true;
     this.facing = player.facing;
     game.audio.playFatMode();
-    game.particles.spawnBigBanner(this.x + this.w / 2, this.y - 16, 'DRAGON SLUG : BOB !', '#ff7043');
+    game.particles.spawnBigBanner(
+      this.x + this.w / 2,
+      this.y - 16,
+      'DRAGON SLUG : BOB !',
+      '#ff7043'
+    );
     game.particles.spawnShockwave(this.x + this.w / 2, this.y + this.h / 2, '#ff9800', 55);
+    game.flashInfo.setUrgentMessage(
+      'BOB EN VOL ! SOUFFLE DE FEU [F] ET MÉTÉORE [SHIFT] JUSQU’AU BOSS !'
+    );
     return true;
   }
 
-  eject(player, game, destroyed = false) {
-    if (!this.mounted) return;
-    this.mounted = false;
-    this.remountCooldown = 1.1;
-    player.x = this.x + this.w / 2 - player.w / 2;
-    player.y = this.y - 6;
-    player.vy = -250;
-    player.vx = this.facing * 60;
-    player.invulnTimer = 1.0;
-
-    if (destroyed) {
-      this.alive = false;
-      game.audio.playExplosion();
-      game.camera.shake(6, 0.35);
-      game.particles.spawnExplosion(this.x + this.w / 2, this.y + this.h / 2, 1.8);
-      game.particles.spawnBigBanner(this.x + this.w / 2, this.y - 14, 'BOB REPLIÉ !', '#ffab91');
-    } else {
-      game.audio.playJump();
-      game.particles.spawnDust(this.x + this.w / 2, this.y + this.h);
-    }
-  }
-
   takeDamage(amount, game) {
-    if (!this.mounted || !this.alive) return;
-    this.armor = Math.max(0, this.armor - amount);
+    if (!this.mounted || !this.alive || this.invulnTimer > 0) return;
+    this.invulnTimer = 0.7;
     this.hitFlash = 0.14;
-    game.audio.playHurt();
-    game.camera.shake(3, 0.14);
-    game.particles.spawnHitSparks(this.x + this.w / 2, this.y + this.h / 2, '#ff7043', 6);
-    if (this.armor <= 0) {
-      this.eject(game.player, game, true);
-    }
+    // Les écailles de Bob réduisent les dégâts de 40 % et on reste toujours sur son dos
+    const reduced = Math.max(4, Math.round(amount * 0.6));
+    game.player.takeDamage(reduced, 0, game);
   }
 
   updateParked(dt, game) {
     if (!this.alive || this.mounted) return;
     this.age += dt;
-    if (this.remountCooldown > 0) this.remountCooldown -= dt;
 
-    // Descendre doucement au sol s'il était en l'air après une éjection
     const groundTop = game.level.groundY - this.h;
     if (this.y < groundTop) {
       this.y = Math.min(groundTop, this.y + 180 * dt);
     }
 
     // Embarquement automatique dès que le chat passe sur Bob
-    if (this.remountCooldown <= 0 && aabbOverlap(this, game.player)) {
+    if (aabbOverlap(this, game.player)) {
       this.mount(game.player, game);
     }
   }
@@ -91,19 +74,29 @@ export class BobMount {
     if (this.meteorCooldown > 0) this.meteorCooldown -= dt;
     if (this.fireAnim > 0) this.fireAnim -= dt;
     if (this.hitFlash > 0) this.hitFlash -= dt;
+    if (this.invulnTimer > 0) this.invulnTimer -= dt;
+
+    // Continuer la récupération des chats sonnés en réserve + timers du chat actif
+    for (const member of player.team) {
+      if (member.stunTimer > 0) {
+        member.stunTimer -= dt;
+        if (member.stunTimer <= 0) {
+          member.stunTimer = 0;
+          member.hp = Math.ceil(member.maxHp * 0.5);
+        }
+      }
+    }
+    if (player.invulnTimer > 0) player.invulnTimer -= dt;
+    if (player.hitFlashTimer > 0) player.hitFlashTimer -= dt;
+    if (player.switchFlashTimer > 0) player.switchFlashTimer -= dt;
+    if (player.fatModeTimer > 0) player.fatModeTimer -= dt;
 
     // Switch de chat toujours possible même sur le dos de Bob !
     const sw = input.consumeCatSwitch();
     if (sw === 'next') player.switchToNextAvailable(game);
     else if (typeof sw === 'number') player.switchTo(sw, game);
 
-    // Éjection volontaire : Bas + Saut
-    if (input.isDown() && input.wasJumpPressed()) {
-      this.eject(player, game, false);
-      return;
-    }
-
-    // Vol libre 8 directions (clavier ou glisser au doigt)
+    // Vol libre 8 directions (clavier ou glisser au doigt ; plus d'éjection, on reste sur Bob jusqu'à la fin de la mission)
     let dx = (input.isRight() ? 1 : 0) - (input.isLeft() ? 1 : 0);
     let dy = (input.isDown() ? 1 : 0) - (input.isUp() ? 1 : 0);
     if (dx === 0 && dy === 0 && input.touchVec?.active) {
@@ -113,7 +106,7 @@ export class BobMount {
     const mag = Math.hypot(dx, dy);
     const nx = mag > 1 ? dx / mag : dx;
     const ny = mag > 1 ? dy / mag : dy;
-    const speed = 175;
+    const speed = 180;
 
     if (Math.abs(nx) > 0.15) this.facing = nx > 0 ? 1 : -1;
 
@@ -148,8 +141,8 @@ export class BobMount {
         new PlayerProjectile(
           sx,
           sy + (Math.random() * 6 - 3),
-          aim.x * 260 + (Math.random() - 0.5) * 24,
-          aim.y * 260 + (Math.random() - 0.5) * 32,
+          aim.x * 265 + (Math.random() - 0.5) * 24,
+          aim.y * 265 + (Math.random() - 0.5) * 32,
           'flame',
           14
         )
@@ -159,7 +152,7 @@ export class BobMount {
 
     // Météore enflammé (Super / Shift)
     if (input.wasSuperPressed() && this.meteorCooldown <= 0) {
-      this.meteorCooldown = 2.6;
+      this.meteorCooldown = METEOR_COOLDOWN;
       this.fireAnim = 0.32;
       game.audio.playMeteor();
       game.camera.shake(4.5, 0.2);
@@ -186,28 +179,32 @@ export class BobMount {
     const bottomY = Math.floor(this.y + this.h + bobHover);
 
     ctx.save();
+    if (this.invulnTimer > 0 && Math.floor(this.invulnTimer * 18) % 2 === 0) {
+      ctx.globalAlpha = 0.65;
+    }
     ctx.translate(cx, bottomY);
 
     if (this.facing < 0) ctx.scale(-1, 1);
 
-    // Ajustement léger pour bob_fire plus large (jet de flammes vers la droite)
     const drawX = key === 'bob_fire' ? -42 : Math.floor(-img.width / 2);
     const drawY = Math.floor(-img.height + 4);
+    if (this.hitFlash > 0) ctx.filter = 'brightness(2.6)';
     ctx.drawImage(img, drawX, drawY);
+    ctx.filter = 'none';
 
     // Dessiner le chat actif assis sur la selle quand monté !
     if (this.mounted && player) {
       const catCfg = player.getActiveConfig();
       const catImg = assets.get(catCfg.sprites.idle);
       if (catImg) {
-        ctx.drawImage(catImg, -18, -this.h - 14, Math.floor(catImg.width * 0.65), Math.floor(catImg.height * 0.65));
+        ctx.drawImage(
+          catImg,
+          -18,
+          -this.h - 14,
+          Math.floor(catImg.width * 0.65),
+          Math.floor(catImg.height * 0.65)
+        );
       }
-    }
-
-    if (this.hitFlash > 0) {
-      ctx.globalCompositeOperation = 'source-atop';
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-      ctx.fillRect(drawX, drawY, img.width, img.height);
     }
     ctx.restore();
 

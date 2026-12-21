@@ -47,7 +47,8 @@ export class HostageBubble {
     this.y = this.baseY + Math.sin(this.age * 2.8) * 6;
 
     // Peut être éclatée par contact direct du chat ou de Bob
-    if (aabbOverlap(this, game.player)) {
+    const hitter = game.bob && game.bob.mounted ? game.bob : game.player;
+    if (aabbOverlap(this, hitter)) {
       this.pop(game);
       return;
     }

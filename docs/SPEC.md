@@ -49,7 +49,7 @@ Spécification technique et gameplay verrouillée suite au `/grill-me`, prête p
   2. **Lance-Gaz Soporifique** : nuage endormant (`Zzz`) ; si un chat s'endort, le joueur peut switcher immédiatement.
   3. **Bretzelisateur** : transforme les Schnoukis (et projectiles de boss) en **bretzels chauds fumants** (+25 PV au chat actif). Manger **5 bretzels d'affilée** déclenche **8 secondes de « Mode Trop-Plein de Bretzels »** (chat tout rond, dégâts et recul `×2`).
   4. **Mini-Roquettes** : salves explosives à dégâts de zone.
-- **Monture BOB (Dragon Slug)** : vol libre 8 directions, souffle de feu continu (`Attaque`), météore enflammé (`Super`), barre de blindage dédiée, éjection par `Bas + Saut` ou blindage épuisé.
+- **Monture BOB (Dragon Slug)** : vol libre 8 directions, souffle de feu continu (`Attaque`), météore enflammé (`Super`), écailles protectrices (-40 % dégâts) ; une fois monté sur Bob, on reste définitivement sur le dragon jusqu'à la fin de la mission (switch de chat toujours disponible sur la selle).
 
 ## 5. Caméra, Scrolling & Parallaxe
 - **Dimensions de mission** : 3 000 à 4 000 px (7 à 9 écrans de `480px`).
