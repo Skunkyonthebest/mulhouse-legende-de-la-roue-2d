@@ -24,8 +24,13 @@ import { TouchControlsUI } from './ui/touchControls.js';
 class MulhouseGame {
   constructor() {
     this.canvas = document.getElementById('game-canvas');
+    this.stage = document.getElementById('canvas-stage');
     this.ctx = this.canvas.getContext('2d');
     this.ctx.imageSmoothingEnabled = false;
+
+    this.viewW = VIEW_W;
+    this.viewH = VIEW_H;
+    this.isMobileView = false;
 
     this.assets = new AssetLoader();
     this.input = new InputManager();
@@ -66,6 +71,62 @@ class MulhouseGame {
 
     this._bindCanvasPointer();
     this._bindToolButtons();
+
+    this.syncCanvasViewport();
+    const onResize = () => this.syncCanvasViewport();
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    document.addEventListener('fullscreenchange', onResize);
+  }
+
+  /**
+   * Adapte dynamiquement la résolution interne du canvas au ratio réel de l'écran mobile
+   * pour garantir des pixels carrés nets (zéro déformation, zéro bande noire) avec zoom caméra.
+   */
+  syncCanvasViewport() {
+    const rect = (this.stage || this.canvas).getBoundingClientRect();
+    const cw = Math.max(1, rect.width || window.innerWidth);
+    const ch = Math.max(1, rect.height || window.innerHeight);
+    const aspect = cw / ch;
+
+    const isMobile =
+      this.touchUI.isTouchDevice ||
+      this.touchUI.manualVisible ||
+      window.innerWidth <= 920 ||
+      window.innerHeight <= 520;
+    this.isMobileView = isMobile;
+
+    let vw = VIEW_W;
+    let vh = VIEW_H;
+
+    if (isMobile) {
+      if (aspect >= 1) {
+        // Mobile Paysage : hauteur fixe 270px, largeur adaptée au ratio réel (ex. 584x270 sur 19.5:9)
+        vh = VIEW_H;
+        vw = Math.max(380, Math.min(640, Math.round(vh * aspect)));
+      } else {
+        // Mobile Portrait : largeur confortable 300px, hauteur adaptée au ratio réel (~300x465)
+        vw = 300;
+        vh = Math.max(270, Math.min(540, Math.round(vw / aspect)));
+      }
+    }
+
+    if (this.canvas.width !== vw || this.canvas.height !== vh) {
+      this.canvas.width = vw;
+      this.canvas.height = vh;
+      this.ctx.imageSmoothingEnabled = false;
+    }
+    this.viewW = vw;
+    this.viewH = vh;
+    this.camera.setViewport(vw, vh);
+  }
+
+  /** Transformation d'adaptation des écrans UI 480x270 (Menu / Carnet) dans le viewport dynamique */
+  getUiTransform() {
+    const scale = Math.min(this.viewW / VIEW_W, this.viewH / VIEW_H);
+    const offsetX = Math.floor((this.viewW - VIEW_W * scale) / 2);
+    const offsetY = Math.floor((this.viewH - VIEW_H * scale) / 2);
+    return { scale, offsetX, offsetY };
   }
 
   _bindToolButtons() {
@@ -77,6 +138,12 @@ class MulhouseGame {
         }
       });
     }
+    const touchToggleBtn = document.getElementById('btn-touch-toggle');
+    if (touchToggleBtn) {
+      touchToggleBtn.addEventListener('click', () => {
+        requestAnimationFrame(() => this.syncCanvasViewport());
+      });
+    }
   }
 
   _bindCanvasPointer() {
@@ -84,21 +151,26 @@ class MulhouseGame {
       this.audio.unlock();
       this.audio.startBgm();
       const rect = this.canvas.getBoundingClientRect();
-      const x = ((e.clientX - rect.left) / rect.width) * VIEW_W;
-      const y = ((e.clientY - rect.top) / rect.height) * VIEW_H;
+      const cx = ((e.clientX - rect.left) / rect.width) * this.viewW;
+      const cy = ((e.clientY - rect.top) / rect.height) * this.viewH;
+
+      // Conversion vers l'espace 480x270 pour Carnet / Menus
+      const ui = this.getUiTransform();
+      const ux = (cx - ui.offsetX) / ui.scale;
+      const uy = (cy - ui.offsetY) / ui.scale;
 
       // Si le Carnet de Mulhouse est ouvert, il gère le clic
       if (this.carnet.open) {
-        this.carnet.handleClick(x, y);
+        this.carnet.handleClick(ux, uy);
         return;
       }
 
       if (this.mode === 'select' || this.mode === 'victory') {
         this.menu.handleCanvasClick(
-          x,
-          y,
+          ux,
+          uy,
           this.mode,
-          (catIdx) => this.startMission(catIdx),
+          (catIdx) => this.startMission(catIdx, true),
           () => this.returnToSelect()
         );
         return;
@@ -107,7 +179,7 @@ class MulhouseGame {
       // En jeu : tap/clic direct sur un portrait du HUD pour switcher de chat
       if (this.mode === 'playing') {
         for (const z of this.hud.portraitZones) {
-          if (x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) {
+          if (cx >= z.x && cx <= z.x + z.w && cy >= z.y && cy <= z.y + z.h) {
             this.player.switchTo(z.index, this);
             return;
           }
@@ -132,15 +204,22 @@ class MulhouseGame {
     this.render();
     await this.assets.loadAll();
     this.mode = 'select';
+    this.syncCanvasViewport();
     this.loop.start();
   }
 
   returnToSelect() {
     this.carnet.open = false;
     this.mode = 'select';
+    requestAnimationFrame(() => this.syncCanvasViewport());
   }
 
-  startMission(startCatIndex) {
+  startMission(startCatIndex, fromPointerGesture = false) {
+    // Passage auto en vrai plein écran + paysage sur mobile au tap sur « JOUER »
+    if (fromPointerGesture && this.touchUI.isTouchDevice) {
+      this.touchUI.enterFullscreenLandscape();
+    }
+
     this.level = createMission1();
     this.camera.reset(this.level.width);
     this.player.reset(startCatIndex);
@@ -160,6 +239,18 @@ class MulhouseGame {
     this.score = 0;
 
     this.mode = 'playing';
+    this.touchUI.updateVisualState(this.mode, this.player);
+    this.syncCanvasViewport();
+    // Initialiser la caméra immédiatement au bon zoom/position verticale (zéro saut au frame 1)
+    this.camera.zoom = this.isMobileView ? 1.35 : 1.0;
+    this.camera.targetZoom = this.camera.zoom;
+    this.camera.update(this.player.x, 0.5, {
+      targetY: this.player.y + this.player.h / 2,
+      facing: this.player.facing,
+      isMobile: this.isMobileView,
+      groundY: this.level.groundY,
+    });
+
     this.audio.playGo();
     this.hud.triggerGoArrow(2.4);
   }
@@ -235,6 +326,16 @@ class MulhouseGame {
   }
 
   update(dt) {
+    // Synchronise le viewport si le CSS a changé (ex. orientation ou apparition du dock portrait)
+    const stageRect = (this.stage || this.canvas).getBoundingClientRect();
+    if (stageRect.width > 0 && stageRect.height > 0) {
+      const curAspect = this.viewW / this.viewH;
+      const domAspect = stageRect.width / stageRect.height;
+      if (Math.abs(curAspect - domAspect) > 0.06 && this.isMobileView) {
+        this.syncCanvasViewport();
+      }
+    }
+
     if (this.input.wasMutePressed()) {
       const muted = this.audio.toggleMute();
       const btn = document.getElementById('btn-mute');
@@ -242,7 +343,7 @@ class MulhouseGame {
     }
 
     if (this.mode === 'select') {
-      this.menu.updateSelect(this.input, this.audio, (idx) => this.startMission(idx));
+      this.menu.updateSelect(this.input, this.audio, (idx) => this.startMission(idx, false));
       this.touchUI.updateVisualState(this.mode, this.player);
       this.input.endFrame();
       return;
@@ -277,6 +378,7 @@ class MulhouseGame {
     }
 
     // Mise à jour du chat ou de Bob si monté
+    const focusEntity = this.bob && this.bob.mounted ? this.bob : this.player;
     if (this.bob && this.bob.mounted) {
       this.bob.updateMounted(dt, this.input, this.player, this);
     } else {
@@ -285,7 +387,12 @@ class MulhouseGame {
     }
 
     this._updateArenas();
-    this.camera.update(this.player.x, dt);
+    this.camera.update(focusEntity.x + focusEntity.w / 2, dt, {
+      targetY: focusEntity.y + focusEntity.h / 2,
+      facing: focusEntity.facing,
+      isMobile: this.isMobileView,
+      groundY: this.level.groundY,
+    });
 
     if (this.boss && this.boss.alive) {
       this.boss.update(dt, this);
@@ -313,30 +420,47 @@ class MulhouseGame {
     this.input.endFrame();
   }
 
+  _renderUiScaled(drawFn) {
+    const ctx = this.ctx;
+    const ui = this.getUiTransform();
+    ctx.save();
+    ctx.translate(ui.offsetX, ui.offsetY);
+    if (ui.scale !== 1) ctx.scale(ui.scale, ui.scale);
+    drawFn(ctx);
+    ctx.restore();
+  }
+
   render() {
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
 
     if (this.mode === 'loading') {
       ctx.fillStyle = '#140f24';
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
       ctx.fillStyle = '#ffca28';
       ctx.font = 'bold 12px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('CHARGEMENT DE MULHOUSE...', VIEW_W / 2, VIEW_H / 2);
+      ctx.fillText('CHARGEMENT DE MULHOUSE...', this.viewW / 2, this.viewH / 2);
       ctx.textAlign = 'left';
       return;
     }
 
     if (this.mode === 'select') {
-      this.menu.renderSelectScreen(ctx, this.assets);
+      // Fond crépusculaire plein cadre même sur écrans larges ou portrait
+      const grad = ctx.createLinearGradient(0, 0, 0, this.viewH);
+      grad.addColorStop(0, '#1c1233');
+      grad.addColorStop(0.55, '#592e5e');
+      grad.addColorStop(1, '#c96b45');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
+      this._renderUiScaled((c) => this.menu.renderSelectScreen(c, this.assets));
       return;
     }
 
-    // 1. Parallaxe Plans 0 et 1 (espace écran)
+    // 1. Parallaxe Plans 0 et 1 (adapté au zoom et au ratio)
     renderParallaxBackground(ctx, this.camera, this.level, this.assets);
 
-    // 2. Monde jouable Plan 2 (espace monde avec translation entière)
+    // 2. Monde jouable Plan 2 (espace monde avec zoom caméra & translation entière)
     ctx.save();
     this.camera.apply(ctx);
 
@@ -391,15 +515,21 @@ class MulhouseGame {
     // 3. Parallaxe Plan 3 (premier plan 1.15x)
     renderForegroundParallax(ctx, this.camera, this.level, this.assets);
 
-    // 4. HUD Arcade & Bandeau FLASH INFO
+    // 4. HUD Arcade & Bandeau FLASH INFO (alerte seule sur mobile)
     this.hud.render(ctx, this);
-    this.flashInfo.render(ctx);
+    this.flashInfo.render(ctx, this.viewW, this.viewH, this.isMobileView);
 
     // 5. Carnet de Mulhouse (si ouvert)
-    this.carnet.render(ctx);
+    if (this.carnet.open) {
+      ctx.fillStyle = 'rgba(8, 6, 18, 0.72)';
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
+      this._renderUiScaled((c) => this.carnet.render(c));
+    }
 
     if (this.mode === 'victory') {
-      this.menu.renderVictoryOverlay(ctx, this);
+      ctx.fillStyle = 'rgba(10, 8, 22, 0.65)';
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
+      this._renderUiScaled((c) => this.menu.renderVictoryOverlay(c, this));
     }
   }
 }

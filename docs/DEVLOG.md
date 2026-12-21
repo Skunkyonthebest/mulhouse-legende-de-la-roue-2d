@@ -23,4 +23,11 @@
 - **Tirs & attaques diagonales (`src/player/catController.js`, `src/core/animator.js`, `src/player/bobMount.js`, `src/entities/particles.js`)** : visée 8 directions complète (horizontal, diagonales haut/bas ±45°, haut/bas ±90°), rotation des 4 armes dorsales et tirs Bob en diagonale, hitbox mêlée orientée avec arc de griffes (`slashArc`), rebond *pogo* aérien et repère de visée discret.
 - **Validation** : build Vite OK et test navigateur mobile portrait (`390×844`) & paysage (`844×390`) — zéro erreur console, 100 % plein écran confirmé, croix 8 directions et boutons outils dégagés du score, déployé sur `main` + `gh-pages`.
 
+## Jalon 2.7 — Zoom caméra mobile dynamique (1,35×), pixels carrés 1:1 & PWA Plein Écran (2026-12-20)
+- **Vrai plein écran mobile (`public/manifest.webmanifest`, `public/icon.svg`, `index.html`, `src/ui/touchControls.js`)** : manifeste PWA installable (`display: fullscreen`, `orientation: landscape`), passage automatique en plein écran + verrouillage paysage au tap sur **« JOUER »** sur mobile, et bouton manuel `⛶`.
+- **Zoom caméra & pixels carrés 1:1 (`src/core/camera2d.js`, `src/levels/parallax.js`, `src/main.js`)** : adaptation dynamique du buffer interne du canvas au ratio exact de l'écran (`584×270` en paysage `844×390`, `300×480` en portrait `390×844` — zéro déformation, zéro bande noire), zoom dynamique **`1,35×`** en exploration (héros/ennemis +35 % plus gros) avec suivi vertical/horizontal fluide + *look-ahead*, dézoom auto **`1,15×`** en arène/boss.
+- **Ergonomie Paysage/Portrait & HUD (`src/styles.css`, `src/ui/hud.js`, `src/ui/flashInfo.js`)** : paysage **100 % plein écran** avec croix 8 directions et boutons translucides dans les coins bas, `FLASH INFO` affiché uniquement lors des alertes sur mobile (en bannière discrète sous le HUD) ; portrait de secours **~74 %** jeu zoomé non déformé en haut + manette ergonomique 8 directions sous l'écran.
+- **Validation** : `npm run build` OK et test navigateur portrait (`390×844`) & paysage (`844×390`) — zéro erreur console, ratios pixels 1:1 vérifiés, `▶` et diagonale `↗` + `ATK` confirmés, déployé sur `main` + `gh-pages`.
+
+
 

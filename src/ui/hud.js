@@ -23,7 +23,17 @@ export class ArcadeHUD {
 
   render(ctx, game) {
     const { player, assets } = game;
+    const vw = game.viewW || VIEW_W;
+    const vh = game.viewH || 270;
+    const isNarrow = vw < 380;
+    const hudScale = isNarrow ? Math.max(0.76, vw / 360) : 1;
+    const sw = vw / hudScale;
+    const sh = vh / hudScale;
+
     this.portraitZones = [];
+
+    ctx.save();
+    if (hudScale !== 1) ctx.scale(hudScale, hudScale);
 
     // --- HAUT GAUCHE : 1P + Portraits des 3 chats ---
     ctx.fillStyle = 'rgba(14, 16, 30, 0.85)';
@@ -44,7 +54,13 @@ export class ArcadeHUD {
       const px = 28 + i * 28;
       const py = 8;
 
-      this.portraitZones.push({ x: px, y: py, w: 24, h: 28, index: i });
+      this.portraitZones.push({
+        x: px * hudScale,
+        y: py * hudScale,
+        w: 24 * hudScale,
+        h: 28 * hudScale,
+        index: i,
+      });
 
       // Cadre portrait
       ctx.fillStyle = active ? '#263238' : '#121520';
@@ -83,7 +99,7 @@ export class ArcadeHUD {
       ctx.fillRect(px, py + 23, Math.ceil(24 * hpRatio), 4);
     }
 
-    // Slot Arme active (Bretzelisateur)
+    // Slot Arme active (Bretzelisateur, Laser, Gaz, Mini-Roquettes)
     const wx = 114;
     const wy = 8;
     ctx.fillStyle = '#181c2c';
@@ -153,23 +169,27 @@ export class ArcadeHUD {
       ctx.fillText(`BRETZEL ${player.bretzelStreak}/5`, 135, 49);
     }
 
-    // --- HAUT CENTRE : Titre Mission ---
-    ctx.font = 'bold 8px monospace';
-    ctx.textAlign = 'center';
-    const titleX = VIEW_W / 2 + 4;
-    ctx.fillStyle = '#000000';
-    ctx.fillText(game.level.title, titleX + 1, 15);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(game.level.title, titleX, 14);
-    ctx.font = 'bold 9px monospace';
+    // --- HAUT CENTRE : Titre Mission (masqué en portrait étroit pour éviter tout chevauchement) ---
+    if (!isNarrow) {
+      ctx.font = 'bold 8px monospace';
+      ctx.textAlign = 'center';
+      const titleX = Math.floor(sw * 0.5);
+      ctx.fillStyle = '#000000';
+      ctx.fillText(game.level.title, titleX + 1, 15);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(game.level.title, titleX, 14);
+    }
 
     // --- HAUT DROITE : SCORE (dégagé des boutons outils 📖⛶📱🔊) ---
+    const scoreRight = isNarrow ? sw - 10 : sw - 78;
+    const scoreY = isNarrow ? 34 : 15;
+    ctx.font = 'bold 9px monospace';
     ctx.textAlign = 'right';
     const scoreStr = `SCORE: ${String(game.score).padStart(6, '0')}`;
     ctx.fillStyle = '#000000';
-    ctx.fillText(scoreStr, VIEW_W - 76 + 1, 16);
+    ctx.fillText(scoreStr, scoreRight + 1, scoreY + 1);
     ctx.fillStyle = '#fff59d';
-    ctx.fillText(scoreStr, VIEW_W - 76, 15);
+    ctx.fillText(scoreStr, scoreRight, scoreY);
     ctx.textAlign = 'left';
 
     // --- BARRE DE BLINDAGE BOB (quand monté sur le dragon) ---
@@ -195,17 +215,17 @@ export class ArcadeHUD {
       ctx.fillStyle = '#80deea';
       ctx.fillText(
         `CARNET ${game.carnet.getUnlockedCount()}/${game.carnet.entries.length} [P]`,
-        VIEW_W - 76,
-        27
+        scoreRight,
+        scoreY + 12
       );
       ctx.textAlign = 'left';
     }
 
     // --- BARRE DE VIE DU BOSS (Amiral Ciboulo) ---
     if (game.boss && game.boss.alive && !game.boss.dying) {
-      const bw = 250;
-      const bx = Math.floor((VIEW_W - bw) / 2);
-      const by = 234;
+      const bw = Math.min(250, Math.floor(sw - 36));
+      const bx = Math.floor((sw - bw) / 2);
+      const by = game.isMobileView ? 62 : Math.floor(sh - 36);
       ctx.fillStyle = 'rgba(12, 10, 24, 0.9)';
       ctx.fillRect(bx - 2, by - 10, bw + 4, 20);
       ctx.strokeStyle = '#ff5252';
@@ -215,7 +235,7 @@ export class ArcadeHUD {
       ctx.textAlign = 'center';
       ctx.font = 'bold 7px monospace';
       ctx.fillStyle = '#fff59d';
-      ctx.fillText(`BOSS : ${game.boss.name}`, VIEW_W / 2, by - 2);
+      ctx.fillText(`BOSS : ${game.boss.name}`, sw / 2, by - 2);
 
       const ratio = Math.max(0, game.boss.hp / game.boss.maxHp);
       ctx.fillStyle = '#263238';
@@ -233,8 +253,8 @@ export class ArcadeHUD {
       const waveNum = Math.min(game.activeArena.waveIndex + 1, game.activeArena.waves.length);
       const totalWaves = game.activeArena.waves.length;
       const bw = 132;
-      const bx = Math.floor((VIEW_W - bw) / 2) + 22;
-      const by = 22;
+      const bx = Math.floor((sw - bw) / 2);
+      const by = isNarrow ? 56 : 22;
       ctx.fillStyle = 'rgba(183, 28, 28, 0.88)';
       ctx.fillRect(bx, by, bw, 12);
       ctx.strokeStyle = '#ffca28';
@@ -253,7 +273,7 @@ export class ArcadeHUD {
 
     // --- FLÈCHE ROUGE CLIGNOTANTE « GO! -> » ---
     if (this.goArrowTimer > 0 && Math.floor(performance.now() / 190) % 2 === 0) {
-      const gx2 = VIEW_W - 76;
+      const gx2 = Math.floor(sw - 74);
       const gy2 = 56;
       ctx.fillStyle = '#000';
       ctx.fillRect(gx2 - 2, gy2 - 2, 68, 22);
@@ -269,5 +289,7 @@ export class ArcadeHUD {
       ctx.fillText('GO! ➔', gx2 + 32, gy2 + 13);
       ctx.textAlign = 'left';
     }
+
+    ctx.restore();
   }
 }

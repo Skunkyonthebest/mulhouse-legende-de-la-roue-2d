@@ -60,17 +60,15 @@ export class TouchControlsUI {
         this.fullscreenBtn.classList.add('hidden');
       } else {
         this.fullscreenBtn.addEventListener('click', async () => {
-          try {
-            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-              const el = document.documentElement;
-              if (el.requestFullscreen) await el.requestFullscreen();
-              else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-            } else {
+          if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+            await this.enterFullscreenLandscape();
+          } else {
+            try {
               if (document.exitFullscreen) await document.exitFullscreen();
               else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+            } catch {
+              // Ignore
             }
-          } catch {
-            // Ignore si bloqué par le navigateur
           }
         });
       }
@@ -204,6 +202,28 @@ export class TouchControlsUI {
   _clearDpad() {
     this.dpadPointerId = null;
     this._setActiveDir(null);
+  }
+
+  async enterFullscreenLandscape() {
+    try {
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        const el = document.documentElement;
+        if (el.requestFullscreen) {
+          await el.requestFullscreen({ navigationUI: 'hide' });
+        } else if (el.webkitRequestFullscreen) {
+          el.webkitRequestFullscreen();
+        }
+      }
+    } catch {
+      // Ignore si refusé par le navigateur (ex. iOS Safari sans PWA)
+    }
+    try {
+      if (this.isTouchDevice && screen.orientation && typeof screen.orientation.lock === 'function') {
+        await screen.orientation.lock('landscape');
+      }
+    } catch {
+      // Ignore si verrouillage d'orientation non supporté
+    }
   }
 
   _syncVisibility() {
