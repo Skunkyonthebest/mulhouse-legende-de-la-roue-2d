@@ -1,0 +1,19 @@
+{
+  "name": "Mulhouse : La Légende de la Roue",
+  "short_name": "Mulhouse 2D",
+  "description": "Jeu 2D arcade pixel art à Mulhouse avec Skunk, Poppy et Coco.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#09060e",
+  "theme_color": "#140f24",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

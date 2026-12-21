@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#140f24" />
+    <title>Mulhouse : La Légende de la Roue</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./icon.svg" />
+    <script type="module" crossorigin src="./assets/index-th86Bz6Z.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DC-yI6yz.css">
+  </head>
+  <body>
+    <div id="game-shell">
+      <div id="canvas-stage">
+        <canvas id="game-canvas" width="480" height="270"></canvas>
+      </div>
+
+      <!-- Dock de contrôles tactiles SOUS l'écran de jeu (touches directionnelles 8 dir. + actions) -->
+      <div id="touch-controls" class="hidden" aria-label="Contrôles tactiles">
+        <div class="touch-left">
+          <div id="dpad" class="dpad" aria-label="Touches directionnelles 8 directions">
+            <button class="tbtn dpad-btn dpad-diag" data-dir="up-left" aria-label="Diagonale haut-gauche">↖</button>
+            <button class="tbtn dpad-btn dpad-card" data-dir="up" aria-label="Haut">▲</button>
+            <button class="tbtn dpad-btn dpad-diag" data-dir="up-right" aria-label="Diagonale haut-droite">↗</button>
+            <button class="tbtn dpad-btn dpad-card" data-dir="left" aria-label="Gauche">◀</button>
+            <div class="dpad-center" aria-hidden="true"></div>
+            <button class="tbtn dpad-btn dpad-card" data-dir="right" aria-label="Droite">▶</button>
+            <button class="tbtn dpad-btn dpad-diag" data-dir="down-left" aria-label="Diagonale bas-gauche">↙</button>
+            <button class="tbtn dpad-btn dpad-card" data-dir="down" aria-label="Bas">▼</button>
+            <button class="tbtn dpad-btn dpad-diag" data-dir="down-right" aria-label="Diagonale bas-droite">↘</button>
+          </div>
+        </div>
+
+        <div class="touch-right">
+          <div class="touch-cats">
+            <button class="tbtn tcat" data-cat="0" aria-label="Skunk">1</button>
+            <button class="tbtn tcat" data-cat="1" aria-label="Poppy">2</button>
+            <button class="tbtn tcat" data-cat="2" aria-label="Coco">3</button>
+          </div>
+          <div class="touch-actions">
+            <button class="tbtn btn-super" data-action="super" aria-label="Super">SUPER</button>
+            <button class="tbtn btn-attack" data-action="attack" aria-label="Attaque">ATK</button>
+            <button class="tbtn btn-jump" data-action="jump" aria-label="Saut">SAUT</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Boutons utilitaires discrets (Carnet + Plein écran + Tactile + Audio) -->
+      <div id="top-tools">
+        <button id="btn-carnet" class="tool-btn" title="Carnet de Mulhouse (P / Échap)">📖</button>
+        <button id="btn-fullscreen" class="tool-btn" title="Plein écran">⛶</button>
+        <button id="btn-touch-toggle" class="tool-btn" title="Afficher/masquer contrôles tactiles">📱</button>
+        <button id="btn-mute" class="tool-btn" title="Couper / activer le son (M)">🔊</button>
+      </div>
+
+      <!-- Conseil orientation paysage discret sur mobile portrait -->
+      <div id="rotate-hint" class="hidden">
+        <span>📱 Astuce : mode paysage conseillé</span>
+        <button id="btn-dismiss-rotate">OK</button>
+      </div>
+    </div>
+
+  </body>
+</html>
