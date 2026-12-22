@@ -94,11 +94,15 @@ export class CatController {
     const cfg = this.getActiveConfig();
     const next = Boolean(active);
     const targetH = next ? cfg.crouchHitboxH : cfg.hitboxH;
+    const wasCrouching = this.crouching;
     if (this.crouching !== next || this.h !== targetH) {
       const bottom = this.y + this.h;
       this.crouching = next;
       this.h = targetH;
       this.y = bottom - this.h;
+      if (!wasCrouching && next && this.animator) {
+        this.animator.triggerSquash(1.06, 0.94);
+      }
     }
   }
 
@@ -419,8 +423,13 @@ export class CatController {
       this.runDustTimer = 0.05;
     }
 
-    // Attaque de base (horizontale, verticale ou diagonale) ou Tir d'arme dorsale
-    if ((input.wasAttackPressed() || input.isAttackHeld()) && this.attackCooldown <= 0) {
+    // Attaque de base ou tir d'arme dorsale : interdit en position accroupie au sol
+    // (les attaques aériennes / pogo vers le bas restent actives car crouching === false hors sol)
+    if (
+      !this.crouching &&
+      (input.wasAttackPressed() || input.isAttackHeld()) &&
+      this.attackCooldown <= 0
+    ) {
       this.attackAimUp = this.aimUp;
       if (this.weapon && this.weapon.ammo > 0) {
         this._fireWeapon(game);
@@ -558,6 +567,7 @@ export class CatController {
   }
 
   _meleeAttack(game) {
+    if (this.crouching) return false;
     const cfg = this.getActiveConfig();
     const mult = this.fatModeTimer > 0 ? 2 : 1;
     const isUp = this.aimUp;
@@ -673,6 +683,7 @@ export class CatController {
   }
 
   _fireWeapon(game) {
+    if (this.crouching) return false;
     const wid = this.weapon.id;
     const wCfg = DORSAL_WEAPONS[wid];
     if (!wCfg) return;

@@ -19,41 +19,43 @@ export class InputManager {
     this.aimUpLocked = false;
     this.anyInteractionCallbacks = [];
 
-    window.addEventListener('keydown', (e) => {
-      if (
-        [
-          'Space',
-          'ArrowUp',
-          'ArrowDown',
-          'ArrowLeft',
-          'ArrowRight',
-          'ShiftLeft',
-        ].includes(e.code)
-      ) {
-        e.preventDefault();
-      }
-      if (!this.keys.has(e.code)) {
-        this.justPressed.add(e.code);
-        if (e.code === 'Digit1') this.catSwitchRequest = 0;
-        else if (e.code === 'Digit2') this.catSwitchRequest = 1;
-        else if (e.code === 'Digit3') this.catSwitchRequest = 2;
-        else if (e.code === 'KeyE') this.catSwitchRequest = 'next';
-        else if (e.code === 'KeyC' || e.code === 'KeyU') {
-          this.aimUpLocked = !this.aimUpLocked;
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', (e) => {
+        if (
+          [
+            'Space',
+            'ArrowUp',
+            'ArrowDown',
+            'ArrowLeft',
+            'ArrowRight',
+            'ShiftLeft',
+          ].includes(e.code)
+        ) {
+          e.preventDefault();
         }
-      }
-      this.keys.add(e.code);
-      this._notifyInteraction();
-    });
+        if (!this.keys.has(e.code)) {
+          this.justPressed.add(e.code);
+          if (e.code === 'Digit1') this.catSwitchRequest = 0;
+          else if (e.code === 'Digit2') this.catSwitchRequest = 1;
+          else if (e.code === 'Digit3') this.catSwitchRequest = 2;
+          else if (e.code === 'KeyE') this.catSwitchRequest = 'next';
+          else if (e.code === 'KeyC' || e.code === 'KeyU') {
+            this.aimUpLocked = !this.aimUpLocked;
+          }
+        }
+        this.keys.add(e.code);
+        this._notifyInteraction();
+      });
 
-    window.addEventListener('keyup', (e) => {
-      this.keys.delete(e.code);
-    });
+      window.addEventListener('keyup', (e) => {
+        this.keys.delete(e.code);
+      });
 
-    window.addEventListener('blur', () => {
-      this.keys.clear();
-      this.clearTouch();
-    });
+      window.addEventListener('blur', () => {
+        this.keys.clear();
+        this.clearTouch();
+      });
+    }
   }
 
   onFirstInteraction(cb) {

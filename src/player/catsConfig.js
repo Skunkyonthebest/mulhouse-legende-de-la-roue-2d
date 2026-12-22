@@ -26,6 +26,7 @@ export const CATS_CONFIG = [
     sprites: {
       idle: 'skunk_idle',
       idleUp: 'skunk_idle_up',
+      crouch: ['skunk_crouch_0', 'skunk_crouch_1'],
       run: ['skunk_run_0', 'skunk_run_1', 'skunk_run_2', 'skunk_run_3'],
       jump: 'skunk_jump',
       fall: 'skunk_fall',
@@ -63,6 +64,7 @@ export const CATS_CONFIG = [
     sprites: {
       idle: 'poppy_idle',
       idleUp: 'poppy_idle_up',
+      crouch: ['poppy_crouch_0', 'poppy_crouch_1'],
       run: ['poppy_run_0', 'poppy_run_1', 'poppy_run_2', 'poppy_run_3'],
       jump: 'poppy_jump',
       fall: 'poppy_fall',
@@ -100,6 +102,7 @@ export const CATS_CONFIG = [
     sprites: {
       idle: 'coco_idle',
       idleUp: 'coco_idle_up',
+      crouch: ['coco_crouch_0', 'coco_crouch_1'],
       run: ['coco_run_0', 'coco_run_1', 'coco_run_2', 'coco_run_3'],
       jump: 'coco_jump',
       fall: 'coco_fall',

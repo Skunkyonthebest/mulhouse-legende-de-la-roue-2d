@@ -1,6 +1,6 @@
 // Pont entre le dock tactile SOUS l'écran de jeu (croix 8 directions + actions multi-touch) et InputManager
 
-const DIR_FLAGS = {
+export const DIR_FLAGS = {
   up: [false, false, true, false],
   down: [false, false, false, true],
   left: [true, false, false, false],
@@ -24,37 +24,88 @@ export class TouchControlsUI {
     this.muteBtn = document.getElementById('btn-mute');
     this.rotateHint = document.getElementById('rotate-hint');
     this.dismissRotate = document.getElementById('btn-dismiss-rotate');
-    this.superBtn = this.root?.querySelector('.btn-super');
+    this.attackBtn = this.root?.querySelector('.btn-attack') || null;
+    this.superBtn = this.root?.querySelector('.btn-super') || null;
     this.catBtns = Array.from(this.root?.querySelectorAll('.tcat') || []);
 
     this.isTouchDevice =
-      window.matchMedia('(pointer: coarse)').matches ||
-      'ontouchstart' in window ||
-      navigator.maxTouchPoints > 0;
+      (typeof window !== 'undefined' &&
+        ((typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) ||
+          'ontouchstart' in window)) ||
+      (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
 
     this.manualVisible = this.isTouchDevice;
     this.rotateDismissed = false;
     this.dpadPointerId = null;
     this.activeDir = null;
+    this.activeActionPointers = new Map(); // pointerId -> { btn, action }
 
     this._bindEvents();
     this._syncVisibility();
     this._checkOrientation();
   }
 
+  _resolveDirFromEvent(e, preferTarget = false) {
+    if (preferTarget) {
+      const directBtn = e.target?.closest?.('[data-dir]');
+      if (directBtn && directBtn.dataset?.dir && DIR_FLAGS[directBtn.dataset.dir]) {
+        return directBtn.dataset.dir;
+      }
+    }
+
+    const hasCoords = Number.isFinite(e.clientX) && Number.isFinite(e.clientY);
+    if (hasCoords && typeof document !== 'undefined' && typeof document.elementFromPoint === 'function') {
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const btn = el?.closest?.('[data-dir]');
+      if (btn && btn.dataset?.dir && DIR_FLAGS[btn.dataset.dir]) {
+        return btn.dataset.dir;
+      }
+    }
+
+    // Repli angulaire 8 directions autour du centre du D-pad (pouce qui glisse ou déborde légèrement)
+    if (hasCoords && this.dpad && typeof this.dpad.getBoundingClientRect === 'function') {
+      const rect = this.dpad.getBoundingClientRect();
+      if (rect && rect.width > 0 && rect.height > 0) {
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dx = e.clientX - cx;
+        const dy = e.clientY - cy;
+        if (Math.hypot(dx, dy) < 8) {
+          return null;
+        }
+        const angle = Math.atan2(dy, dx); // -PI..PI
+        const sector = Math.round(angle / (Math.PI / 4));
+        const map = {
+          0: 'right',
+          1: 'down-right',
+          2: 'down',
+          3: 'down-left',
+          4: 'left',
+          '-4': 'left',
+          '-3': 'up-left',
+          '-2': 'up',
+          '-1': 'up-right',
+        };
+        return map[sector] || null;
+      }
+    }
+
+    return null;
+  }
+
   _bindEvents() {
     if (this.toggleBtn) {
       this.toggleBtn.addEventListener('click', () => {
         this.manualVisible = !this.manualVisible;
-        if (!this.manualVisible) this._clearDpad();
+        if (!this.manualVisible) this._clearAllTouch();
         this._syncVisibility();
       });
     }
 
     if (this.fullscreenBtn) {
       const canFs = Boolean(
-        document.documentElement.requestFullscreen ||
-        document.documentElement.webkitRequestFullscreen
+        document.documentElement?.requestFullscreen ||
+          document.documentElement?.webkitRequestFullscreen
       );
       if (!canFs) {
         this.fullscreenBtn.classList.add('hidden');
@@ -89,119 +140,124 @@ export class TouchControlsUI {
       });
     }
 
-    window.addEventListener('resize', () => this._checkOrientation());
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', () => this._checkOrientation());
+      window.addEventListener('blur', () => this._clearAllTouch());
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) this._clearAllTouch();
+      });
+    }
 
     if (!this.root) return;
 
-    // Croix directionnelle 8 directions : appui direct OU glissement du pouce entre les touches !
+    // Empêcher le menu contextuel / sélection sur appui long (ex. maintien prolongé de « Bas » pour rester accroupi)
+    this.root.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.root.addEventListener('selectstart', (e) => e.preventDefault());
+
+    // Croix directionnelle 8 directions : suivi robuste par pointerId sur window
+    // (aucune annulation intempestive par lostpointercapture et aucune fuite de pointerId hors D-pad)
     if (this.dpad) {
-      const updateFromPoint = (clientX, clientY) => {
-        const el = document.elementFromPoint(clientX, clientY);
-        const btn = el?.closest?.('[data-dir]');
-        if (btn && btn.dataset.dir && DIR_FLAGS[btn.dataset.dir]) {
-          this._setActiveDir(btn.dataset.dir);
-          return;
-        }
-        // Si le pouce déborde légèrement hors du bloc, calculer la direction 8-way depuis le centre du D-pad
-        const rect = this.dpad.getBoundingClientRect();
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
-        const dx = clientX - cx;
-        const dy = clientY - cy;
-        if (Math.hypot(dx, dy) < 8) {
-          this._setActiveDir(null);
-          return;
-        }
-        const angle = Math.atan2(dy, dx); // -PI..PI
-        const sector = Math.round(angle / (Math.PI / 4));
-        const map = {
-          0: 'right',
-          1: 'down-right',
-          2: 'down',
-          3: 'down-left',
-          4: 'left',
-          '-4': 'left',
-          '-3': 'up-left',
-          '-2': 'up',
-          '-1': 'up-right',
-        };
-        this._setActiveDir(map[sector] || null);
+      this.dpad.addEventListener('pointerdown', (e) => {
+        if (e.cancelable) e.preventDefault();
+        this.dpadPointerId = e.pointerId;
+        this._setActiveDir(this._resolveDirFromEvent(e, true));
+      });
+
+      const onDpadMove = (e) => {
+        if (this.dpadPointerId === null || e.pointerId !== this.dpadPointerId) return;
+        if (e.cancelable) e.preventDefault();
+        this._setActiveDir(this._resolveDirFromEvent(e, false));
       };
 
-      this.dpad.addEventListener('pointerdown', (e) => {
-        if (this.dpadPointerId !== null) return;
-        e.preventDefault();
-        this.dpadPointerId = e.pointerId;
-        try {
-          this.dpad.setPointerCapture(e.pointerId);
-        } catch {
-          // Ignore pour événements synthétiques
-        }
-        updateFromPoint(e.clientX, e.clientY);
-      });
-
-      this.dpad.addEventListener('pointermove', (e) => {
-        if (e.pointerId !== this.dpadPointerId) return;
-        e.preventDefault();
-        updateFromPoint(e.clientX, e.clientY);
-      });
-
-      const releaseDpad = (e) => {
-        if (e.pointerId !== this.dpadPointerId) return;
-        e.preventDefault();
+      const onDpadRelease = (e) => {
+        if (this.dpadPointerId === null || e.pointerId !== this.dpadPointerId) return;
         this._clearDpad();
       };
-      this.dpad.addEventListener('pointerup', releaseDpad);
-      this.dpad.addEventListener('pointercancel', releaseDpad);
-      this.dpad.addEventListener('lostpointercapture', releaseDpad);
+
+      if (typeof window !== 'undefined') {
+        window.addEventListener('pointermove', onDpadMove, { passive: false });
+        window.addEventListener('pointerup', onDpadRelease);
+        window.addEventListener('pointercancel', onDpadRelease);
+      } else {
+        this.dpad.addEventListener('pointermove', onDpadMove);
+        this.dpad.addEventListener('pointerup', onDpadRelease);
+        this.dpad.addEventListener('pointercancel', onDpadRelease);
+      }
     }
 
-    // Boutons d'action à droite (ATK, SAUT, SUPER)
+    // Boutons d'action à droite (ATK, SAUT, SUPER) : multi-touch isolé par pointerId
     const actionBtns = this.root.querySelectorAll('[data-action]');
     actionBtns.forEach((btn) => {
       const action = btn.dataset.action;
-      const press = (e) => {
-        e.preventDefault();
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.cancelable) e.preventDefault();
+        this.activeActionPointers.set(e.pointerId, { btn, action });
         btn.classList.add('active');
         this.input.setTouchAction(action, true);
-      };
-      const release = (e) => {
-        e.preventDefault();
-        btn.classList.remove('active');
-        this.input.setTouchAction(action, false);
-      };
-      btn.addEventListener('pointerdown', press);
-      btn.addEventListener('pointerup', release);
-      btn.addEventListener('pointercancel', release);
-      btn.addEventListener('pointerleave', release);
+      });
     });
+
+    const releaseActionPointer = (e) => {
+      const entry = this.activeActionPointers.get(e.pointerId);
+      if (!entry) return;
+      this.activeActionPointers.delete(e.pointerId);
+      let stillHeld = false;
+      for (const other of this.activeActionPointers.values()) {
+        if (other.action === entry.action) {
+          stillHeld = true;
+          break;
+        }
+      }
+      if (!stillHeld) {
+        entry.btn.classList.remove('active');
+        this.input.setTouchAction(entry.action, false);
+      }
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pointerup', releaseActionPointer);
+      window.addEventListener('pointercancel', releaseActionPointer);
+    }
 
     this.catBtns.forEach((btn) => {
       const idx = Number(btn.dataset.cat);
       btn.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
+        if (e.cancelable) e.preventDefault();
         this.input.requestCatSwitch(idx);
       });
     });
   }
 
   _setActiveDir(dirKey) {
-    if (this.activeDir === dirKey) return;
-    this.activeDir = dirKey;
-    for (const btn of this.dpadBtns) {
-      btn.classList.toggle('active', btn.dataset.dir === dirKey);
+    const normalized = dirKey && DIR_FLAGS[dirKey] ? dirKey : null;
+    if (this.activeDir !== normalized) {
+      this.activeDir = normalized;
+      for (const btn of this.dpadBtns) {
+        btn.classList.toggle('active', btn.dataset.dir === normalized);
+      }
     }
-    if (!dirKey || !DIR_FLAGS[dirKey]) {
+    if (!normalized) {
       this.input.setTouchDirections(false, false, false, false);
       return;
     }
-    const [left, right, up, down] = DIR_FLAGS[dirKey];
+    const [left, right, up, down] = DIR_FLAGS[normalized];
     this.input.setTouchDirections(left, right, up, down);
   }
 
   _clearDpad() {
     this.dpadPointerId = null;
     this._setActiveDir(null);
+  }
+
+  _clearAllTouch() {
+    this._clearDpad();
+    for (const entry of this.activeActionPointers.values()) {
+      entry.btn.classList.remove('active');
+    }
+    this.activeActionPointers.clear();
+    this.input.clearTouch();
   }
 
   async enterFullscreenLandscape() {
@@ -237,7 +293,10 @@ export class TouchControlsUI {
 
   _checkOrientation() {
     if (!this.rotateHint || this.rotateDismissed) return;
-    const isPortraitMobile = this.isTouchDevice && window.innerHeight > window.innerWidth;
+    const isPortraitMobile =
+      this.isTouchDevice &&
+      typeof window !== 'undefined' &&
+      window.innerHeight > window.innerWidth;
     if (isPortraitMobile) {
       this.rotateHint.classList.remove('hidden');
     } else {
@@ -247,13 +306,19 @@ export class TouchControlsUI {
 
   updateVisualState(mode, player) {
     if (!this.root) return;
-    // Sur l'écran de sélection ou en pause, cacher le dock et réinitialiser le D-pad
+    // Sur l'écran de sélection ou en pause, cacher le dock et réinitialiser le tactile
     if (mode !== 'playing') {
-      if (this.dpadPointerId !== null || this.activeDir !== null) this._clearDpad();
+      if (this.dpadPointerId !== null || this.activeDir !== null || this.activeActionPointers.size > 0) {
+        this._clearAllTouch();
+      }
       this.root.classList.add('hidden');
       return;
     }
     this._syncVisibility();
+
+    if (this.attackBtn) {
+      this.attackBtn.classList.toggle('crouch-locked', Boolean(player.crouching));
+    }
 
     if (this.superBtn) {
       if (player.staticEnergy >= 100) {
@@ -268,5 +333,3 @@ export class TouchControlsUI {
     });
   }
 }
-
-

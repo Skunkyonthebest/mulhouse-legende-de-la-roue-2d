@@ -6,6 +6,7 @@
 export const ANIM_STATES = {
   IDLE: 'IDLE',
   IDLE_UP: 'IDLE_UP',
+  CROUCH: 'CROUCH',
   RUN: 'RUN',
   JUMP: 'JUMP',
   FALL: 'FALL',
@@ -21,6 +22,7 @@ export const ANIM_STATES = {
 export const CAT_ANIM_PROFILES = {
   skunk: {
     runFps: 7.5,
+    crouchFps: 10,
     attackFps: 8,
     superFps: 9,
     hurtFps: 10,
@@ -38,6 +40,7 @@ export const CAT_ANIM_PROFILES = {
   },
   poppy: {
     runFps: 10.5,
+    crouchFps: 12.5,
     attackFps: 11,
     superFps: 12,
     hurtFps: 12,
@@ -54,6 +57,7 @@ export const CAT_ANIM_PROFILES = {
   },
   coco: {
     runFps: 14.5,
+    crouchFps: 15,
     attackFps: 14,
     superFps: 16,
     hurtFps: 14,
@@ -119,6 +123,7 @@ const FALLBACK_ANIMATIONS = {
   skunk: {
     IDLE: ['skunk_idle'],
     IDLE_UP: ['skunk_idle_up'],
+    CROUCH: ['skunk_crouch_0', 'skunk_crouch_1'],
     RUN: ['skunk_run_0', 'skunk_run_1', 'skunk_run_2', 'skunk_run_3'],
     JUMP: ['skunk_jump'],
     FALL: ['skunk_fall'],
@@ -131,6 +136,7 @@ const FALLBACK_ANIMATIONS = {
   poppy: {
     IDLE: ['poppy_idle'],
     IDLE_UP: ['poppy_idle_up'],
+    CROUCH: ['poppy_crouch_0', 'poppy_crouch_1'],
     RUN: ['poppy_run_0', 'poppy_run_1', 'poppy_run_2', 'poppy_run_3'],
     JUMP: ['poppy_jump'],
     FALL: ['poppy_fall'],
@@ -143,6 +149,7 @@ const FALLBACK_ANIMATIONS = {
   coco: {
     IDLE: ['coco_idle'],
     IDLE_UP: ['coco_idle_up'],
+    CROUCH: ['coco_crouch_0', 'coco_crouch_1'],
     RUN: ['coco_run_0', 'coco_run_1', 'coco_run_2', 'coco_run_3'],
     JUMP: ['coco_jump'],
     FALL: ['coco_fall'],
@@ -212,6 +219,7 @@ export class CatAnimator {
       hurtTimer = 0,
       aimUp = false,
       hyperBall = false,
+      crouching = false,
     } = ctx;
 
     if (hurtTimer > 0) {
@@ -228,6 +236,9 @@ export class CatAnimator {
     }
     if (!onGround) {
       return vy < 0 ? ANIM_STATES.JUMP : ANIM_STATES.FALL;
+    }
+    if (crouching) {
+      return ANIM_STATES.CROUCH;
     }
     if (Math.abs(vx) > 14) {
       return ANIM_STATES.RUN;
@@ -254,12 +265,10 @@ export class CatAnimator {
     }
     this.elapsed += dt;
 
-    // Retour élastique du squash & stretch vers la posture cible (debout 1,1 ou accroupi 1.18, 0.56)
-    const targetScaleX = stateCtx.crouching ? 1.18 : 1;
-    const targetScaleY = stateCtx.crouching ? 0.56 : 1;
+    // Retour élastique du squash & stretch vers (1, 1) — les sprites CROUCH dédiés rendent à 1:1 sans déformation
     const relax = Math.min(1, dt * 16);
-    this.scaleX += (targetScaleX - this.scaleX) * relax;
-    this.scaleY += (targetScaleY - this.scaleY) * relax;
+    this.scaleX += (1 - this.scaleX) * relax;
+    this.scaleY += (1 - this.scaleY) * relax;
 
     const nextState = this.resolveState(stateCtx);
     if (nextState !== this.state) {
@@ -282,6 +291,8 @@ export class CatAnimator {
         Math.min(1.25, Math.abs(stateCtx.vx || 0) / Math.max(1, profile.baseSpeed))
       );
       fps = profile.runFps * speedRatio;
+    } else if (this.state === ANIM_STATES.CROUCH) {
+      fps = profile.crouchFps || 12;
     } else if (this.state === ANIM_STATES.ATTACK || this.state === ANIM_STATES.ATTACK_UP) {
       fps = profile.attackFps;
     } else if (this.state === ANIM_STATES.SUPER || this.state === ANIM_STATES.SUPER_UP) {
@@ -344,9 +355,11 @@ export class CatAnimator {
       }
     }
 
-    // Légère adaptation de hauteur selon la posture (course basse vs saut/attaque vers le haut)
+    // Adaptation de hauteur selon la posture (accroupi bas, course vs saut/attaque vers le haut)
     let stateYOffset = 0;
-    if (this.state === ANIM_STATES.RUN) {
+    if (this.state === ANIM_STATES.CROUCH) {
+      stateYOffset = this.frameIndex === 0 ? 5 : 10;
+    } else if (this.state === ANIM_STATES.RUN) {
       stateYOffset = this.frameIndex % 2 === 1 ? 1 : 0;
     } else if (this.state === ANIM_STATES.ATTACK_UP || this.state === ANIM_STATES.SUPER_UP) {
       stateYOffset = -4;

@@ -93,6 +93,8 @@ body {
   bottom: 0;
   z-index: 20;
   pointer-events: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
@@ -102,6 +104,8 @@ body {
 .touch-left,
 .touch-right {
   pointer-events: auto;
+  touch-action: none;
+  -webkit-touch-callout: none;
   display: flex;
   align-items: center;
 }
@@ -113,6 +117,7 @@ body {
   grid-template-rows: repeat(3, 36px);
   gap: 3px;
   touch-action: none;
+  -webkit-touch-callout: none;
 }
 
 .tbtn {
@@ -126,6 +131,7 @@ body {
   align-items: center;
   justify-content: center;
   touch-action: none;
+  -webkit-touch-callout: none;
   cursor: pointer;
   backdrop-filter: blur(1.5px);
 }
@@ -167,6 +173,7 @@ body {
 .touch-cats {
   display: flex;
   gap: 5px;
+  touch-action: none;
 }
 
 .tcat {
@@ -180,6 +187,7 @@ body {
   display: grid;
   grid-template-columns: repeat(3, 50px);
   gap: 7px;
+  touch-action: none;
 }
 
 .btn-attack,
@@ -194,6 +202,11 @@ body {
 .btn-attack {
   border-color: rgba(255, 140, 66, 0.85);
   background: rgba(180, 60, 20, 0.5);
+}
+
+.btn-attack.crouch-locked {
+  opacity: 0.45;
+  filter: grayscale(0.45);
 }
 
 .btn-jump {

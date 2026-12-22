@@ -252,6 +252,8 @@ CAT_SPECS = [
     ("skunk_super",     "sprites-chats-anim.jpg", (665, 205, 1050, 415), 0.235, {"min_h": 42, "anchor_bias_x": 0.38}),
     ("skunk_super_up",  "sprites-chats-anim.jpg", (1658, 40, 1985, 415), 0.235, {"min_h": 42, "anchor_bias_x": 0.50}),
     ("skunk_hurt",      "sprites-chats-anim.jpg", (345, 198, 650, 415),  0.235, {"min_h": 42, "rotate": 16}),
+    ("skunk_crouch_0",  "sprites-chats-crouch.jpg", (24, 107, 420, 317),  0.168, {"min_h": 42}),
+    ("skunk_crouch_1",  "sprites-chats-crouch.jpg", (439, 159, 842, 317), 0.168, {"min_h": 42}),
 
     # --- POPPY (Brawler, noir & blanc) — base height ~38px ---
     ("poppy_idle",      "sprites-chats-anim.jpg", (20, 576, 340, 770),   0.230, {"min_h": 40}),
@@ -267,6 +269,8 @@ CAT_SPECS = [
     ("poppy_super",     "sprites-chats-anim.jpg", (655, 576, 1020, 770), 0.230, {"min_h": 40, "anchor_bias_x": 0.48}),
     ("poppy_super_up",  "sprites-chats-anim.jpg", (1665, 425, 1985, 770), 0.230, {"min_h": 40, "anchor_bias_x": 0.50}),
     ("poppy_hurt",      "sprites-chats-anim.jpg", (340, 576, 650, 770),  0.230, {"min_h": 40, "rotate": 16}),
+    ("poppy_crouch_0",  "sprites-chats-crouch.jpg", (15, 482, 413, 695),  0.155, {"min_h": 40}),
+    ("poppy_crouch_1",  "sprites-chats-crouch.jpg", (435, 548, 838, 695), 0.155, {"min_h": 40}),
 
     # --- COCO (Speedster, blanc agile) — base height ~36px ---
     ("coco_idle",       "sprites-chats-anim.jpg", (50, 919, 340, 1118),  0.215, {"min_h": 36}),
@@ -283,13 +287,16 @@ CAT_SPECS = [
     ("coco_super",      "sprites-chats-anim.jpg", (1010, 919, 1300, 1118), 0.225, {"min_h": 36, "clear_holes": False}),
     ("coco_super_up",   "sprites-chats-anim.jpg", (1745, 795, 1965, 1118), 0.215, {"min_h": 36, "clear_holes": False}),
     ("coco_hurt",       "sprites-chats-anim.jpg", (345, 919, 660, 1118), 0.215, {"min_h": 36, "rotate": 16}),
+    ("coco_crouch_0",   "sprites-chats-crouch.jpg", (20, 865, 411, 1070), 0.142, {"min_h": 36}),
+    ("coco_crouch_1",   "sprites-chats-crouch.jpg", (433, 932, 835, 1069), 0.142, {"min_h": 36}),
 ]
 
-# Mapping explicite des animations par chat (y compris les poses de visée/attaque vers le haut)
+# Mapping explicite des animations par chat (y compris les poses de visée/attaque vers le haut et accroupi)
 CAT_ANIMATIONS_MANIFEST = {
     "skunk": {
         "IDLE":       ["skunk_idle"],
         "IDLE_UP":    ["skunk_idle_up"],
+        "CROUCH":     ["skunk_crouch_0", "skunk_crouch_1"],
         "RUN":        ["skunk_run_0", "skunk_run_1", "skunk_run_2", "skunk_run_3"],
         "JUMP":       ["skunk_jump"],
         "FALL":       ["skunk_fall"],
@@ -302,6 +309,7 @@ CAT_ANIMATIONS_MANIFEST = {
     "poppy": {
         "IDLE":       ["poppy_idle"],
         "IDLE_UP":    ["poppy_idle_up"],
+        "CROUCH":     ["poppy_crouch_0", "poppy_crouch_1"],
         "RUN":        ["poppy_run_0", "poppy_run_1", "poppy_run_2", "poppy_run_3"],
         "JUMP":       ["poppy_jump"],
         "FALL":       ["poppy_fall"],
@@ -314,6 +322,7 @@ CAT_ANIMATIONS_MANIFEST = {
     "coco": {
         "IDLE":       ["coco_idle"],
         "IDLE_UP":    ["coco_idle_up"],
+        "CROUCH":     ["coco_crouch_0", "coco_crouch_1"],
         "RUN":        ["coco_run_0", "coco_run_1", "coco_run_2", "coco_run_3"],
         "JUMP":       ["coco_jump"],
         "FALL":       ["coco_fall"],
