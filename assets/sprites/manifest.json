@@ -103,6 +103,22 @@
     "anchorX": 29,
     "anchorY": 53
   },
+  "skunk_crouch_0": {
+    "src": "assets/sprites/cats/skunk_crouch_0.png",
+    "w": 64,
+    "h": 42,
+    "anchor": "bottom-center",
+    "anchorX": 32,
+    "anchorY": 42
+  },
+  "skunk_crouch_1": {
+    "src": "assets/sprites/cats/skunk_crouch_1.png",
+    "w": 64,
+    "h": 42,
+    "anchor": "bottom-center",
+    "anchorX": 32,
+    "anchorY": 42
+  },
   "poppy_idle": {
     "src": "assets/sprites/cats/poppy_idle.png",
     "w": 54,
@@ -206,6 +222,22 @@
     "anchor": "bottom-center",
     "anchorX": 31,
     "anchorY": 47
+  },
+  "poppy_crouch_0": {
+    "src": "assets/sprites/cats/poppy_crouch_0.png",
+    "w": 58,
+    "h": 40,
+    "anchor": "bottom-center",
+    "anchorX": 29,
+    "anchorY": 40
+  },
+  "poppy_crouch_1": {
+    "src": "assets/sprites/cats/poppy_crouch_1.png",
+    "w": 58,
+    "h": 40,
+    "anchor": "bottom-center",
+    "anchorX": 29,
+    "anchorY": 40
   },
   "coco_idle": {
     "src": "assets/sprites/cats/coco_idle.png",
@@ -318,6 +350,22 @@
     "anchor": "bottom-center",
     "anchorX": 24,
     "anchorY": 41
+  },
+  "coco_crouch_0": {
+    "src": "assets/sprites/cats/coco_crouch_0.png",
+    "w": 52,
+    "h": 36,
+    "anchor": "bottom-center",
+    "anchorX": 26,
+    "anchorY": 36
+  },
+  "coco_crouch_1": {
+    "src": "assets/sprites/cats/coco_crouch_1.png",
+    "w": 54,
+    "h": 36,
+    "anchor": "bottom-center",
+    "anchorX": 27,
+    "anchorY": 36
   },
   "coco_run": {
     "src": "assets/sprites/cats/coco_run_0.png",
@@ -565,6 +613,10 @@
       "IDLE_UP": [
         "skunk_idle_up"
       ],
+      "CROUCH": [
+        "skunk_crouch_0",
+        "skunk_crouch_1"
+      ],
       "RUN": [
         "skunk_run_0",
         "skunk_run_1",
@@ -600,6 +652,10 @@
       "IDLE_UP": [
         "poppy_idle_up"
       ],
+      "CROUCH": [
+        "poppy_crouch_0",
+        "poppy_crouch_1"
+      ],
       "RUN": [
         "poppy_run_0",
         "poppy_run_1",
@@ -634,6 +690,10 @@
       ],
       "IDLE_UP": [
         "coco_idle_up"
+      ],
+      "CROUCH": [
+        "coco_crouch_0",
+        "coco_crouch_1"
       ],
       "RUN": [
         "coco_run_0",
