@@ -289,6 +289,9 @@ CAT_SPECS = [
     ("coco_hurt",       "sprites-chats-anim.jpg", (345, 919, 660, 1118), 0.215, {"min_h": 36, "rotate": 16}),
     ("coco_crouch_0",   "sprites-chats-crouch.jpg", (20, 865, 411, 1070), 0.142, {"min_h": 36}),
     ("coco_crouch_1",   "sprites-chats-crouch.jpg", (433, 932, 835, 1069), 0.142, {"min_h": 36}),
+    ("skunk_smile",     "sprites-chats-sourire.jpg", (64, 246, 432, 519), 0.180, {"min_h": 42}),
+    ("poppy_smile",     "sprites-chats-sourire.jpg", (468, 242, 865, 518), 0.158, {"min_h": 40}),
+    ("coco_smile",      "sprites-chats-sourire.jpg", (884, 299, 1289, 508), 0.152, {"min_h": 36}),
 ]
 
 # Mapping explicite des animations par chat (y compris les poses de visée/attaque vers le haut et accroupi)
@@ -347,7 +350,7 @@ SPECS = [
     ("boss_akak", "sprites-schnoukis.png", (670, 520, 1340, 1025), 0.23, "flood"),
     ("boss_klepto", "sprites-schnoukis.png", (1330, 525, 1975, 1020), 0.23, "flood"),
 
-    # --- BRETZELISATEUR & BRETZELS ---
+    # --- BRETZELISATEUR, BRETZELS & SPÉCIALITÉS D'ALSACE ---
     ("weapon_bretzel_idle", "sprites-bretzelisateur.png", (80, 70, 480, 390), 0.11, "flood"),
     ("weapon_bretzel_fire", "sprites-bretzelisateur.png", (510, 40, 1220, 395), 0.12, "flood"),
     ("skunk_bretzel_fire", "sprites-bretzelisateur.png", (1240, 30, 1960, 395), 0.14, "flood_holes"),
@@ -358,6 +361,9 @@ SPECS = [
     ("bretzel_big", "sprites-bretzelisateur.png", (560, 785, 950, 1095), 0.10, "flood_holes"),
     ("bretzel_chest", "sprites-bretzelisateur.png", (1010, 800, 1350, 1095), 0.12, "flood_holes"),
     ("skunk_fat_mode", "sprites-bretzelisateur.png", (1370, 815, 1800, 1085), 0.155, "flood_holes"),
+    ("food_kougelhopf", "sprites-plats-alsace.jpg", (93, 195, 409, 541), 0.09, "flood"),
+    ("food_choucroute", "sprites-plats-alsace.jpg", (473, 217, 870, 539), 0.09, "flood"),
+    ("food_munster", "sprites-plats-alsace.jpg", (937, 195, 1250, 539), 0.09, "flood"),
 
     # --- BOB, ARMES BONUS & PROPS ---
     ("bob_idle", "sprites-bob-armes.png", (60, 60, 620, 475), 0.19, "flood_holes"),

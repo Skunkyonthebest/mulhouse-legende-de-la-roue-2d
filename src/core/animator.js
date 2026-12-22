@@ -395,6 +395,7 @@ export class CatAnimator {
       aimUp = false,
       firing = false,
       onomatopoeia = null,
+      giantScale = 1,
     } = options;
 
     const key = this.getCurrentSpriteKey(assets, overrideKey);
@@ -409,8 +410,8 @@ export class CatAnimator {
     if (alpha < 1) ctx.globalAlpha = alpha;
     ctx.translate(Math.floor(cx), Math.floor(bottomY));
 
-    // Squash & stretch ancré à la ligne de base des pattes (0, 0)
-    ctx.scale(this.scaleX, this.scaleY);
+    // Squash & stretch + éventuel agrandissement Mode Géant ancrés à la ligne de base des pattes (0, 0)
+    ctx.scale(this.scaleX * giantScale, this.scaleY * giantScale);
 
     // Miroir horizontal uniquement pour le sprite et l'arme dorsale
     if (facing < 0) {

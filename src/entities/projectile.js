@@ -133,20 +133,20 @@ export class PlayerProjectile {
       if (this.hitTargets.has(enemy)) continue;
       if (aabbOverlap(this, enemy)) {
         if (this.type === 'bretzel') {
-          enemy.hitByBretzelBeam(this.damage, game);
+          enemy.hitByFoodWeapon(this.damage, 'bretzel', game);
           this.alive = false;
           return;
         } else if (this.type === 'meteor' || this.type === 'rocket') {
-          this._explodeMeteor(game);
+          this._explodeMeteor(game, { foodType: this.type === 'rocket' ? 'choucroute' : null });
           this.alive = false;
           return;
         } else if (this.type === 'laser') {
           this.hitTargets.add(enemy);
-          enemy.takeDamage(this.damage, Math.sign(this.vx || 1) * 90, -40, game, { ignoreShield: true });
+          enemy.hitByFoodWeapon(this.damage, 'kougelhopf', game, { ignoreShield: true });
           game.particles.spawnHitSparks(this.x + this.w / 2, this.y + this.h / 2, '#4fc3f7', 4);
-          // Le Rayon Laser perce les ennemis !
+          // Le Rayon Laser perce les ennemis et transforme au KO en Kougelhopf !
         } else if (this.type === 'gas') {
-          enemy.takeDamage(this.damage, Math.sign(this.vx || 1) * 40, -30, game);
+          enemy.hitByFoodWeapon(this.damage, 'munster', game, { sleepDuration: 2.5 });
           game.particles.spawnFloatingText(enemy.x + enemy.w / 2, enemy.y - 6, 'Zzz', '#a5d6a7');
           this.alive = false;
           return;
@@ -207,7 +207,9 @@ export class PlayerProjectile {
         ) {
           game.player.addEnergy(4);
         }
-        if (this.type === 'meteor' || this.type === 'rocket') this._explodeMeteor(game);
+        if (this.type === 'meteor' || this.type === 'rocket') {
+          this._explodeMeteor(game, { foodType: this.type === 'rocket' ? 'choucroute' : null });
+        }
         if (this.type !== 'laser' && !this.pierce) {
           this.alive = false;
           return;
@@ -216,7 +218,7 @@ export class PlayerProjectile {
     }
   }
 
-  _explodeMeteor(game) {
+  _explodeMeteor(game, opts = {}) {
     const cx = this.x + this.w / 2;
     const cy = this.y + this.h / 2;
     game.audio.playExplosion();
@@ -225,7 +227,11 @@ export class PlayerProjectile {
     game.particles.spawnShockwave(cx, cy, '#ff7043', 90);
     for (const e of game.enemies) {
       if (e.alive && !e.transformed && Math.hypot(e.x - cx, e.y - cy) <= 95) {
-        e.takeDamage(this.damage, Math.sign(e.x - cx || 1) * 260, -180, game, { ignoreShield: true });
+        if (opts.foodType && e.hitByFoodWeapon) {
+          e.hitByFoodWeapon(this.damage, opts.foodType, game, { ignoreShield: true });
+        } else {
+          e.takeDamage(this.damage, Math.sign(e.x - cx || 1) * 260, -180, game, { ignoreShield: true });
+        }
       }
     }
     for (const d of game.destructibles) {

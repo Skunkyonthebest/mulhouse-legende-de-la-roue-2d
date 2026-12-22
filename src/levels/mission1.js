@@ -3,7 +3,7 @@
 // les bulles-otages (Carnet de Mulhouse), la monture Bob et Boss 1 Amiral Ciboulo !
 
 import { Schnouki } from '../entities/schnouki.js';
-import { DestructibleCrate } from '../entities/destructible.js';
+import { DestructibleCrate, ExplosiveBarrel } from '../entities/destructible.js';
 import { HostageBubble } from '../entities/hostageBubble.js';
 import { BobMount } from '../player/bobMount.js';
 
@@ -83,14 +83,19 @@ export function createMission1() {
       return [
         new DestructibleCrate(155, groundY - 32, 'weapon_bretzel'),
         new DestructibleCrate(365, groundY - 32, 'bretzel'),
+        new ExplosiveBarrel(395, groundY - 28),
+        new DestructibleCrate(500, groundY - 32, 'weapon_laser'),
         new DestructibleCrate(630, groundY - 32, 'energy'),
-        new DestructibleCrate(870, groundY - 32, 'weapon_bretzel'),
-        new DestructibleCrate(1220, groundY - 32, 'bretzel'),
-        new DestructibleCrate(1510, groundY - 32, 'weapon_bretzel'),
+        new ExplosiveBarrel(820, groundY - 28),
+        new DestructibleCrate(870, groundY - 32, 'weapon_gas'),
+        new DestructibleCrate(1220, groundY - 32, 'kougelhopf'),
+        new DestructibleCrate(1510, groundY - 32, 'weapon_rockets'),
+        new ExplosiveBarrel(1600, groundY - 28),
         new DestructibleCrate(1920, groundY - 32, 'energy'),
-        new DestructibleCrate(2250, groundY - 32, 'weapon_bretzel'),
-        new DestructibleCrate(2690, groundY - 32, 'bretzel'),
-        new DestructibleCrate(2940, groundY - 32, 'weapon_bretzel'),
+        new DestructibleCrate(2250, groundY - 32, 'weapon_laser'),
+        new ExplosiveBarrel(2360, groundY - 28),
+        new DestructibleCrate(2690, groundY - 32, 'choucroute'),
+        new DestructibleCrate(2940, groundY - 32, 'weapon_rockets'),
       ];
     },
 

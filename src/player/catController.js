@@ -74,9 +74,12 @@ export class CatController {
     this.attackAimUp = false;
     this.superAimUp = false;
 
-    // Compteur de bretzels mangés d'affilée -> Mode Trop-Plein à 5
+    // Compteur de spécialités d'Alsace mangées d'affilée -> Mode Trop-Plein souriant à 5
     this.bretzelStreak = 0;
     this.fatModeTimer = 0;
+    this.choucrouteBuffTimer = 0; // +30 % dégâts pendant 5 s
+    this.munsterBuffTimer = 0; // +20 % vitesse & aura fromage 4 s
+    this.speedAfterimages = []; // Traînées d'images rémanentes pour Coco Turbo souriante
 
     // Pouvoirs distinctifs des 3 héros
     this.airJumpsLeft = cfg.maxAirJumps || 0; // Double-saut exclusif à Coco
@@ -98,6 +101,32 @@ export class CatController {
 
   getActiveState() {
     return this.team[this.activeIndex];
+  }
+
+  isGiantMode() {
+    const id = this.getActiveConfig()?.id;
+    return this.fatModeTimer > 0 && (id === 'skunk' || id === 'poppy');
+  }
+
+  isHyperCocoMode() {
+    return this.fatModeTimer > 0 && this.getActiveConfig()?.id === 'coco';
+  }
+
+  getVisualScale() {
+    return this.isGiantMode() ? 3.15 : 1.0;
+  }
+
+  getPickupBox() {
+    if (!this.isGiantMode()) return this;
+    const scale = 3.0;
+    const gw = this.w * scale;
+    const gh = this.h * scale;
+    return {
+      x: this.x + this.w / 2 - gw / 2,
+      y: this.y + this.h - gh,
+      w: gw,
+      h: gh,
+    };
   }
 
   getNinjaCloneOffsets() {
@@ -144,23 +173,57 @@ export class CatController {
     this.weapon = { id, ammo, maxAmmo: ammo };
   }
 
-  eatBretzel(game) {
+  eatFood(foodType = 'bretzel', game) {
     const state = this.getActiveState();
-    state.hp = Math.min(state.maxHp, state.hp + 25);
-    this.addEnergy(12);
+    const cfg = this.getActiveConfig();
+    const cx = this.x + this.w / 2;
+
+    if (foodType === 'kougelhopf') {
+      state.hp = Math.min(state.maxHp, state.hp + 15);
+      this.staticEnergy = Math.min(100, this.staticEnergy + 45);
+      game.score += 200;
+      game.particles?.spawnFloatingText?.(cx, this.y - 8, 'KOUGELHOPF +45% SUPER !', '#ffe082');
+    } else if (foodType === 'choucroute') {
+      state.hp = Math.min(state.maxHp, state.hp + 40);
+      this.choucrouteBuffTimer = 5.0;
+      this.addEnergy(10);
+      game.score += 250;
+      game.particles?.spawnFloatingText?.(cx, this.y - 8, 'CHOUCROUTE +40 PV & +30%!', '#ffab91');
+    } else if (foodType === 'munster') {
+      state.hp = Math.min(state.maxHp, state.hp + 20);
+      this.munsterBuffTimer = 4.0;
+      this.addEnergy(10);
+      game.score += 200;
+      game.particles?.spawnFloatingText?.(cx, this.y - 8, 'MUNSTER ! VITESSE & AURA!', '#a5d6a7');
+    } else {
+      state.hp = Math.min(state.maxHp, state.hp + 25);
+      this.addEnergy(12);
+      game.score += 150;
+      game.particles?.spawnFloatingText?.(cx, this.y - 8, '+25 PV', '#a5d6a7');
+    }
+
     this.bretzelStreak += 1;
-    game.score += 150;
-    game.audio.playPickup();
-    game.particles.spawnFloatingText(this.x + this.w / 2, this.y - 8, '+25 PV', '#a5d6a7');
+    game.audio?.playPickup?.();
 
     if (this.bretzelStreak >= 5 && this.fatModeTimer <= 0) {
       this.bretzelStreak = 0;
       this.fatModeTimer = FAT_MODE_DURATION;
       this.animator.triggerSquash(1.24, 0.8);
-      game.audio.playFatMode();
-      game.camera.shake(4, 0.25);
-      game.particles.spawnBigBanner(this.x + this.w / 2, this.y - 22, 'TROP-PLEIN DE BRETZELS !', '#ffb74d');
+      game.audio?.playFatMode?.();
+      game.camera?.shake?.(5, 0.3);
+      const isCoco = cfg.id === 'coco';
+      game.particles?.spawnBigBanner?.(
+        cx,
+        this.y - 26,
+        isCoco ? 'COCO TURBO SOURIANTE !' : 'MODE GÉANT SOURIANT !',
+        isCoco ? '#80deea' : '#ffb74d'
+      );
+      game.particles?.spawnShockwave?.(cx, this.y + this.h / 2, isCoco ? '#80deea' : '#ffca28', 90);
     }
+  }
+
+  eatBretzel(game) {
+    this.eatFood('bretzel', game);
   }
 
   _triggerTagInPower(cfg, game) {
@@ -259,6 +322,16 @@ export class CatController {
 
   takeDamage(amount, knockX, game) {
     const cfg = this.getActiveConfig();
+    // Mode Trop-Plein (Géant Skunk/Poppy ou Coco Turbo) : 100 % INVINCIBLE !
+    if (this.fatModeTimer > 0) {
+      game?.particles?.spawnHitSparks?.(
+        this.x + this.w / 2,
+        this.y + this.h / 2,
+        cfg.id === 'coco' ? '#80deea' : '#ffca28',
+        6
+      );
+      return;
+    }
     // Armure dorée de Skunk (Super) : invulnérabilité totale pendant 3 s
     if (this.goldenArmorTimer > 0 && cfg.id === 'skunk') {
       game?.particles?.spawnHitSparks?.(this.x + this.w / 2, this.y + this.h / 2, '#ffca28', 6);
@@ -331,7 +404,9 @@ export class CatController {
     if (this.hitFlashTimer > 0) this.hitFlashTimer -= dt;
     if (this.switchFlashTimer > 0) this.switchFlashTimer -= dt;
     if (this.dropThroughTimer > 0) this.dropThroughTimer -= dt;
-    if (this.fatModeTimer > 0) this.fatModeTimer -= dt;
+    if (this.fatModeTimer > 0) this.fatModeTimer = Math.max(0, this.fatModeTimer - dt);
+    if (this.choucrouteBuffTimer > 0) this.choucrouteBuffTimer = Math.max(0, this.choucrouteBuffTimer - dt);
+    if (this.munsterBuffTimer > 0) this.munsterBuffTimer = Math.max(0, this.munsterBuffTimer - dt);
     if (this.goldenArmorTimer > 0) this.goldenArmorTimer = Math.max(0, this.goldenArmorTimer - dt);
     if (this.ninjaModeTimer > 0) {
       this.ninjaModeTimer = Math.max(0, this.ninjaModeTimer - dt);
@@ -339,6 +414,12 @@ export class CatController {
     }
     if (this.tagInCooldown > 0) this.tagInCooldown = Math.max(0, this.tagInCooldown - dt);
     if (this.doubleJumpGrace > 0) this.doubleJumpGrace = Math.max(0, this.doubleJumpGrace - dt);
+
+    // Mise à jour des traînées rémanentes de Coco Turbo souriante
+    for (let i = this.speedAfterimages.length - 1; i >= 0; i--) {
+      this.speedAfterimages[i].life -= dt;
+      if (this.speedAfterimages[i].life <= 0) this.speedAfterimages.splice(i, 1);
+    }
 
     // Gestion du switch demandé
     const switchReq = input.consumeCatSwitch();
@@ -350,6 +431,70 @@ export class CatController {
 
     const cfg = this.getActiveConfig();
     const animProfile = this.animator.getProfile(cfg.id);
+
+    // Mode Trop-Plein actif :
+    // - Skunk & Poppy : GÉANTS souriants (~10× surface, invincibles) qui écrasent ennemis, caisses et tirs !
+    // - Coco : HYPER-VITESSE souriante (invincible) qui percute ennemis et tirs à pleine allure !
+    if (this.fatModeTimer > 0) {
+      const cx = this.x + this.w / 2;
+      const bottomY = this.y + this.h;
+      const isGiant = this.isGiantMode();
+      const crushBox = isGiant
+        ? { x: cx - this.w * 1.5, y: bottomY - this.h * 3.0, w: this.w * 3.0, h: this.h * 3.0 }
+        : { x: this.x - 8, y: this.y - 4, w: this.w + 16, h: this.h + 8 };
+
+      for (const e of game.enemies || []) {
+        if (e.alive && !e.transformed && aabbOverlap(crushBox, e)) {
+          const dir = e.x + e.w / 2 >= cx ? 1 : -1;
+          e.takeDamage(60, dir * 320, -220, game, { launchOffscreen: true });
+          game.camera?.shake?.(isGiant ? 5 : 3, 0.14);
+          game.particles?.spawnFloatingText?.(
+            e.x + e.w / 2,
+            e.y - 8,
+            isGiant ? 'ÉCRASÉ !' : 'TURBO !',
+            isGiant ? '#ffca28' : '#80deea'
+          );
+        }
+      }
+      for (const ep of game.enemyProjectiles || []) {
+        if (ep.alive && aabbOverlap(crushBox, ep)) {
+          ep.alive = false;
+          game.particles?.spawnHitSparks?.(ep.x + 4, ep.y + 4, isGiant ? '#ffca28' : '#80deea', 4);
+        }
+      }
+      if (isGiant) {
+        for (const c of game.destructibles || []) {
+          if (c.alive && aabbOverlap(crushBox, c)) {
+            c.takeDamage(99, game);
+          }
+        }
+      } else if (Math.abs(this.vx) > 60) {
+        this.speedAfterimages.push({
+          cx,
+          bottomY,
+          facing: this.facing,
+          life: 0.16,
+          maxLife: 0.16,
+        });
+        if (this.speedAfterimages.length > 5) this.speedAfterimages.shift();
+      }
+    }
+
+    // Aura Munster (4 s) : repousse et étourdit brièvement les Schnoukis trop proches
+    if (this.munsterBuffTimer > 0) {
+      const cx = this.x + this.w / 2;
+      const cy = this.y + this.h / 2;
+      for (const e of game.enemies || []) {
+        if (!e.alive || e.transformed) continue;
+        const d = Math.hypot(e.x + e.w / 2 - cx, e.y + e.h / 2 - cy);
+        if (d <= 54 && e.stunTimer <= 0) {
+          const dir = e.x + e.w / 2 >= cx ? 1 : -1;
+          e.vx = dir * 130;
+          e.applyStun?.(0.45, game);
+          game.particles?.spawnFloatingText?.(e.x + e.w / 2, e.y - 8, 'POUAH !', '#a5d6a7');
+        }
+      }
+    }
 
     // Armure dorée active de Skunk : repousse et blesse les ennemis au contact
     if (this.goldenArmorTimer > 0 && cfg.id === 'skunk') {
@@ -414,10 +559,11 @@ export class CatController {
       this.aimDiagonal = false;
     }
 
-    // Mouvement horizontal fluide (ralenti accroupi, boosté en mode ninja pour Coco)
+    // Mouvement horizontal fluide : Coco Turbo souriante (×1,85), Mode Ninja (×1,32), Munster (×1,20)
+    const turboSpeed = this.isHyperCocoMode() ? 1.85 : this.isGiantMode() ? 1.08 : 1.0;
     const ninjaSpeed = this.ninjaModeTimer > 0 && cfg.id === 'coco' ? 1.32 : 1.0;
-    const speedBoost =
-      (this.fatModeTimer > 0 ? 0.92 : 1.0) * (this.crouching ? 0.42 : 1.0) * ninjaSpeed;
+    const munsterSpeed = this.munsterBuffTimer > 0 ? 1.2 : 1.0;
+    const speedBoost = turboSpeed * ninjaSpeed * munsterSpeed * (this.crouching ? 0.42 : 1.0);
     const moveScale = Math.abs(moveAxis) > 0.65 ? Math.sign(moveAxis) : moveAxis;
     const targetVx = moveScale * cfg.speed * speedBoost;
     const accel = this.onGround ? 18 : 11;
@@ -780,12 +926,13 @@ export class CatController {
   _meleeAttack(game) {
     if (this.crouching) return false;
     const cfg = this.getActiveConfig();
-    const mult = this.fatModeTimer > 0 ? 2 : 1;
+    const choucrouteMult = this.choucrouteBuffTimer > 0 ? 1.3 : 1.0;
+    const mult = (this.fatModeTimer > 0 ? 2 : 1) * choucrouteMult;
     const isUp = this.aimUp;
     const isDown = this.aimDown;
     const isDiag = this.aimDiagonal;
 
-    const cdMult = this.ninjaModeTimer > 0 && cfg.id === 'coco' ? 0.72 : 1.0;
+    const cdMult = this.isHyperCocoMode() ? 0.55 : this.ninjaModeTimer > 0 && cfg.id === 'coco' ? 0.72 : 1.0;
     this.attackCooldown = cfg.attackCooldown * cdMult;
     this.attackAnimTimer = Math.min(0.24, cfg.attackCooldown * 0.85);
     this.animator.triggerSquash(isUp ? 0.9 : 1.1, isUp ? 1.1 : 0.92);
@@ -1004,10 +1151,11 @@ export class CatController {
     const wt = this.animator.getWeaponTransform(wid, this.aimX, this.aimY, this.aimUp);
     const startX = cx + this.facing * wt.x + this.aimX * wt.muzzleDist;
     const startY = bottomY + wt.y + this.aimY * wt.muzzleDist;
-    const mult = this.fatModeTimer > 0 ? 1.65 : 1;
+    const choucrouteMult = this.choucrouteBuffTimer > 0 ? 1.3 : 1.0;
+    const mult = (this.fatModeTimer > 0 ? 1.65 : 1) * choucrouteMult;
 
     this.weapon.ammo -= 1;
-    const cdMult = this.ninjaModeTimer > 0 && cfg.id === 'coco' ? 0.72 : 1.0;
+    const cdMult = this.isHyperCocoMode() ? 0.55 : this.ninjaModeTimer > 0 && cfg.id === 'coco' ? 0.72 : 1.0;
     this.attackCooldown = wCfg.cooldown * cdMult;
     this.attackAnimTimer = wCfg.animTime;
 
@@ -1053,26 +1201,31 @@ export class CatController {
   render(ctx, assets) {
     const cfg = this.getActiveConfig();
     const now = typeof performance !== 'undefined' ? performance.now() : 0;
+    const isGiant = this.isGiantMode();
+    const isHyperCoco = this.isHyperCocoMode();
+    const giantScale = this.getVisualScale();
 
-    // Clignotement semi-transparent d'invulnérabilité (sauf pendant l'armure dorée solide de Skunk)
+    // Clignotement semi-transparent d'invulnérabilité (sauf pendant Mode Géant / Turbo / Armure dorée)
     const isBlinkDim =
       this.invulnTimer > 0 &&
       this.goldenArmorTimer <= 0 &&
+      this.fatModeTimer <= 0 &&
       Math.floor(this.invulnTimer * 20) % 2 === 0 &&
       this.switchFlashTimer <= 0;
 
     const cx = Math.floor(this.x + this.w / 2);
     const bottomY = Math.floor(this.y + this.h);
 
-    // Ombre au sol (ancrée à la ligne de base)
+    // Ombre au sol (ancrée à la ligne de base, agrandie si Géant)
     ctx.save();
     ctx.translate(cx, bottomY);
-    const shadowHalfW = this.crouching ? 17 : this.onGround ? 15 : 10;
-    ctx.fillStyle = this.onGround ? 'rgba(0, 0, 0, 0.34)' : 'rgba(0, 0, 0, 0.2)';
-    ctx.fillRect(-shadowHalfW, -2, shadowHalfW * 2, 4);
+    const baseShadowW = this.crouching ? 17 : this.onGround ? 15 : 10;
+    const shadowHalfW = Math.round(baseShadowW * (isGiant ? 2.8 : 1));
+    ctx.fillStyle = this.onGround ? 'rgba(0, 0, 0, 0.36)' : 'rgba(0, 0, 0, 0.2)';
+    ctx.fillRect(-shadowHalfW, -2, shadowHalfW * 2, isGiant ? 7 : 4);
 
     // Aura Armure Dorée de Skunk (Super 3 s) ou Plongeon sismique
-    if ((this.goldenArmorTimer > 0 || this.seismicSlam) && cfg.id === 'skunk') {
+    if ((this.goldenArmorTimer > 0 || this.seismicSlam) && cfg.id === 'skunk' && !isGiant) {
       const pulse = Math.sin(now * 0.025) * 2;
       ctx.strokeStyle = '#ffeb3b';
       ctx.lineWidth = 2.5;
@@ -1083,13 +1236,28 @@ export class CatController {
       ctx.fill();
     }
 
-    // Aura Mode Trop-Plein de Bretzels
-    if (this.fatModeTimer > 0) {
-      ctx.strokeStyle = '#ffca28';
+    // Aura Munster (nuage vert comique autour du chat)
+    if (this.munsterBuffTimer > 0) {
+      ctx.strokeStyle = 'rgba(165, 214, 167, 0.78)';
       ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
       ctx.beginPath();
-      ctx.arc(0, -18, 22 + Math.sin(now * 0.02) * 2, 0, Math.PI * 2);
+      ctx.arc(0, -16, 28 + Math.sin(now * 0.015) * 3, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Aura Mode Trop-Plein Souriant (Géant doré pour Skunk/Poppy, Turbo cyan pour Coco)
+    if (this.fatModeTimer > 0) {
+      const auraR = isGiant ? 66 + Math.sin(now * 0.02) * 5 : 24 + Math.sin(now * 0.03) * 3;
+      const auraY = isGiant ? -54 : -16;
+      ctx.strokeStyle = isHyperCoco ? '#80deea' : '#ffca28';
+      ctx.lineWidth = isGiant ? 3.5 : 2.5;
+      ctx.beginPath();
+      ctx.arc(0, auraY, auraR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = isHyperCoco ? 'rgba(128, 222, 234, 0.14)' : 'rgba(255, 202, 40, 0.12)';
+      ctx.fill();
     }
     ctx.restore();
 
@@ -1113,6 +1281,19 @@ export class CatController {
       (this.attackAnimTimer > 0 && this.attackAimUp) ||
       (this.superAnimTimer > 0 && this.superAimUp);
 
+    // Traînées ultra-rapides de Coco Turbo souriante
+    if (isHyperCoco && this.speedAfterimages.length > 0) {
+      for (const ghost of this.speedAfterimages) {
+        const gAlpha = Math.max(0.12, (ghost.life / ghost.maxLife) * 0.45);
+        this.animator.renderSprite(ctx, assets, Math.floor(ghost.cx), Math.floor(ghost.bottomY), {
+          facing: ghost.facing,
+          overrideKey: cfg.sprites.fat,
+          alpha: gAlpha,
+          flashColor: 'rgba(128, 222, 234, 0.65)',
+        });
+      }
+    }
+
     // Rendu des 2 clones ninja ombres de Coco pendant « Quart d'heure de folie »
     if (this.ninjaModeTimer > 0 && cfg.id === 'coco') {
       for (const offset of this.getNinjaCloneOffsets()) {
@@ -1123,6 +1304,7 @@ export class CatController {
           Math.floor(bottomY + offset.dy),
           {
             facing: renderFacing,
+            overrideKey: isHyperCoco ? cfg.sprites.fat : null,
             alpha: 0.52,
             flashColor: 'rgba(128, 222, 234, 0.55)',
             aimX: this.aimX,
@@ -1144,6 +1326,7 @@ export class CatController {
       aimY: this.aimY,
       aimUp: effectiveAimUp,
       firing: this.attackAnimTimer > 0,
+      giantScale,
     });
 
     // Repère de visée discret lors d'une visée diagonale ou verticale

@@ -161,3 +161,165 @@ export class ShieldPylon {
   }
 }
 
+// Baril explosif interactif : 1 à 2 coups déclenchent une détonation de zone (105 px) + réaction en chaîne
+export class ExplosiveBarrel {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+    this.w = 24;
+    this.h = 28;
+    this.hp = 18;
+    this.maxHp = 18;
+    this.blastRadius = 105;
+    this.blastDamage = 55;
+    this.alive = true;
+    this.isExplosive = true;
+    this.hitFlash = 0;
+    this.explodeTimer = 0;
+    this.phase = Math.random() * Math.PI * 2;
+  }
+
+  takeDamage(amount, game) {
+    if (!this.alive) return;
+    this.hp -= amount;
+    this.hitFlash = 0.12;
+    const cx = this.x + this.w / 2;
+    const cy = this.y + this.h / 2;
+    game.audio?.playHit?.();
+    game.particles?.spawnHitSparks?.(cx, cy, '#ffab40', 6);
+
+    if (this.hp <= 0) {
+      this.detonate(game);
+    }
+  }
+
+  detonate(game) {
+    if (!this.alive) return;
+    this.alive = false;
+    this.explodeTimer = 0.28;
+    const cx = this.x + this.w / 2;
+    const cy = this.y + this.h / 2;
+
+    game.score = (game.score || 0) + 120;
+    game.audio?.playExplosion?.();
+    game.camera?.shake?.(6, 0.28);
+    game.particles?.spawnExplosion?.(cx, cy, 1.85);
+    game.particles?.spawnShockwave?.(cx, cy, '#ff7043', this.blastRadius);
+    game.particles?.spawnFloatingText?.(cx, this.y - 10, 'KABOOM !', '#ff7043');
+
+    // Dégâts de zone sur les Schnoukis proches (sans blesser le joueur)
+    for (const enemy of game.enemies || []) {
+      if (!enemy.alive || enemy.transformed) continue;
+      const ex = enemy.x + enemy.w / 2;
+      const ey = enemy.y + enemy.h / 2;
+      if (Math.hypot(ex - cx, ey - cy) <= this.blastRadius) {
+        const pushDir = ex >= cx ? 1 : -1;
+        enemy.takeDamage(this.blastDamage, pushDir * 240, -140, game, { ignoreShield: true });
+      }
+    }
+
+    // Dégâts au Boss s'il est dans le rayon
+    if (game.boss && game.boss.alive) {
+      const bx = game.boss.x + game.boss.w / 2;
+      const by = game.boss.y + game.boss.h / 2;
+      if (Math.hypot(bx - cx, by - cy) <= this.blastRadius + 30) {
+        game.boss.takeDamage(this.blastDamage, game);
+      }
+    }
+
+    // Nettoie les projectiles ennemis dans le souffle
+    for (const p of game.enemyProjectiles || []) {
+      if (!p.alive) continue;
+      if (Math.hypot(p.x - cx, p.y - cy) <= this.blastRadius) {
+        p.alive = false;
+      }
+    }
+
+    // Réaction en chaîne sur les barils et caisses adjacents
+    for (const other of game.destructibles || []) {
+      if (other === this || !other.alive) continue;
+      const ox = other.x + other.w / 2;
+      const oy = other.y + other.h / 2;
+      if (Math.hypot(ox - cx, oy - cy) <= this.blastRadius) {
+        other.takeDamage(45, game);
+      }
+    }
+  }
+
+  update(dt) {
+    this.phase += dt * (this.hp < this.maxHp ? 11 : 4.5);
+    if (this.hitFlash > 0) this.hitFlash -= dt;
+    if (this.explodeTimer > 0) this.explodeTimer -= dt;
+  }
+
+  render(ctx, assets) {
+    const cx = Math.floor(this.x + this.w / 2);
+    const by = Math.floor(this.y + this.h);
+
+    if (!this.alive) {
+      if (this.explodeTimer > 0) {
+        const ratio = this.explodeTimer / 0.28;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ratio * 1.15);
+        const r = Math.floor((1 - ratio) * 46 + 14);
+        ctx.fillStyle = '#ff7043';
+        ctx.beginPath();
+        ctx.arc(cx, by - 14, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff59d';
+        ctx.beginPath();
+        ctx.arc(cx, by - 14, Math.max(4, Math.floor(r * 0.55)), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      return;
+    }
+
+    const x = Math.floor(this.x);
+    const y = Math.floor(this.y);
+    const damaged = this.hp < this.maxHp;
+
+    ctx.save();
+    // Ombre au sol
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.fillRect(x + 2, by - 2, this.w - 4, 3);
+
+    // Corps rouge danger du baril
+    ctx.fillStyle = this.hitFlash > 0 ? '#ffffff' : '#c62828';
+    ctx.fillRect(x + 2, y + 3, this.w - 4, this.h - 5);
+    ctx.fillStyle = this.hitFlash > 0 ? '#ffffff' : '#ef5350';
+    ctx.fillRect(x + 4, y + 4, 6, this.h - 7);
+    ctx.fillStyle = this.hitFlash > 0 ? '#ffffff' : '#8e0000';
+    ctx.fillRect(x + this.w - 6, y + 4, 4, this.h - 7);
+
+    // Cerclages métalliques haut / bas
+    ctx.fillStyle = '#455a64';
+    ctx.fillRect(x + 1, y + 2, this.w - 2, 3);
+    ctx.fillRect(x + 1, by - 5, this.w - 2, 3);
+    ctx.fillStyle = '#b0bec5';
+    ctx.fillRect(x + 3, y + 2, 8, 1);
+
+    // Bandeau jaune hazard + point d'exclamation pulsant
+    const pulse = Math.sin(this.phase) > 0;
+    ctx.fillStyle = damaged && pulse ? '#fff59d' : '#ffca28';
+    ctx.fillRect(x + 2, y + 10, this.w - 4, 9);
+
+    ctx.fillStyle = '#111111';
+    ctx.fillRect(cx - 1, y + 11, 2, 4);
+    ctx.fillRect(cx - 1, y + 16, 2, 2);
+
+    // Étincelle si le baril est entamé (prêt à exploser au prochain coup)
+    if (damaged) {
+      ctx.fillStyle = pulse ? '#fff59d' : '#ff6d00';
+      ctx.fillRect(cx - 2, y - 2, 4, 4);
+    }
+
+    // Contour pixel art
+    ctx.strokeStyle = '#1b1b1b';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 2.5, y + 2.5, this.w - 5, this.h - 4);
+    ctx.restore();
+  }
+}
+
+

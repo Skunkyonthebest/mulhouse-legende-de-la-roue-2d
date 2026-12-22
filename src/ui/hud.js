@@ -166,16 +166,25 @@ export class ArcadeHUD {
       badgeX += bw + 4;
     };
 
-    if (player.goldenArmorTimer > 0) {
+    if (player.fatModeTimer > 0) {
+      const isCoco = activeCatCfg?.id === 'coco';
+      drawBadge(
+        isCoco ? `TURBO ${player.fatModeTimer.toFixed(1)}s` : `GÉANT ${player.fatModeTimer.toFixed(1)}s`,
+        isCoco ? '#80deea' : '#ffca28',
+        '#140f20'
+      );
+    } else if (player.goldenArmorTimer > 0) {
       drawBadge(`ARMURE OR ${player.goldenArmorTimer.toFixed(1)}s`, '#ffca28', '#140f20');
     } else if (activeStorm) {
       drawBadge(`ORAGE ${activeStorm.life.toFixed(1)}s`, '#4fc3f7', '#0d1b2a');
     } else if (player.ninjaModeTimer > 0) {
       drawBadge(`CLONES ${player.ninjaModeTimer.toFixed(1)}s`, '#80deea', '#0d1b2a');
-    } else if (player.fatModeTimer > 0) {
-      drawBadge(`TROP-PLEIN ${player.fatModeTimer.toFixed(1)}s`, '#ff9800', '#111');
+    } else if (player.choucrouteBuffTimer > 0) {
+      drawBadge(`CHOUCROUTE +30%`, '#ffab91', '#140f20');
+    } else if (player.munsterBuffTimer > 0) {
+      drawBadge(`MUNSTER ${player.munsterBuffTimer.toFixed(1)}s`, '#a5d6a7', '#140f20');
     } else if (player.bretzelStreak > 0) {
-      drawBadge(`BRETZEL ${player.bretzelStreak}/5`, 'rgba(14, 16, 30, 0.85)', '#ffca28');
+      drawBadge(`PLATS ${player.bretzelStreak}/5`, 'rgba(14, 16, 30, 0.85)', '#ffca28');
     } else if (activeCatCfg) {
       const passiveTag =
         activeCatCfg.id === 'skunk'

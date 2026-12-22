@@ -82,6 +82,8 @@ export class Schnouki {
 
     this.hitFlash = 0;
     this.stunTimer = 0;
+    this.sleepTimer = 0;
+    this.isTelegraphing = false;
     this.fireTimer = type === 'technicien' ? 1.4 : 0.8 + Math.random() * 1.1;
     this.beepTimer = 0.25;
     this.pylonsDeployed = 0;
@@ -92,8 +94,9 @@ export class Schnouki {
     this.launched = false;
     this.spinAngle = 0;
 
-    // État transformation Bretzelisateur
+    // État transformation culinaire alsacienne (bretzel | kougelhopf | choucroute | munster)
     this.transformed = false;
+    this.transformFood = 'bretzel';
     this.transformTimer = 0;
   }
 
@@ -105,6 +108,15 @@ export class Schnouki {
     }
   }
 
+  applySleep(duration = 2.5, game = null) {
+    if (!this.alive || this.transformed || this.launched) return;
+    this.sleepTimer = Math.max(this.sleepTimer, duration);
+    this.isTelegraphing = false;
+    if (game?.particles) {
+      game.particles.spawnHitSparks(this.x + this.w / 2, this.y + this.h * 0.35, '#a5d6a7', 5);
+    }
+  }
+
   _isShielded(game) {
     if (!game.destructibles) return false;
     return game.destructibles.some(
@@ -112,29 +124,49 @@ export class Schnouki {
     );
   }
 
-  hitByBretzelBeam(damage, game) {
+  hitByFoodWeapon(damage, foodType = 'bretzel', game, opts = {}) {
     if (!this.alive || this.transformed) return;
-    const dmg = this._isShielded(game) ? Math.ceil(damage * 0.45) : damage;
+    const shielded = this._isShielded(game) && !opts.ignoreShield;
+    const dmg = shielded ? Math.ceil(damage * 0.45) : damage;
     this.hp -= dmg;
     this.hitFlash = 0.14;
-    if (this._isShielded(game)) {
-      game.audio.playShieldHit();
-      game.particles.spawnHitSparks(this.x + this.w / 2, this.y + this.h / 2, '#4fc3f7', 5);
+    if (opts.sleepDuration > 0 && this.hp > 0) {
+      this.applySleep(opts.sleepDuration, game);
+    }
+
+    const foodMeta = {
+      bretzel: { label: 'BRETZEL !', color: '#ffca28' },
+      kougelhopf: { label: 'KOUGELHOPF !', color: '#ffe082' },
+      choucroute: { label: 'CHOUCROUTE !', color: '#ffab91' },
+      munster: { label: 'MUNSTER !', color: '#a5d6a7' },
+    }[foodType] || { label: 'BRETZEL !', color: '#ffca28' };
+
+    if (shielded) {
+      game.audio?.playShieldHit?.();
+      game.particles?.spawnHitSparks?.(this.x + this.w / 2, this.y + this.h / 2, '#4fc3f7', 5);
     } else {
-      game.audio.playHit();
-      game.particles.spawnHitSparks(this.x + this.w / 2, this.y + this.h / 2, '#ffca28', 6);
+      game.audio?.playHit?.();
+      game.particles?.spawnHitSparks?.(this.x + this.w / 2, this.y + this.h / 2, foodMeta.color, 6);
     }
 
     if (this.hp <= 0) {
       this.transformed = true;
-      this.transformTimer = 0.38;
+      this.transformFood = foodType;
+      this.transformTimer = 0.36;
+      this.sleepTimer = 0;
+      this.stunTimer = 0;
+      this.isTelegraphing = false;
       this.vx = 0;
       this.vy = -70;
       game.score += this.cfg.score + 100;
-      game.player.addEnergy(16);
-      game.audio.playBretzelPop();
-      game.particles.spawnFloatingText(this.x + this.w / 2, this.y - 8, 'BRETZEL !', '#ffca28');
+      game.player?.addEnergy?.(16);
+      game.audio?.playBretzelPop?.();
+      game.particles?.spawnFloatingText?.(this.x + this.w / 2, this.y - 8, foodMeta.label, foodMeta.color);
     }
+  }
+
+  hitByBretzelBeam(damage, game) {
+    this.hitByFoodWeapon(damage, 'bretzel', game);
   }
 
   takeDamage(amount, knockX, knockY, game, opts = {}) {
@@ -218,14 +250,14 @@ export class Schnouki {
     this.age += dt;
     if (this.hitFlash > 0) this.hitFlash -= dt;
 
-    // Animation transformation en bretzel fumant
+    // Animation transformation en spécialité alsacienne (bretzel / kougelhopf / choucroute / munster)
     if (this.transformed) {
       this.transformTimer -= dt;
       this.y += this.vy * dt;
       this.vy += 260 * dt;
       if (this.transformTimer <= 0) {
         this.alive = false;
-        game.collectibles.push(new Collectible(this.x + 4, this.y + 4, 'bretzel'));
+        game.collectibles.push(new Collectible(this.x + 4, this.y + 4, this.transformFood || 'bretzel'));
         game.particles.spawnHitSparks(this.x + this.w / 2, this.y + this.h / 2, '#ffca28', 8);
       }
       return;
@@ -255,9 +287,24 @@ export class Schnouki {
       ? game.camera.lockX + 480 - 6
       : game.level.width;
 
+    // Sommeil soporifique (Lance-Gaz : endormi 2,5 s, figé et inoffensif)
+    if (this.sleepTimer > 0) {
+      this.sleepTimer = Math.max(0, this.sleepTimer - dt);
+      this.isTelegraphing = false;
+      this.vx *= Math.max(0, 1 - dt * 10);
+      if (!this.cfg.flying) {
+        resolveEntityWorld(this, dt, game.level, {
+          minX: minBound,
+          maxX: maxBound,
+        });
+      }
+      return;
+    }
+
     // Micro-paralysie électrique (Poppy chaîne d'éclairs / Orage de Mulhouse)
     if (this.stunTimer > 0) {
       this.stunTimer = Math.max(0, this.stunTimer - dt);
+      this.isTelegraphing = false;
       this.vx *= Math.max(0, 1 - dt * 10);
       if (!this.cfg.flying) {
         resolveEntityWorld(this, dt, game.level, {
@@ -326,6 +373,11 @@ export class Schnouki {
       return;
     }
 
+    // Télégraphe visuel 0,45 s avant tir au sol (Soldat & Lourd) pour laisser le temps de s'accroupir !
+    const telegraphingNow =
+      !this.cfg.flying && this.fireTimer > 0 && this.fireTimer <= 0.45 && Math.abs(dx) < 250;
+    this.isTelegraphing = telegraphingNow;
+
     if (this.cfg.flying) {
       // Volant : ondule en altitude et reste dans l'arène si verrouillée
       const desiredVx = Math.abs(dx) > 95 ? this.facing * this.cfg.speed : -this.facing * 20;
@@ -336,9 +388,9 @@ export class Schnouki {
       }
       this.y = this.baseY + Math.sin(this.age * 3.4) * 18;
     } else {
-      // Soldat & Lourd : avancent vers le chat jusqu'à portée de tir
+      // Soldat & Lourd : marquent un bref arrêt pendant le télégraphe « ! » avant de tirer
       const stopDist = this.type === 'lourd' ? 115 : 95;
-      const desiredVx = Math.abs(dx) > stopDist ? this.facing * this.cfg.speed : 0;
+      const desiredVx = telegraphingNow ? 0 : Math.abs(dx) > stopDist ? this.facing * this.cfg.speed : 0;
       this.vx += (desiredVx - this.vx) * Math.min(1, dt * 7);
       resolveEntityWorld(this, dt, game.level, {
         minX: minBound,
@@ -350,6 +402,7 @@ export class Schnouki {
     this.fireTimer -= dt;
     if (this.fireTimer <= 0 && Math.abs(dx) < 250) {
       this.fireTimer = this.cfg.fireRate + Math.random() * 0.5;
+      this.isTelegraphing = false;
       const sx = this.x + (this.facing > 0 ? this.w : 0);
       const enemyBottom = this.y + this.h;
       const hurtbox = player.getHurtbox ? player.getHurtbox() : player;
@@ -390,7 +443,16 @@ export class Schnouki {
 
   render(ctx, assets, game) {
     if (!this.alive) return;
-    const key = this.transformed ? 'schnouki_transform_bretzel' : this.cfg.sprite;
+    let key = this.cfg.sprite;
+    if (this.transformed) {
+      key =
+        {
+          bretzel: 'schnouki_transform_bretzel',
+          kougelhopf: 'food_kougelhopf',
+          choucroute: 'food_choucroute',
+          munster: 'food_munster',
+        }[this.transformFood] || 'schnouki_transform_bretzel';
+    }
     const img = assets.get(key);
     if (!img) return;
 
@@ -430,11 +492,22 @@ export class Schnouki {
     const kamikazeFlash = this.type === 'kamikaze' && Math.floor(this.age * 16) % 2 === 0;
     if (this.hitFlash > 0) {
       ctx.filter = 'brightness(2.8)';
+    } else if (this.sleepTimer > 0) {
+      ctx.filter = 'hue-rotate(60deg) brightness(0.88)';
     } else if (kamikazeFlash) {
       ctx.filter = 'brightness(1.45) saturate(2.2)';
     }
     ctx.drawImage(img, drawX, drawY);
     ctx.filter = 'none';
+
+    // Lueur de charge au canon pendant le télégraphe avant tir
+    if (this.isTelegraphing && !this.transformed) {
+      const pulse = 3 + Math.sin(this.age * 36) * 1.5;
+      ctx.fillStyle = this.type === 'lourd' ? '#ff5252' : '#ffca28';
+      ctx.beginPath();
+      ctx.arc(this.w * 0.45, -20, pulse, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Arcs électriques visibles pendant la paralysie (Poppy)
     if (this.stunTimer > 0) {
@@ -448,6 +521,32 @@ export class Schnouki {
       ctx.stroke();
     }
     ctx.restore();
+
+    // Indicateur « Zzz » flottant pendant le sommeil (Lance-Gaz)
+    if (this.sleepTimer > 0 && !this.transformed) {
+      const floatY = Math.sin(this.age * 5) * 3;
+      ctx.save();
+      ctx.font = 'bold 9px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#000';
+      ctx.fillText('Zzz', cx + 1, Math.floor(this.y - 9 + floatY));
+      ctx.fillStyle = '#a5d6a7';
+      ctx.fillText('Zzz', cx, Math.floor(this.y - 10 + floatY));
+      ctx.restore();
+    }
+
+    // Télégraphe visuel « ! » au-dessus de l'ennemi avant un tir au sol
+    if (this.isTelegraphing && !this.transformed) {
+      const blink = Math.floor(this.age * 24) % 2 === 0;
+      ctx.save();
+      ctx.font = 'bold 12px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#000';
+      ctx.fillText('!', cx + 1, Math.floor(this.y - 9));
+      ctx.fillStyle = blink ? '#ffeb3b' : '#ff5252';
+      ctx.fillText('!', cx, Math.floor(this.y - 10));
+      ctx.restore();
+    }
 
     // Petite barre de vie au-dessus si blessé
     if (!this.transformed && !this.launched && this.hp < this.maxHp) {
