@@ -127,7 +127,7 @@ export class MenuUI {
         );
       }
 
-      // Barres de stats (Force, Vitesse, Résistance)
+      // Barres de stats compactes (Force, Vitesse, Résistance)
       const statX = cx + 10;
       const stats = [
         ['FOR', cfg.bars.force, '#ff7043'],
@@ -135,22 +135,28 @@ export class MenuUI {
         ['RES', cfg.bars.resistance, '#66bb6a'],
       ];
       ctx.textAlign = 'left';
-      ctx.font = 'bold 8px monospace';
+      ctx.font = 'bold 7px monospace';
       stats.forEach(([label, val, col], idx) => {
-        const sy = cardY + 94 + idx * 13;
+        const sy = cardY + 84 + idx * 10;
         ctx.fillStyle = '#eceff1';
-        ctx.fillText(label, statX, sy + 7);
+        ctx.fillText(label, statX, sy + 6);
         for (let b = 0; b < 5; b++) {
           ctx.fillStyle = b < val ? col : '#263238';
-          ctx.fillRect(statX + 28 + b * 18, sy, 15, 8);
+          ctx.fillRect(statX + 26 + b * 18, sy, 15, 6);
         }
       });
 
-      // Nom de la Super
+      // Pouvoirs distinctifs du héros (ATK, Passif, Super)
       ctx.textAlign = 'center';
+      ctx.fillStyle = '#e0f7fa';
+      ctx.font = 'bold 7px monospace';
+      ctx.fillText(cfg.powerLine1 || '', cx + cardW / 2, cardY + 125);
+      ctx.fillStyle = '#a5d6a7';
+      ctx.fillText(cfg.powerLine2 || '', cx + cardW / 2, cardY + 136);
+
       ctx.fillStyle = '#ffca28';
-      ctx.font = 'bold 8px monospace';
-      ctx.fillText(`SUPER : ${cfg.superName}`, cx + cardW / 2, cardY + 147);
+      ctx.font = 'bold 7px monospace';
+      ctx.fillText(`SUPER: ${cfg.superName}`, cx + cardW / 2, cardY + 148);
 
       ctx.fillStyle = '#b0bec5';
       ctx.font = '7px monospace';

@@ -146,27 +146,46 @@ export class ArcadeHUD {
     ctx.strokeRect(gx + 0.5, gy + 0.5, gw - 1, 9);
 
     ctx.font = 'bold 7px monospace';
-    const superText = ready
-      ? `SUPER PRÊT! (${CATS_CONFIG[player.activeIndex].superName})`
-      : `STATIQUE ${Math.floor(player.staticEnergy)}%`;
+    const superText = ready ? 'SUPER PRÊT! [SHIFT]' : `STATIQUE ${Math.floor(player.staticEnergy)}%`;
     ctx.fillStyle = '#000';
     ctx.fillText(superText, gx + 5, gy + 8);
     ctx.fillStyle = ready ? '#ffeb3b' : '#ffffff';
     ctx.fillText(superText, gx + 4, gy + 7);
 
-    // Badge Mode Trop-Plein ou compteur bretzels
-    if (player.fatModeTimer > 0) {
-      ctx.fillStyle = '#ff9800';
-      ctx.fillRect(132, 42, 86, 10);
-      ctx.fillStyle = '#111';
+    // Badge Mode Trop-Plein, Super actif (Armure Or / Orage / Clones) ou passif du chat actif
+    const activeStorm = (game.stormZones || []).find((z) => z.alive);
+    const activeCatCfg = CATS_CONFIG[player.activeIndex];
+    let badgeX = 132;
+    const drawBadge = (text, bg, fg) => {
+      const bw = Math.max(54, text.length * 4.7 + 8);
+      ctx.fillStyle = bg;
+      ctx.fillRect(badgeX, 42, bw, 10);
+      ctx.fillStyle = fg;
       ctx.font = 'bold 7px monospace';
-      ctx.fillText(`TROP-PLEIN ${player.fatModeTimer.toFixed(1)}s`, 135, 49);
+      ctx.fillText(text, badgeX + 4, 49);
+      badgeX += bw + 4;
+    };
+
+    if (player.goldenArmorTimer > 0) {
+      drawBadge(`ARMURE OR ${player.goldenArmorTimer.toFixed(1)}s`, '#ffca28', '#140f20');
+    } else if (activeStorm) {
+      drawBadge(`ORAGE ${activeStorm.life.toFixed(1)}s`, '#4fc3f7', '#0d1b2a');
+    } else if (player.ninjaModeTimer > 0) {
+      drawBadge(`CLONES ${player.ninjaModeTimer.toFixed(1)}s`, '#80deea', '#0d1b2a');
+    } else if (player.fatModeTimer > 0) {
+      drawBadge(`TROP-PLEIN ${player.fatModeTimer.toFixed(1)}s`, '#ff9800', '#111');
     } else if (player.bretzelStreak > 0) {
-      ctx.fillStyle = 'rgba(14, 16, 30, 0.8)';
-      ctx.fillRect(132, 42, 62, 10);
-      ctx.fillStyle = '#ffca28';
-      ctx.font = 'bold 7px monospace';
-      ctx.fillText(`BRETZEL ${player.bretzelStreak}/5`, 135, 49);
+      drawBadge(`BRETZEL ${player.bretzelStreak}/5`, 'rgba(14, 16, 30, 0.85)', '#ffca28');
+    } else if (activeCatCfg) {
+      const passiveTag =
+        activeCatCfg.id === 'skunk'
+          ? 'ONDE ANTI-TIRS'
+          : activeCatCfg.id === 'poppy'
+          ? 'SUPER ×2'
+          : player.airJumpsLeft > 0
+          ? '2×SAUT PRÊT'
+          : 'MUR + 3×GRIFFE';
+      drawBadge(passiveTag, 'rgba(14, 16, 30, 0.85)', activeCatCfg.accent);
     }
 
     // --- HAUT CENTRE : Titre Mission (masqué en portrait étroit pour éviter tout chevauchement) ---

@@ -81,6 +81,7 @@ export class Schnouki {
     this.onGround = false;
 
     this.hitFlash = 0;
+    this.stunTimer = 0;
     this.fireTimer = type === 'technicien' ? 1.4 : 0.8 + Math.random() * 1.1;
     this.beepTimer = 0.25;
     this.pylonsDeployed = 0;
@@ -94,6 +95,14 @@ export class Schnouki {
     // État transformation Bretzelisateur
     this.transformed = false;
     this.transformTimer = 0;
+  }
+
+  applyStun(duration = 0.55, game = null) {
+    if (!this.alive || this.transformed || this.launched) return;
+    this.stunTimer = Math.max(this.stunTimer, duration);
+    if (game?.particles) {
+      game.particles.spawnHitSparks(this.x + this.w / 2, this.y + this.h * 0.4, '#4fc3f7', 5);
+    }
   }
 
   _isShielded(game) {
@@ -131,11 +140,16 @@ export class Schnouki {
   takeDamage(amount, knockX, knockY, game, opts = {}) {
     if (!this.alive || this.transformed) return;
     const shielded = this._isShielded(game) && !opts.ignoreShield && !opts.launchOffscreen;
-    const finalDmg = shielded ? Math.ceil(amount * 0.4) : amount;
+    const shieldMult = opts.partialShieldPierce ? 0.7 : 0.4;
+    const finalDmg = shielded ? Math.ceil(amount * shieldMult) : amount;
     this.hp -= finalDmg;
     this.hitFlash = 0.12;
     this.vx = knockX * (shielded ? 0.4 : 1);
     this.vy = knockY * (shielded ? 0.4 : 1);
+
+    if (opts.stunDuration > 0) {
+      this.applyStun(opts.stunDuration, game);
+    }
 
     if (shielded) {
       game.audio.playShieldHit();
@@ -240,6 +254,19 @@ export class Schnouki {
     const maxBound = inActiveArena
       ? game.camera.lockX + 480 - 6
       : game.level.width;
+
+    // Micro-paralysie électrique (Poppy chaîne d'éclairs / Orage de Mulhouse)
+    if (this.stunTimer > 0) {
+      this.stunTimer = Math.max(0, this.stunTimer - dt);
+      this.vx *= Math.max(0, 1 - dt * 10);
+      if (!this.cfg.flying) {
+        resolveEntityWorld(this, dt, game.level, {
+          minX: minBound,
+          maxX: maxBound,
+        });
+      }
+      return;
+    }
 
     const player = game.player;
     const dx = player.x + player.w / 2 - (this.x + this.w / 2);
@@ -408,6 +435,18 @@ export class Schnouki {
     }
     ctx.drawImage(img, drawX, drawY);
     ctx.filter = 'none';
+
+    // Arcs électriques visibles pendant la paralysie (Poppy)
+    if (this.stunTimer > 0) {
+      ctx.strokeStyle = Math.floor(this.age * 24) % 2 === 0 ? '#80deea' : '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-10, -this.h * 0.8);
+      ctx.lineTo(-3, -this.h * 0.55);
+      ctx.lineTo(5, -this.h * 0.72);
+      ctx.lineTo(10, -this.h * 0.35);
+      ctx.stroke();
+    }
     ctx.restore();
 
     // Petite barre de vie au-dessus si blessé

@@ -11,7 +11,8 @@
     "test:combat": "node scripts/test_combat_balance.mjs",
     "test:crouch": "node scripts/test_crouch_dodge.mjs",
     "test:mobile-crouch": "node scripts/test_mobile_crouch_and_lock.mjs",
-    "test": "npm run test:combat && npm run test:crouch && npm run test:mobile-crouch"
+    "test:powers": "node scripts/test_hero_powers.mjs",
+    "test": "npm run test:combat && npm run test:crouch && npm run test:mobile-crouch && npm run test:powers"
   },
   "devDependencies": {
     "vite": "^6.0.0"

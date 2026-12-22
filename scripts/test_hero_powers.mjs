@@ -1,0 +1,290 @@
+#!/usr/bin/env node
+/**
+ * Test automatisé des pouvoirs radicalement distincts des 3 héros (Skunk, Poppy, Coco) :
+ * - Skunk : onde sismique perforante + anti-tirs, peau épaisse (-25 %), plongeon sismique, BAWAAAWWW + armure dorée 3 s, Tag-In onde.
+ * - Poppy : éclair en chaîne + micro-stun qui fige l'ennemi, Charge Super ×2, Orage de Mulhouse persistant même après switch, Tag-In EMP.
+ * - Coco  : triple rafale 3 griffes en éventail, double-saut aérien exclusif, Quart d'heure de folie (4 s + 2 clones), Tag-In dash.
+ */
+
+import assert from 'node:assert/strict';
+import { CatController } from '../src/player/catController.js';
+import { Schnouki } from '../src/entities/schnouki.js';
+import { EnemyProjectile } from '../src/entities/projectile.js';
+import { triggerCatSuper } from '../src/player/supers.js';
+
+const GROUND_Y = 232;
+
+function createMockGame(player) {
+  return {
+    player,
+    bob: null,
+    enemies: [],
+    destructibles: [],
+    hostages: [],
+    projectiles: [],
+    enemyProjectiles: [],
+    stormZones: [],
+    collectibles: [],
+    boss: null,
+    score: 0,
+    level: { groundY: GROUND_Y, width: 3240, platforms: [], walls: [] },
+    camera: {
+      lockX: 0,
+      shake() {},
+      getLeftBound: () => 0,
+      getRightBound: () => 480,
+      isVisible: (x, w) => x + w > 0 && x < 480,
+    },
+    loop: { triggerHitStop() {} },
+    assets: { getCatAnimations: () => null },
+    audio: {
+      playHurt() {},
+      playJump() {},
+      playSwitch() {},
+      playPaw() {},
+      playBretzelBeam() {},
+      playHit() {},
+      playExplosion() {},
+      playSuper() {},
+      playShieldHit() {},
+    },
+    particles: {
+      spawnSlashArc() {},
+      spawnHitSparks() {},
+      spawnFloatingText() {},
+      spawnBigBanner() {},
+      spawnLandingDust() {},
+      spawnPawDust() {},
+      spawnSwitchLightning() {},
+      spawnLightningTrail() {},
+      spawnShockwave() {},
+      spawnSonicRings() {},
+      spawnSonicRingsUp() {},
+      spawnExplosion() {},
+    },
+  };
+}
+
+function createInput(overrides = {}) {
+  return {
+    consumeCatSwitch: () => null,
+    getMoveX: () => 0,
+    getAimVector: (facing, allowDown) => {
+      if (overrides.down) {
+        return allowDown
+          ? { x: 0, y: 1, up: false, down: true, diagonal: false }
+          : { x: facing * Math.SQRT1_2, y: Math.SQRT1_2, up: false, down: true, diagonal: true };
+      }
+      return { x: facing, y: 0, up: false, down: false, diagonal: false };
+    },
+    isDown: () => Boolean(overrides.down),
+    isUp: () => false,
+    isLeft: () => false,
+    isRight: () => false,
+    wasJumpPressed: () => Boolean(overrides.jumpPressed),
+    isJumpHeld: () => Boolean(overrides.jumpHeld),
+    wasAttackPressed: () => Boolean(overrides.attackPressed),
+    isAttackHeld: () => Boolean(overrides.attackHeld),
+    wasSuperPressed: () => Boolean(overrides.superPressed),
+  };
+}
+
+// =========================================================================
+// 1. SKUNK : Onde sismique perforante anti-tirs, peau épaisse, plongeon, Armure Or & Tag-In
+// =========================================================================
+{
+  const skunk = new CatController(0);
+  const game = createMockGame(skunk);
+  skunk.x = 60;
+  skunk.y = GROUND_Y - skunk.h;
+  skunk.onGround = true;
+  skunk.facing = 1;
+  skunk.aimX = 1;
+  skunk.aimY = 0;
+
+  // 1a. Onde sismique perforante qui traverse 2 ennemis ET détruit un tir ennemi
+  const e1 = new Schnouki('soldat', 230, GROUND_Y - 32);
+  const e2 = new Schnouki('soldat', 270, GROUND_Y - 32);
+  const ep = new EnemyProjectile(210, GROUND_Y - 24, -140, 0, 'bubble', 12);
+  game.enemies = [e1, e2];
+  game.enemyProjectiles = [ep];
+
+  skunk._meleeAttack(game);
+  assert.equal(game.projectiles.length, 1);
+  assert.equal(game.projectiles[0].type, 'skunk_seismic');
+  assert.equal(game.projectiles[0].pierce, true);
+
+  for (let i = 0; i < 60; i++) {
+    for (const p of game.projectiles) if (p.alive) p.update(1 / 60, game);
+  }
+  assert.equal(ep.alive, false, "L'onde sismique de Skunk doit détruire les tirs ennemis");
+  assert.ok(e1.hp < e1.maxHp && e2.hp < e2.maxHp, "L'onde sismique doit perforer plusieurs ennemis");
+
+  // 1b. Passif Peau épaisse (-25 % dégâts ancré au sol)
+  const hpBefore = skunk.getActiveState().hp;
+  skunk.vx = 0;
+  skunk.invulnTimer = 0;
+  skunk.takeDamage(20, -100, game);
+  assert.equal(hpBefore - skunk.getActiveState().hp, 15, 'Peau épaisse de Skunk doit réduire 20 -> 15');
+
+  // 1c. Plongeon sismique aérien (en l'air + Bas + ATK sans cible immédiate -> onde à l'atterrissage)
+  skunk.x = 120;
+  skunk.y = 80;
+  skunk.onGround = false;
+  skunk.vy = 0;
+  skunk.attackCooldown = 0;
+  const groundEnemy = new Schnouki('soldat', 175, GROUND_Y - 32);
+  game.enemies = [groundEnemy];
+  skunk.update(1 / 60, createInput({ down: true, attackPressed: true }), game);
+  assert.equal(skunk.seismicSlam, true, 'Skunk doit entrer en Plongeon sismique en l’air + Bas + ATK');
+
+  for (let i = 0; i < 45; i++) {
+    skunk.update(1 / 60, createInput({ down: false }), game);
+    if (skunk.onGround) break;
+  }
+  assert.equal(skunk.onGround, true);
+  assert.equal(skunk.seismicSlam, false);
+  assert.ok(groundEnemy.hp < groundEnemy.maxHp, "L'atterrissage du Plongeon sismique doit frapper autour de Skunk");
+
+  // 1d. Super BAWAAAWWW ! : efface tous les tirs ennemis + 3 s d'armure dorée invulnérable
+  const ep2 = new EnemyProjectile(300, GROUND_Y - 24, -140, 0, 'bubble', 12);
+  game.enemyProjectiles = [ep2];
+  triggerCatSuper(skunk, game);
+  assert.equal(ep2.alive, false, 'BAWAAAWWW ! doit effacer les projectiles ennemis');
+  assert.equal(skunk.goldenArmorTimer, 3.0, 'BAWAAAWWW ! doit activer 3 s d’armure dorée');
+  const hpArmor = skunk.getActiveState().hp;
+  skunk.invulnTimer = 0;
+  skunk.takeDamage(40, -150, game);
+  assert.equal(skunk.getActiveState().hp, hpArmor, 'Armure dorée doit bloquer 100 % des dégâts');
+}
+
+// =========================================================================
+// 2. POPPY : Éclair en chaîne + stun, Super ×2, Orage persistant après switch & Tag-In EMP
+// =========================================================================
+{
+  const poppy = new CatController(1);
+  const game = createMockGame(poppy);
+  poppy.x = 60;
+  poppy.y = GROUND_Y - poppy.h;
+  poppy.onGround = true;
+  poppy.facing = 1;
+  poppy.aimX = 1;
+  poppy.aimY = 0;
+
+  // 2a. Passif Charge statique ×2
+  poppy.staticEnergy = 0;
+  poppy.addEnergy(10);
+  assert.equal(poppy.staticEnergy, 20, 'Poppy doit charger le Super 2× plus vite');
+
+  // 2b. Éclair en chaîne qui rebondit sur 2 ennemis proches + applique micro-stun
+  const p1 = new Schnouki('soldat', 220, GROUND_Y - 32);
+  const p2 = new Schnouki('soldat', 260, GROUND_Y - 32);
+  const p3 = new Schnouki('soldat', 300, GROUND_Y - 32);
+  p1.fireTimer = 0;
+  game.enemies = [p1, p2, p3];
+
+  poppy._meleeAttack(game);
+  assert.equal(game.projectiles.length, 1);
+  assert.equal(game.projectiles[0].type, 'poppy_chain');
+
+  for (let i = 0; i < 45; i++) {
+    for (const p of game.projectiles) if (p.alive) p.update(1 / 60, game);
+  }
+  assert.ok(p1.hp < p1.maxHp && p2.hp < p2.maxHp && p3.hp < p3.maxHp, 'Éclair en chaîne doit toucher 3 ennemis');
+  assert.ok(p1.stunTimer > 0 && p2.stunTimer > 0, 'Éclair en chaîne doit étourdir les ennemis');
+
+  // Un ennemi étourdi ne doit PAS tirer
+  game.enemyProjectiles = [];
+  p1.fireTimer = 0;
+  p1.update(1 / 60, game);
+  assert.equal(game.enemyProjectiles.length, 0, 'Un ennemi étourdi ne doit pas tirer');
+
+  // 2c. Super Orage de Mulhouse : persiste et continue de foudroyer même après switch sur Skunk !
+  const stormEnemy = new Schnouki('lourd', 140, GROUND_Y - 40);
+  game.enemies = [stormEnemy];
+  triggerCatSuper(poppy, game);
+  assert.equal(game.stormZones.length, 1, 'Poppy doit invoquer un Orage de Mulhouse persistant');
+  const hpAfterFirstStrike = stormEnemy.hp;
+  assert.ok(hpAfterFirstStrike < stormEnemy.maxHp, 'Orage doit frapper immédiatement');
+
+  // Switch sur Skunk (index 0) : l'orage doit rester actif et frapper à nouveau !
+  poppy.switchTo(0, game, true);
+  assert.equal(poppy.getActiveConfig().id, 'skunk');
+  for (let i = 0; i < 35; i++) {
+    for (const sz of game.stormZones) if (sz.alive) sz.update(1 / 60, game);
+  }
+  assert.ok(stormEnemy.hp < hpAfterFirstStrike, "L'orage de Poppy doit continuer de frapper après switch");
+
+  // 2d. Tag-In EMP Poppy : détruit les tirs ennemis proches au switch sur Poppy
+  const nearShot = new EnemyProjectile(poppy.x + 50, GROUND_Y - 24, -140, 0, 'bubble', 12);
+  game.enemyProjectiles = [nearShot];
+  poppy.tagInCooldown = 0;
+  poppy.switchTo(1, game, false);
+  assert.equal(nearShot.alive, false, 'Tag-In EMP Poppy doit détruire les tirs ennemis proches');
+}
+
+// =========================================================================
+// 3. COCO : Triple rafale 3 griffes, Double-Saut exclusif, Quart d'heure de folie (2 clones) & Tag-In dash
+// =========================================================================
+{
+  const coco = new CatController(2);
+  const game = createMockGame(coco);
+  coco.x = 100;
+  coco.y = GROUND_Y - coco.h;
+  coco.onGround = true;
+  coco.facing = 1;
+  coco.aimX = 1;
+  coco.aimY = 0;
+
+  // 3a. Triple rafale de 3 griffes d'air en éventail
+  coco._meleeAttack(game);
+  assert.equal(game.projectiles.length, 3, 'Coco doit lancer 3 griffes d’air en éventail');
+  assert.ok(game.projectiles.every((p) => p.type === 'coco_claw' && p.damage === 5));
+  const angles = game.projectiles.map((p) => Math.atan2(p.vy, p.vx));
+  assert.ok(angles[0] < angles[1] && angles[1] < angles[2], 'Les 3 griffes doivent former un éventail');
+
+  // 3b. Double-saut aérien exclusif à Coco (impossible pour Skunk)
+  coco.y = 140;
+  coco.onGround = false;
+  coco.coyoteTimer = 0;
+  coco.vy = 50;
+  coco.airJumpsLeft = 1;
+  coco.update(1 / 60, createInput({ jumpPressed: true, jumpHeld: true }), game);
+  assert.ok(coco.vy < -280, 'Coco doit exécuter son double-saut aérien');
+  assert.equal(coco.airJumpsLeft, 0);
+
+  const skunkNoDouble = new CatController(0);
+  const g2 = createMockGame(skunkNoDouble);
+  skunkNoDouble.y = 140;
+  skunkNoDouble.onGround = false;
+  skunkNoDouble.coyoteTimer = 0;
+  skunkNoDouble.vy = 50;
+  skunkNoDouble.update(1 / 60, createInput({ jumpPressed: true, jumpHeld: true }), g2);
+  assert.ok(skunkNoDouble.vy > 0, 'Skunk ne doit pas avoir de double-saut');
+
+  // 3c. Super Quart d'heure de folie : 4 s + 2 clones qui répliquent patte (3 + 2 = 5) & arme dorsale (1 + 2 = 3)
+  coco.y = GROUND_Y - coco.h;
+  coco.onGround = true;
+  coco.attackCooldown = 0;
+  triggerCatSuper(coco, game);
+  assert.equal(coco.ninjaModeTimer, 4.0);
+
+  game.projectiles = [];
+  coco._meleeAttack(game);
+  assert.equal(game.projectiles.length, 5, 'En mode Ninja, Coco + 2 clones doivent lancer 5 griffes');
+
+  game.projectiles = [];
+  coco.equipWeapon('laser', 10);
+  coco._fireWeapon(game);
+  assert.equal(game.projectiles.length, 3, 'En mode Ninja, les 2 clones doivent répliquer l’arme dorsale');
+  assert.equal(coco.weapon.ammo, 9, 'Les tirs des clones ne consomment pas de munitions');
+
+  // 3d. Tag-In Dash Coco
+  coco.switchTo(0, game, true);
+  coco.tagInCooldown = 0;
+  coco.vx = 0;
+  coco.switchTo(2, game, false);
+  assert.ok(coco.vx >= 200 && coco.vy < 0, 'Tag-In Dash Coco doit propulser Coco vers l’avant');
+}
+
+console.log('OK: tous les pouvoirs distinctifs de Skunk, Poppy et Coco sont validés !');

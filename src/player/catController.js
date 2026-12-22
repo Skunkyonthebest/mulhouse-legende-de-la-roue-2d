@@ -78,7 +78,15 @@ export class CatController {
     this.bretzelStreak = 0;
     this.fatModeTimer = 0;
 
-    // État actif de la Super Hyper Ball de Coco
+    // Pouvoirs distinctifs des 3 héros
+    this.airJumpsLeft = cfg.maxAirJumps || 0; // Double-saut exclusif à Coco
+    this.seismicSlam = false; // Plongeon sismique aérien de Skunk
+    this.goldenArmorTimer = 0; // Armure dorée 3 s de Skunk (Super)
+    this.ninjaModeTimer = 0; // Quart d'heure de folie 4 s de Coco (2 clones)
+    this.ninjaClonePhase = 0;
+    this.tagInCooldown = 0; // Cooldown 3 s pour l'effet signature au switch
+
+    // Compatibilité héritée
     this.hyperBall = null;
   }
 
@@ -88,6 +96,14 @@ export class CatController {
 
   getActiveState() {
     return this.team[this.activeIndex];
+  }
+
+  getNinjaCloneOffsets() {
+    const t = this.ninjaClonePhase || 0;
+    return [
+      { dx: -24 * this.facing + Math.cos(t) * 4, dy: -10 + Math.sin(t * 1.4) * 4 },
+      { dx: 20 * this.facing + Math.sin(t) * 4, dy: -16 + Math.cos(t * 1.4) * 4 },
+    ];
   }
 
   setCrouching(active) {
@@ -118,7 +134,8 @@ export class CatController {
   }
 
   addEnergy(amount) {
-    this.staticEnergy = Math.min(100, this.staticEnergy + amount);
+    const mult = this.getActiveConfig()?.energyMultiplier || 1;
+    this.staticEnergy = Math.min(100, this.staticEnergy + amount * mult);
   }
 
   equipWeapon(id, ammo = 18) {
@@ -144,6 +161,52 @@ export class CatController {
     }
   }
 
+  _triggerTagInPower(cfg, game) {
+    const cx = this.x + this.w / 2;
+    const cy = this.y + this.h / 2;
+    this.tagInCooldown = 3.0;
+
+    if (cfg.id === 'skunk') {
+      // Tag-in Skunk : onde de choc au sol qui repousse les ennemis proches & brise les caisses
+      game.camera?.shake?.(3.5, 0.16);
+      game.particles?.spawnShockwave?.(cx, this.y + this.h, '#ffca28', 85);
+      game.particles?.spawnFloatingText?.(cx, this.y - 16, 'ONDE SKUNK !', '#ffca28');
+      for (const e of game.enemies || []) {
+        if (!e.alive || e.transformed) continue;
+        const d = Math.hypot(e.x + e.w / 2 - cx, e.y + e.h / 2 - cy);
+        if (d <= 85) {
+          const dir = e.x + e.w / 2 >= cx ? 1 : -1;
+          e.takeDamage(14, dir * 240, -150, game);
+        }
+      }
+      for (const c of game.destructibles || []) {
+        if (c.alive && Math.hypot(c.x + c.w / 2 - cx, c.y + c.h / 2 - cy) <= 85) {
+          c.takeDamage(18, game);
+        }
+      }
+    } else if (cfg.id === 'poppy') {
+      // Tag-in Poppy : impulsion statique anti-projectiles ennemis
+      game.particles?.spawnShockwave?.(cx, cy, '#4fc3f7', 110);
+      game.particles?.spawnFloatingText?.(cx, this.y - 16, 'EMP POPPY !', '#4fc3f7');
+      for (const ep of game.enemyProjectiles || []) {
+        if (!ep.alive) continue;
+        const d = Math.hypot(ep.x + ep.w / 2 - cx, ep.y + ep.h / 2 - cy);
+        if (d <= 115) {
+          ep.alive = false;
+          game.particles?.spawnHitSparks?.(ep.x + 4, ep.y + 4, '#4fc3f7', 5);
+        }
+      }
+    } else if (cfg.id === 'coco') {
+      // Tag-in Coco : dash-saut éclair esquive vers l'avant
+      this.vx = this.facing * 260;
+      this.vy = this.onGround ? -125 : -90;
+      this.onGround = false;
+      this.invulnTimer = Math.max(this.invulnTimer, 0.38);
+      game.particles?.spawnShockwave?.(cx, cy, '#80deea', 42);
+      game.particles?.spawnFloatingText?.(cx, this.y - 16, 'DASH COCO !', '#80deea');
+    }
+  }
+
   switchTo(index, game, silent = false) {
     if (index === this.activeIndex) return false;
     if (index < 0 || index >= this.team.length) return false;
@@ -159,6 +222,10 @@ export class CatController {
     this.x = prevCenterX - this.w / 2;
     this.y = prevBottom - this.h;
     this.hyperBall = null;
+    this.seismicSlam = false;
+    if (cfg.id !== 'skunk') this.goldenArmorTimer = 0;
+    if (cfg.id !== 'coco') this.ninjaModeTimer = 0;
+    this.airJumpsLeft = this.onGround ? cfg.maxAirJumps || 0 : Math.min(this.airJumpsLeft, cfg.maxAirJumps || 0);
     this.switchFlashTimer = 0.22;
     this.invulnTimer = Math.max(this.invulnTimer, 0.2);
 
@@ -169,7 +236,11 @@ export class CatController {
       game.audio.playSwitch();
       game.particles.spawnSwitchLightning(this.x + this.w / 2, this.y + this.h / 2, cfg.accent);
       game.particles.spawnPawDust(this.x + this.w / 2, this.y + this.h, 0, 5);
-      game.particles.spawnFloatingText(this.x + this.w / 2, this.y - 10, cfg.name.toUpperCase() + ' !', cfg.accent);
+      if (this.tagInCooldown <= 0) {
+        this._triggerTagInPower(cfg, game);
+      } else {
+        game.particles.spawnFloatingText(this.x + this.w / 2, this.y - 10, cfg.name.toUpperCase() + ' !', cfg.accent);
+      }
     }
     return true;
   }
@@ -185,11 +256,24 @@ export class CatController {
   }
 
   takeDamage(amount, knockX, game) {
-    if (this.invulnTimer > 0 || this.hyperBall) return;
     const cfg = this.getActiveConfig();
+    // Armure dorée de Skunk (Super) : invulnérabilité totale pendant 3 s
+    if (this.goldenArmorTimer > 0 && cfg.id === 'skunk') {
+      game?.particles?.spawnHitSparks?.(this.x + this.w / 2, this.y + this.h / 2, '#ffca28', 6);
+      game?.particles?.spawnFloatingText?.(this.x + this.w / 2, this.y - 10, 'ARMURE !', '#ffca28');
+      return;
+    }
+    if (this.invulnTimer > 0 || this.hyperBall) return;
     const state = this.getActiveState();
 
-    state.hp = Math.max(0, state.hp - amount);
+    // Passif Peau épaisse de Skunk : -25 % dégâts quand ancré au sol (immobile ou accroupi)
+    let finalAmount = amount;
+    if (cfg.id === 'skunk' && this.onGround && (Math.abs(this.vx) < 25 || this.crouching)) {
+      finalAmount = Math.max(1, Math.round(amount * 0.75));
+      game?.particles?.spawnHitSparks?.(this.x + this.w / 2, this.y + this.h * 0.4, '#ffca28', 4);
+    }
+
+    state.hp = Math.max(0, state.hp - finalAmount);
     this.invulnTimer = 0.7;
     this.hitFlashTimer = 0.14;
     this.hurtAnimTimer = 0.26;
@@ -246,6 +330,12 @@ export class CatController {
     if (this.switchFlashTimer > 0) this.switchFlashTimer -= dt;
     if (this.dropThroughTimer > 0) this.dropThroughTimer -= dt;
     if (this.fatModeTimer > 0) this.fatModeTimer -= dt;
+    if (this.goldenArmorTimer > 0) this.goldenArmorTimer = Math.max(0, this.goldenArmorTimer - dt);
+    if (this.ninjaModeTimer > 0) {
+      this.ninjaModeTimer = Math.max(0, this.ninjaModeTimer - dt);
+      this.ninjaClonePhase += dt * 7.5;
+    }
+    if (this.tagInCooldown > 0) this.tagInCooldown = Math.max(0, this.tagInCooldown - dt);
 
     // Gestion du switch demandé
     const switchReq = input.consumeCatSwitch();
@@ -257,6 +347,17 @@ export class CatController {
 
     const cfg = this.getActiveConfig();
     const animProfile = this.animator.getProfile(cfg.id);
+
+    // Armure dorée active de Skunk : repousse et blesse les ennemis au contact
+    if (this.goldenArmorTimer > 0 && cfg.id === 'skunk') {
+      const cx = this.x + this.w / 2;
+      for (const e of game.enemies || []) {
+        if (e.alive && !e.transformed && aabbOverlap(this, e)) {
+          const dir = e.x + e.w / 2 >= cx ? 1 : -1;
+          e.takeDamage(16, dir * 240, -140, game);
+        }
+      }
+    }
 
     // Direction horizontale continue (clavier ou glisser du doigt mobile)
     const moveAxis = input.getMoveX();
@@ -272,7 +373,7 @@ export class CatController {
     this.aimDown = aim.down;
     this.aimDiagonal = aim.diagonal;
 
-    // Si Coco est en Hyper Ball (ricochets auto)
+    // Si Coco est en Hyper Ball (compatibilité)
     if (this.hyperBall) {
       this.setCrouching(false);
       this._updateHyperBall(dt, game);
@@ -310,16 +411,19 @@ export class CatController {
       this.aimDiagonal = false;
     }
 
-    // Mouvement horizontal fluide (analogique au doigt ou plein régime au clavier ; ralenti accroupi)
-    const speedBoost = (this.fatModeTimer > 0 ? 0.92 : 1.0) * (this.crouching ? 0.42 : 1.0);
+    // Mouvement horizontal fluide (ralenti accroupi, boosté en mode ninja pour Coco)
+    const ninjaSpeed = this.ninjaModeTimer > 0 && cfg.id === 'coco' ? 1.32 : 1.0;
+    const speedBoost =
+      (this.fatModeTimer > 0 ? 0.92 : 1.0) * (this.crouching ? 0.42 : 1.0) * ninjaSpeed;
     const moveScale = Math.abs(moveAxis) > 0.65 ? Math.sign(moveAxis) : moveAxis;
     const targetVx = moveScale * cfg.speed * speedBoost;
     const accel = this.onGround ? 18 : 11;
     this.vx += (targetVx - this.vx) * Math.min(1, dt * accel);
 
-    // Coyote time & jump buffer
+    // Coyote time, double-saut (Coco) & jump buffer
     if (this.onGround) {
       this.coyoteTimer = COYOTE_TIME;
+      this.airJumpsLeft = cfg.maxAirJumps || 0;
     } else if (this.coyoteTimer > 0) {
       this.coyoteTimer -= dt;
     }
@@ -341,6 +445,7 @@ export class CatController {
     // Exécution du saut normal (coyote + buffer) -> squash & stretch au décollage + poussière
     if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
       this.setCrouching(false);
+      this.seismicSlam = false;
       this.vy = cfg.jumpVel;
       this.onGround = false;
       this.coyoteTimer = 0;
@@ -359,6 +464,7 @@ export class CatController {
       this.vy = cfg.jumpVel * 0.95;
       this.vx = -wallSide * cfg.speed * 1.15;
       this.facing = -wallSide;
+      this.airJumpsLeft = cfg.maxAirJumps || 0;
       this.jumpBufferTimer = 0;
       this.animator.triggerSquash(0.82, 1.22);
       game.audio.playJump();
@@ -368,6 +474,19 @@ export class CatController {
         -wallSide,
         5
       );
+    } else if (
+      // Double-saut aérien exclusif à Coco
+      this.jumpBufferTimer > 0 &&
+      !this.onGround &&
+      this.airJumpsLeft > 0
+    ) {
+      this.airJumpsLeft -= 1;
+      this.vy = cfg.jumpVel * 0.9;
+      this.jumpBufferTimer = 0;
+      this.animator.triggerSquash(0.82, 1.22);
+      game.audio.playJump();
+      game.particles?.spawnShockwave?.(this.x + this.w / 2, this.y + this.h, '#80deea', 26);
+      game.particles?.spawnPawDust?.(this.x + this.w / 2, this.y + this.h, -this.facing, 4);
     }
 
     // Wall-slide pour Coco
@@ -384,6 +503,12 @@ export class CatController {
       }
     } else {
       this.wallSlideDustTimer = 0;
+    }
+
+    // Plongeon sismique de Skunk en cours : accélère la descente avec étincelles dorées
+    if (this.seismicSlam && !this.onGround) {
+      this.vy = Math.max(this.vy, 380);
+      game.particles?.spawnHitSparks?.(this.x + this.w / 2, this.y + this.h, '#ffca28', 1);
     }
 
     // Saut variable (couper la montée si bouton relâché tôt)
@@ -404,11 +529,17 @@ export class CatController {
     // Synchroniser la posture accroupie après la résolution sol (atterrissage en Bas maintenu ou chute d'un rebord)
     this.setCrouching(this.onGround && input.isDown() && !input.isUp() && !this.hyperBall);
 
-    // Détection d'atterrissage -> squash & stretch + poussière pixel art sous les pattes
+    // Détection d'atterrissage -> onde de choc si Plongeon sismique de Skunk, sinon squash & poussière
     if (!this.wasOnGround && this.onGround) {
-      const heavy = this.prevVy > 220;
-      this.animator.triggerSquash(heavy ? 1.22 : 1.14, heavy ? 0.8 : 0.88);
-      game.particles.spawnLandingDust(this.x + this.w / 2, this.y + this.h, heavy ? 7 : 4);
+      this.airJumpsLeft = cfg.maxAirJumps || 0;
+      if (this.seismicSlam && cfg.id === 'skunk') {
+        this.seismicSlam = false;
+        this._triggerSeismicImpact(game);
+      } else {
+        const heavy = this.prevVy > 220;
+        this.animator.triggerSquash(heavy ? 1.22 : 1.14, heavy ? 0.8 : 0.88);
+        game.particles.spawnLandingDust(this.x + this.w / 2, this.y + this.h, heavy ? 7 : 4);
+      }
     }
 
     // Poussière pixel art périodique sous les pattes pendant la course
@@ -566,6 +697,77 @@ export class CatController {
     };
   }
 
+  _triggerSeismicImpact(game) {
+    const mult = this.fatModeTimer > 0 ? 2 : 1;
+    const cx = this.x + this.w / 2;
+    const bottomY = this.y + this.h;
+    const radius = 110;
+
+    this.animator.triggerSquash(1.3, 0.72);
+    game.camera?.shake?.(6, 0.28);
+    game.loop?.triggerHitStop?.(0.055);
+    game.audio?.playExplosion?.();
+    game.particles?.spawnShockwave?.(cx, bottomY, '#ffca28', radius);
+    game.particles?.spawnLandingDust?.(cx, bottomY, 10);
+    game.particles?.spawnFloatingText?.(cx, this.y - 14, 'BOUM !', '#ffca28');
+
+    for (const e of game.enemies || []) {
+      if (!e.alive || e.transformed) continue;
+      const d = Math.hypot(e.x + e.w / 2 - cx, e.y + e.h / 2 - bottomY);
+      if (d <= radius) {
+        const dir = e.x + e.w / 2 >= cx ? 1 : -1;
+        e.takeDamage(20 * mult, dir * 260, -190, game);
+        this.addEnergy(10);
+      }
+    }
+    for (const c of game.destructibles || []) {
+      if (c.alive && Math.hypot(c.x + c.w / 2 - cx, c.y + c.h / 2 - bottomY) <= radius) {
+        c.takeDamage(24 * mult, game);
+      }
+    }
+    if (game.boss && game.boss.alive) {
+      const b = game.boss.getHitbox();
+      if (Math.hypot(b.x + b.w / 2 - cx, b.y + b.h / 2 - bottomY) <= radius + 30) {
+        game.boss.takeDamage(22 * mult, game);
+      }
+    }
+    // Efface aussi les tirs ennemis très proches du point d'impact
+    for (const ep of game.enemyProjectiles || []) {
+      if (ep.alive && Math.hypot(ep.x + ep.w / 2 - cx, ep.y + ep.h / 2 - bottomY) <= 75) {
+        ep.alive = false;
+        game.particles?.spawnHitSparks?.(ep.x + 4, ep.y + 4, '#ffca28', 4);
+      }
+    }
+  }
+
+  _chainFromMelee(sourceEnemy, secondaryDmg, game, alreadyHit) {
+    let current = sourceEnemy;
+    for (let bounce = 0; bounce < 2; bounce++) {
+      const cx = current.x + current.w / 2;
+      const cy = current.y + current.h / 2;
+      let next = null;
+      let bestDist = 115;
+      for (const cand of game.enemies || []) {
+        if (!cand.alive || cand.transformed || alreadyHit.has(cand)) continue;
+        const d = Math.hypot(cand.x + cand.w / 2 - cx, cand.y + cand.h / 2 - cy);
+        if (d <= bestDist) {
+          bestDist = d;
+          next = cand;
+        }
+      }
+      if (!next) break;
+      alreadyHit.add(next);
+      game.particles?.spawnLightningTrail?.(cx, cy, next.x + next.w / 2, next.y + next.h / 2);
+      const dir = next.x >= cx ? 1 : -1;
+      next.takeDamage(secondaryDmg, dir * 80, -60, game, {
+        partialShieldPierce: true,
+        stunDuration: 0.45,
+      });
+      this.addEnergy(5);
+      current = next;
+    }
+  }
+
   _meleeAttack(game) {
     if (this.crouching) return false;
     const cfg = this.getActiveConfig();
@@ -574,7 +776,8 @@ export class CatController {
     const isDown = this.aimDown;
     const isDiag = this.aimDiagonal;
 
-    this.attackCooldown = cfg.attackCooldown;
+    const cdMult = this.ninjaModeTimer > 0 && cfg.id === 'coco' ? 0.72 : 1.0;
+    this.attackCooldown = cfg.attackCooldown * cdMult;
     this.attackAnimTimer = Math.min(0.24, cfg.attackCooldown * 0.85);
     this.animator.triggerSquash(isUp ? 0.9 : 1.1, isUp ? 1.1 : 0.92);
     game.audio.playPaw(cfg.id === 'skunk');
@@ -606,15 +809,27 @@ export class CatController {
 
     let hitAny = false;
     const hitTargets = new Set();
+    const hitEnemies = [];
 
     for (const enemy of game.enemies) {
       if (!enemy.alive || enemy.transformed) continue;
       if (aabbOverlap(hitBox, enemy)) {
-        enemy.takeDamage(cfg.damage * mult, kbX * (isUp && !isDiag ? 0.55 : 1), kbY, game);
+        const dmgOpts =
+          cfg.id === 'poppy'
+            ? { partialShieldPierce: true, stunDuration: 0.55 }
+            : {};
+        enemy.takeDamage(cfg.damage * mult, kbX * (isUp && !isDiag ? 0.55 : 1), kbY, game, dmgOpts);
         hitTargets.add(enemy);
+        hitEnemies.push(enemy);
         this.addEnergy(12);
         hitAny = true;
       }
+    }
+
+    // Poppy : chaîne électrique immédiate depuis les ennemis touchés au corps à corps
+    if (cfg.id === 'poppy' && hitEnemies.length > 0) {
+      const chainSet = new Set(hitEnemies);
+      this._chainFromMelee(hitEnemies[0], Math.max(6, Math.round(cfg.damage * 0.6)) * mult, game, chainSet);
     }
 
     for (const crate of game.destructibles) {
@@ -642,34 +857,114 @@ export class CatController {
       }
     }
 
-    // Même désarmé, la patte projette une onde statique à distance (suit la visée horizontale / haut / diagonale)
-    const waveSpeed = cfg.id === 'coco' ? 345 : cfg.id === 'poppy' ? 295 : 250;
-    const waveW = cfg.id === 'skunk' ? 18 : cfg.id === 'poppy' ? 15 : 13;
-    const waveH = cfg.id === 'skunk' ? 24 : cfg.id === 'poppy' ? 20 : 16;
-    const waveLife = cfg.id === 'skunk' ? 0.78 : cfg.id === 'poppy' ? 0.68 : 0.6;
-    const waveDmg = Math.round(cfg.damage * 0.75) * mult;
-    const startX = this.x + this.w / 2 + this.aimX * 16 - waveW / 2;
-    const startY = this.y + this.h * 0.42 + this.aimY * 14 - waveH / 2;
+    // Attaque signature à distance différenciée par chat (même sans arme dorsale !)
+    const baseStartX = this.x + this.w / 2 + this.aimX * 16;
+    const baseStartY = this.y + this.h * 0.42 + this.aimY * 14;
 
-    game.projectiles.push(
-      new PlayerProjectile(
-        startX,
-        startY,
-        this.aimX * waveSpeed,
-        this.aimY * waveSpeed,
-        'paw_wave',
-        waveDmg,
-        {
-          w: waveW,
-          h: waveH,
-          life: waveLife,
-          color: cfg.accent,
-          knockback: Math.round(cfg.knockbackDeal * 0.75) * mult,
-          ignoreTargets: hitTargets,
+    if (cfg.id === 'skunk') {
+      // SKUNK : Onde sismique perforante qui détruit aussi les tirs ennemis
+      const w = 20;
+      const h = 28;
+      game.projectiles.push(
+        new PlayerProjectile(
+          baseStartX - w / 2,
+          baseStartY - h / 2,
+          this.aimX * 245,
+          this.aimY * 245,
+          'skunk_seismic',
+          Math.round(cfg.damage * 0.78) * mult,
+          {
+            w,
+            h,
+            life: 0.78,
+            color: '#ffca28',
+            knockback: Math.round(cfg.knockbackDeal * 0.9) * mult,
+            ignoreTargets: hitTargets,
+            pierce: true,
+            clearsEnemyProjectiles: true,
+          }
+        )
+      );
+      game.particles.spawnHitSparks(baseStartX, baseStartY, '#ffca28', 4);
+    } else if (cfg.id === 'poppy') {
+      // POPPY : Éclair en chaîne (rebondit sur 2 ennemis proches + micro-stun 0.55 s)
+      const w = 15;
+      const h = 16;
+      game.projectiles.push(
+        new PlayerProjectile(
+          baseStartX - w / 2,
+          baseStartY - h / 2,
+          this.aimX * 305,
+          this.aimY * 305,
+          'poppy_chain',
+          Math.round(cfg.damage * 0.78) * mult,
+          {
+            w,
+            h,
+            life: 0.68,
+            color: '#4fc3f7',
+            knockback: Math.round(cfg.knockbackDeal * 0.65) * mult,
+            ignoreTargets: hitTargets,
+            chainCount: 2,
+            chainRadius: 115,
+            stunDuration: 0.55,
+          }
+        )
+      );
+      game.particles.spawnHitSparks(baseStartX, baseStartY, '#4fc3f7', 4);
+    } else {
+      // COCO : Triple rafale de griffes d'air en éventail (-14°, 0°, +14°)
+      const spreadAngles = [-0.24, 0, 0.24];
+      const clawSpeed = 365;
+      const clawDmg = 5 * mult;
+      for (const delta of spreadAngles) {
+        const ang = aimAngle + delta;
+        game.projectiles.push(
+          new PlayerProjectile(
+            baseStartX - 6,
+            baseStartY - 6,
+            Math.cos(ang) * clawSpeed,
+            Math.sin(ang) * clawSpeed,
+            'coco_claw',
+            clawDmg,
+            {
+              w: 13,
+              h: 12,
+              life: 0.58,
+              color: '#80deea',
+              knockback: Math.round(cfg.knockbackDeal * 0.55) * mult,
+              ignoreTargets: hitTargets,
+            }
+          )
+        );
+      }
+      // Si Coco est en Super « Quart d'heure de folie », ses 2 clones ninja répliquent son attaque !
+      if (this.ninjaModeTimer > 0) {
+        for (const offset of this.getNinjaCloneOffsets()) {
+          const cloneX = this.x + this.w / 2 + offset.dx;
+          const cloneY = this.y + this.h * 0.45 + offset.dy;
+          game.projectiles.push(
+            new PlayerProjectile(
+              cloneX - 6,
+              cloneY - 6,
+              Math.cos(aimAngle) * clawSpeed,
+              Math.sin(aimAngle) * clawSpeed,
+              'coco_claw',
+              clawDmg,
+              {
+                w: 13,
+                h: 12,
+                life: 0.58,
+                color: '#80deea',
+                knockback: 70 * mult,
+              }
+            )
+          );
+          game.particles.spawnHitSparks(cloneX, cloneY, '#80deea', 2);
         }
-      )
-    );
-    game.particles.spawnHitSparks(startX + waveW / 2, startY + waveH / 2, cfg.accent, 3);
+      }
+      game.particles.spawnHitSparks(baseStartX, baseStartY, '#80deea', 3);
+    }
 
     if (hitAny) {
       // Petit rebond arcade (pogo) sur attaque diagonale basse / plongeante en l'air
@@ -679,6 +974,12 @@ export class CatController {
       }
       game.loop.triggerHitStop(cfg.id === 'skunk' ? 0.055 : 0.032);
       game.camera.shake(cfg.id === 'skunk' ? 3.5 : 2, 0.12);
+    } else if (cfg.id === 'skunk' && isDown && !this.onGround && !this.seismicSlam) {
+      // SKUNK Passif : Plongeon sismique (en l'air + Bas + ATK -> chute rapide + onde au sol)
+      this.seismicSlam = true;
+      this.vy = 420;
+      this.vx *= 0.25;
+      game.particles?.spawnFloatingText?.(cx, this.y - 10, 'PLONGEON !', '#ffca28');
     }
   }
 
@@ -688,16 +989,17 @@ export class CatController {
     const wCfg = DORSAL_WEAPONS[wid];
     if (!wCfg) return;
 
+    const cfg = this.getActiveConfig();
     const cx = this.x + this.w / 2;
     const bottomY = this.y + this.h;
     const wt = this.animator.getWeaponTransform(wid, this.aimX, this.aimY, this.aimUp);
-    const muzzleScaleY = this.crouching ? 0.56 : 1;
     const startX = cx + this.facing * wt.x + this.aimX * wt.muzzleDist;
-    const startY = bottomY + wt.y * muzzleScaleY + this.aimY * wt.muzzleDist;
+    const startY = bottomY + wt.y + this.aimY * wt.muzzleDist;
     const mult = this.fatModeTimer > 0 ? 1.65 : 1;
 
     this.weapon.ammo -= 1;
-    this.attackCooldown = wCfg.cooldown;
+    const cdMult = this.ninjaModeTimer > 0 && cfg.id === 'coco' ? 0.72 : 1.0;
+    this.attackCooldown = wCfg.cooldown * cdMult;
     this.attackAnimTimer = wCfg.animTime;
 
     if (wid === 'rockets') game.audio.playExplosion();
@@ -716,6 +1018,23 @@ export class CatController {
     );
     game.particles.spawnHitSparks(startX, startY, wCfg.sparkColor, wCfg.sparkCount);
 
+    // En mode « Quart d'heure de folie », les 2 clones de Coco tirent aussi en écho (sans coût de munitions)
+    if (this.ninjaModeTimer > 0 && cfg.id === 'coco') {
+      const cloneDmg = Math.max(6, Math.round(wCfg.damage * 0.45 * mult));
+      for (const offset of this.getNinjaCloneOffsets()) {
+        game.projectiles.push(
+          new PlayerProjectile(
+            startX + offset.dx,
+            startY + offset.dy,
+            this.aimX * wCfg.speed,
+            this.aimY * wCfg.speed,
+            wCfg.projectileType,
+            cloneDmg
+          )
+        );
+      }
+    }
+
     if (this.weapon.ammo <= 0) {
       this.weapon = null;
       game.particles.spawnFloatingText(this.x + this.w / 2, this.y - 12, 'MUNITIONS VIDES', '#cfd8dc');
@@ -724,10 +1043,12 @@ export class CatController {
 
   render(ctx, assets) {
     const cfg = this.getActiveConfig();
+    const now = typeof performance !== 'undefined' ? performance.now() : 0;
 
-    // Clignotement semi-transparent d'invulnérabilité (le chat reste toujours visible)
+    // Clignotement semi-transparent d'invulnérabilité (sauf pendant l'armure dorée solide de Skunk)
     const isBlinkDim =
       this.invulnTimer > 0 &&
+      this.goldenArmorTimer <= 0 &&
       Math.floor(this.invulnTimer * 20) % 2 === 0 &&
       this.switchFlashTimer <= 0;
 
@@ -741,12 +1062,24 @@ export class CatController {
     ctx.fillStyle = this.onGround ? 'rgba(0, 0, 0, 0.34)' : 'rgba(0, 0, 0, 0.2)';
     ctx.fillRect(-shadowHalfW, -2, shadowHalfW * 2, 4);
 
+    // Aura Armure Dorée de Skunk (Super 3 s) ou Plongeon sismique
+    if ((this.goldenArmorTimer > 0 || this.seismicSlam) && cfg.id === 'skunk') {
+      const pulse = Math.sin(now * 0.025) * 2;
+      ctx.strokeStyle = '#ffeb3b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, -16, 23 + pulse, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 202, 40, 0.16)';
+      ctx.fill();
+    }
+
     // Aura Mode Trop-Plein de Bretzels
     if (this.fatModeTimer > 0) {
       ctx.strokeStyle = '#ffca28';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(0, -18, 22 + Math.sin(performance.now() * 0.02) * 2, 0, Math.PI * 2);
+      ctx.arc(0, -18, 22 + Math.sin(now * 0.02) * 2, 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.restore();
@@ -756,6 +1089,8 @@ export class CatController {
         ? 'rgba(128, 222, 234, 0.75)'
         : this.hitFlashTimer > 0
         ? 'rgba(255, 255, 255, 0.8)'
+        : this.goldenArmorTimer > 0 && cfg.id === 'skunk' && Math.floor(now / 110) % 2 === 0
+        ? 'rgba(255, 215, 64, 0.35)'
         : null;
 
     // En wall-slide (Coco), orienter les griffes vers le mur touché
@@ -768,6 +1103,27 @@ export class CatController {
       this.aimUp ||
       (this.attackAnimTimer > 0 && this.attackAimUp) ||
       (this.superAnimTimer > 0 && this.superAimUp);
+
+    // Rendu des 2 clones ninja ombres de Coco pendant « Quart d'heure de folie »
+    if (this.ninjaModeTimer > 0 && cfg.id === 'coco') {
+      for (const offset of this.getNinjaCloneOffsets()) {
+        this.animator.renderSprite(
+          ctx,
+          assets,
+          Math.floor(cx + offset.dx),
+          Math.floor(bottomY + offset.dy),
+          {
+            facing: renderFacing,
+            alpha: 0.52,
+            flashColor: 'rgba(128, 222, 234, 0.55)',
+            aimX: this.aimX,
+            aimY: this.aimY,
+            aimUp: effectiveAimUp,
+            firing: this.attackAnimTimer > 0,
+          }
+        );
+      }
+    }
 
     this.animator.renderSprite(ctx, assets, cx, bottomY, {
       facing: renderFacing,

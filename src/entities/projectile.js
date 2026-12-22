@@ -17,8 +17,50 @@ export class PlayerProjectile {
     this.color = opts.color || '#80deea';
     this.knockback = opts.knockback || 110;
     this.ignoreTargets = opts.ignoreTargets || null;
+    this.hitTargets = new Set(opts.ignoreTargets || []);
+    this.pierce = Boolean(opts.pierce);
+    this.clearsEnemyProjectiles = Boolean(opts.clearsEnemyProjectiles);
+    this.chainCount = opts.chainCount || 0;
+    this.chainRadius = opts.chainRadius || 115;
+    this.stunDuration = opts.stunDuration || 0;
     this.alive = true;
     this.phase = Math.random() * Math.PI * 2;
+  }
+
+  _triggerChainLightning(primaryTarget, game) {
+    if (this.chainCount <= 0 || !game.enemies) return;
+    const hitSet = new Set([primaryTarget]);
+    let current = primaryTarget;
+    const secDmg = Math.max(4, Math.round(this.damage * 0.65));
+
+    for (let bounce = 0; bounce < this.chainCount; bounce++) {
+      const cx = current.x + current.w / 2;
+      const cy = current.y + current.h / 2;
+      let next = null;
+      let bestDist = this.chainRadius;
+
+      for (const candidate of game.enemies) {
+        if (!candidate.alive || candidate.transformed || hitSet.has(candidate)) continue;
+        const d = Math.hypot(candidate.x + candidate.w / 2 - cx, candidate.y + candidate.h / 2 - cy);
+        if (d <= bestDist) {
+          bestDist = d;
+          next = candidate;
+        }
+      }
+      if (!next) break;
+
+      hitSet.add(next);
+      if (game.particles?.spawnLightningTrail) {
+        game.particles.spawnLightningTrail(cx, cy, next.x + next.w / 2, next.y + next.h / 2);
+      }
+      const dirX = Math.sign(next.x - cx) || 1;
+      next.takeDamage(secDmg, dirX * 70, -45, game, {
+        partialShieldPierce: true,
+        stunDuration: Math.max(0.4, this.stunDuration * 0.8),
+      });
+      if (game.player?.addEnergy) game.player.addEnergy(5);
+      current = next;
+    }
   }
 
   update(dt, game) {
@@ -36,15 +78,22 @@ export class PlayerProjectile {
       return;
     }
 
-    // Le Bretzelisateur transforme même les projectiles ennemis / de boss en bretzels !
-    if (this.type === 'bretzel' || this.type === 'meteor') {
-      for (const ep of game.enemyProjectiles) {
+    // Le Bretzelisateur, Météore et l'Onde sismique de Skunk détruisent les projectiles ennemis !
+    if (
+      this.type === 'bretzel' ||
+      this.type === 'meteor' ||
+      this.type === 'skunk_seismic' ||
+      this.clearsEnemyProjectiles
+    ) {
+      for (const ep of game.enemyProjectiles || []) {
         if (ep.alive && aabbOverlap(this, ep)) {
           ep.alive = false;
           game.particles.spawnHitSparks(ep.x + 5, ep.y + 5, '#ffca28', 5);
           if (this.type === 'bretzel') {
             game.audio.playBretzelPop();
             game.score += 50;
+          } else if (this.type === 'skunk_seismic') {
+            game.score = (game.score || 0) + 25;
           }
         }
       }
@@ -54,26 +103,34 @@ export class PlayerProjectile {
     if (
       game.boss &&
       game.boss.alive &&
-      !(this.ignoreTargets && this.ignoreTargets.has(game.boss)) &&
+      !this.hitTargets.has(game.boss) &&
       aabbOverlap(this, game.boss.getHitbox())
     ) {
+      this.hitTargets.add(game.boss);
       game.boss.takeDamage(this.damage, game);
-      if (this.type === 'paw_wave') game.player.addEnergy(8);
+      if (
+        this.type === 'paw_wave' ||
+        this.type === 'skunk_seismic' ||
+        this.type === 'poppy_chain' ||
+        this.type === 'coco_claw'
+      ) {
+        game.player.addEnergy(this.type === 'coco_claw' ? 4 : 8);
+      }
       if (this.type === 'meteor') {
         game.audio.playExplosion();
         game.camera.shake(6, 0.3);
         game.particles.spawnExplosion(this.x, this.y, 1.6);
       }
-      if (this.type !== 'flame') {
+      if (this.type !== 'flame' && !this.pierce) {
         this.alive = false;
         return;
       }
     }
 
-    // Impact sur Schnoukis (transformation bretzel, laser perçant, gaz, roquette ou onde de patte)
+    // Impact sur Schnoukis (armes dorsales + attaques signatures Skunk / Poppy / Coco)
     for (const enemy of game.enemies) {
       if (!enemy.alive || enemy.transformed) continue;
-      if (this.ignoreTargets && this.ignoreTargets.has(enemy)) continue;
+      if (this.hitTargets.has(enemy)) continue;
       if (aabbOverlap(this, enemy)) {
         if (this.type === 'bretzel') {
           enemy.hitByBretzelBeam(this.damage, game);
@@ -84,6 +141,7 @@ export class PlayerProjectile {
           this.alive = false;
           return;
         } else if (this.type === 'laser') {
+          this.hitTargets.add(enemy);
           enemy.takeDamage(this.damage, Math.sign(this.vx || 1) * 90, -40, game, { ignoreShield: true });
           game.particles.spawnHitSparks(this.x + this.w / 2, this.y + this.h / 2, '#4fc3f7', 4);
           // Le Rayon Laser perce les ennemis !
@@ -92,7 +150,37 @@ export class PlayerProjectile {
           game.particles.spawnFloatingText(enemy.x + enemy.w / 2, enemy.y - 6, 'Zzz', '#a5d6a7');
           this.alive = false;
           return;
+        } else if (this.type === 'skunk_seismic') {
+          // Skunk : onde sismique lourde perforante (traverse les ennemis + fort recul)
+          this.hitTargets.add(enemy);
+          const dirX = Math.sign(this.vx) || game.player.facing;
+          enemy.takeDamage(this.damage, dirX * this.knockback, -110, game);
+          game.player.addEnergy(8);
+          game.particles.spawnHitSparks(this.x + this.w / 2, this.y + this.h / 2, '#ffca28', 6);
+        } else if (this.type === 'poppy_chain') {
+          // Poppy : éclair en chaîne + micro-stun + perçage partiel de bouclier
+          this.hitTargets.add(enemy);
+          const dirX = Math.sign(this.vx) || game.player.facing;
+          enemy.takeDamage(this.damage, dirX * this.knockback, -60, game, {
+            partialShieldPierce: true,
+            stunDuration: this.stunDuration || 0.55,
+          });
+          game.player.addEnergy(8);
+          game.particles.spawnHitSparks(this.x + this.w / 2, this.y + this.h / 2, '#4fc3f7', 6);
+          this._triggerChainLightning(enemy, game);
+          this.alive = false;
+          return;
+        } else if (this.type === 'coco_claw') {
+          // Coco : lame d'air rapide issue de sa triple rafale
+          this.hitTargets.add(enemy);
+          const dirX = Math.sign(this.vx) || game.player.facing;
+          enemy.takeDamage(this.damage, dirX * this.knockback, -55, game);
+          game.player.addEnergy(4);
+          game.particles.spawnHitSparks(this.x + this.w / 2, this.y + this.h / 2, '#80deea', 4);
+          this.alive = false;
+          return;
         } else {
+          this.hitTargets.add(enemy);
           const dirX = Math.sign(this.vx) || game.player.facing;
           enemy.takeDamage(this.damage, dirX * this.knockback, -75, game);
           if (this.type === 'paw_wave') {
@@ -107,12 +195,20 @@ export class PlayerProjectile {
 
     // Impact sur caisses destructibles & pylônes-boucliers
     for (const crate of game.destructibles) {
-      if (this.ignoreTargets && this.ignoreTargets.has(crate)) continue;
+      if (this.hitTargets.has(crate)) continue;
       if (crate.alive && aabbOverlap(this, crate)) {
+        this.hitTargets.add(crate);
         crate.takeDamage(this.damage, game);
-        if (this.type === 'paw_wave') game.player.addEnergy(5);
+        if (
+          this.type === 'paw_wave' ||
+          this.type === 'skunk_seismic' ||
+          this.type === 'poppy_chain' ||
+          this.type === 'coco_claw'
+        ) {
+          game.player.addEnergy(4);
+        }
         if (this.type === 'meteor' || this.type === 'rocket') this._explodeMeteor(game);
-        if (this.type !== 'laser') {
+        if (this.type !== 'laser' && !this.pierce) {
           this.alive = false;
           return;
         }
@@ -146,6 +242,85 @@ export class PlayerProjectile {
     const cx = Math.floor(this.x + this.w / 2);
     const cy = Math.floor(this.y + this.h / 2);
     const angle = Math.atan2(this.vy, this.vx);
+
+    if (this.type === 'skunk_seismic') {
+      const alpha = Math.min(1, (this.life / this.maxLife) * 2.2);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      // Double onde sismique dorée épaisse (perforante + anti-projectiles)
+      ctx.strokeStyle = '#ff9800';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.arc(-4, 0, 14, -Math.PI * 0.45, Math.PI * 0.45);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffeb3b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(-1, 0, 11, -Math.PI * 0.4, Math.PI * 0.4);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(2, 0, 8, -Math.PI * 0.34, Math.PI * 0.34);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    if (this.type === 'poppy_chain') {
+      const alpha = Math.min(1, (this.life / this.maxLife) * 2.4);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      // Éclair électrique crépitant cyan/blanc
+      ctx.strokeStyle = '#4fc3f7';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(-10, -2);
+      ctx.lineTo(-4, 4);
+      ctx.lineTo(2, -4);
+      ctx.lineTo(9, 1);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-9, -1);
+      ctx.lineTo(-4, 3);
+      ctx.lineTo(2, -3);
+      ctx.lineTo(9, 0);
+      ctx.stroke();
+      ctx.fillStyle = '#e1f5fe';
+      ctx.beginPath();
+      ctx.arc(6, 0, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    if (this.type === 'coco_claw') {
+      const alpha = Math.min(1, (this.life / this.maxLife) * 2.5);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      // Lame d'air ninja effilée cyan/blanc
+      ctx.strokeStyle = '#80deea';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(-2, 0, 7, -Math.PI * 0.38, Math.PI * 0.38);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-8, 0);
+      ctx.lineTo(6, 0);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
 
     if (this.type === 'paw_wave') {
       const ang = Math.atan2(this.vy, this.vx);

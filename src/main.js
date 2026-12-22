@@ -56,6 +56,7 @@ class MulhouseGame {
     this.boss = null;
     this.projectiles = [];
     this.enemyProjectiles = [];
+    this.stormZones = [];
     this.collectibles = [];
     this.activeArena = null;
 
@@ -232,6 +233,7 @@ class MulhouseGame {
     this.boss = null;
     this.projectiles = [];
     this.enemyProjectiles = [];
+    this.stormZones = [];
     this.collectibles = [];
     this.particles.clear();
     this.activeArena = null;
@@ -403,6 +405,7 @@ class MulhouseGame {
     for (const h of this.hostages) h.update(dt, this);
     for (const p of this.projectiles) p.update(dt, this);
     for (const ep of this.enemyProjectiles) ep.update(dt, this);
+    for (const sz of this.stormZones) sz.update(dt, this);
     for (const col of this.collectibles) col.update(dt, this);
 
     this.enemies = this.enemies.filter((e) => e.alive);
@@ -410,6 +413,7 @@ class MulhouseGame {
     this.hostages = this.hostages.filter((h) => h.alive);
     this.projectiles = this.projectiles.filter((p) => p.alive);
     this.enemyProjectiles = this.enemyProjectiles.filter((p) => p.alive);
+    this.stormZones = this.stormZones.filter((sz) => sz.alive);
     this.collectibles = this.collectibles.filter((c) => c.alive);
 
     this.particles.update(dt);
@@ -505,6 +509,7 @@ class MulhouseGame {
       this.player.render(ctx, this.assets);
     }
 
+    for (const sz of this.stormZones) sz.render(ctx, this.level.groundY);
     for (const p of this.projectiles) p.render(ctx, this.assets);
     for (const ep of this.enemyProjectiles) ep.render(ctx);
 
