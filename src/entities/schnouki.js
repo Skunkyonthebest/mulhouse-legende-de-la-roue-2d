@@ -324,23 +324,34 @@ export class Schnouki {
     if (this.fireTimer <= 0 && Math.abs(dx) < 250) {
       this.fireTimer = this.cfg.fireRate + Math.random() * 0.5;
       const sx = this.x + (this.facing > 0 ? this.w : 0);
-      const sy = this.y + this.h * 0.42;
+      const enemyBottom = this.y + this.h;
+      const hurtbox = player.getHurtbox ? player.getHurtbox() : player;
 
       if (this.type === 'volant') {
-        const ang = Math.atan2(player.y - sy, player.x - sx);
+        const sy = this.y + this.h * 0.42;
+        const ang = Math.atan2(hurtbox.y + hurtbox.h * 0.5 - sy, hurtbox.x + hurtbox.w * 0.5 - sx);
         game.enemyProjectiles.push(
           new EnemyProjectile(sx, sy, Math.cos(ang) * 145, Math.sin(ang) * 145, 'laser', 12)
         );
       } else if (this.type === 'lourd') {
-        game.enemyProjectiles.push(new EnemyProjectile(sx, sy - 4, this.facing * 175, 0, 'laser', 16));
-        game.enemyProjectiles.push(new EnemyProjectile(sx, sy + 5, this.facing * 175, 0, 'laser', 16));
+        // Deux lasers horizontaux : touchent tous les chats debout, passent strictement au-dessus accroupi
+        game.enemyProjectiles.push(
+          new EnemyProjectile(sx, enemyBottom - 28, this.facing * 175, 0, 'laser', 16)
+        );
+        game.enemyProjectiles.push(
+          new EnemyProjectile(sx, enemyBottom - 22, this.facing * 175, 0, 'laser', 16)
+        );
       } else {
-        game.enemyProjectiles.push(new EnemyProjectile(sx, sy, this.facing * 140, 0, 'bubble', 12));
+        // Bulle horizontale au sol : [groundY - 24, groundY - 16] -> touche debout, esquivable accroupi
+        game.enemyProjectiles.push(
+          new EnemyProjectile(sx, enemyBottom - 24, this.facing * 140, 0, 'bubble', 12)
+        );
       }
     }
 
     // Contact direct avec le joueur ou Bob
-    const targetBox = game.bob && game.bob.mounted ? game.bob : player;
+    const targetBox =
+      game.bob && game.bob.mounted ? game.bob : player.getHurtbox ? player.getHurtbox() : player;
     if (aabbOverlap(this, targetBox)) {
       if (game.bob && game.bob.mounted) {
         game.bob.takeDamage(this.cfg.contactDmg, game);

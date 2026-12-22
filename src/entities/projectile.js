@@ -263,14 +263,20 @@ export class PlayerProjectile {
   }
 }
 
+export const ENEMY_PROJECTILE_SPECS = {
+  bubble: { w: 10, h: 8 },
+  laser: { w: 10, h: 6 },
+};
+
 export class EnemyProjectile {
   constructor(x, y, vx, vy, type = 'bubble', damage = 14) {
+    const spec = ENEMY_PROJECTILE_SPECS[type] || ENEMY_PROJECTILE_SPECS.bubble;
     this.x = x;
     this.y = y;
     this.vx = vx;
     this.vy = vy;
-    this.w = 10;
-    this.h = 10;
+    this.w = spec.w;
+    this.h = spec.h;
     this.type = type;
     this.damage = damage;
     this.life = 2.4;
@@ -291,7 +297,12 @@ export class EnemyProjectile {
       return;
     }
 
-    const targetBox = game.bob && game.bob.mounted ? game.bob : game.player;
+    const targetBox =
+      game.bob && game.bob.mounted
+        ? game.bob
+        : game.player.getHurtbox
+        ? game.player.getHurtbox()
+        : game.player;
     if (aabbOverlap(this, targetBox)) {
       if (game.bob && game.bob.mounted) {
         game.bob.takeDamage(this.damage, game);
@@ -311,7 +322,7 @@ export class EnemyProjectile {
       ctx.strokeStyle = '#e0f7fa';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 4, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     } else {

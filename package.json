@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "slice-sprites": "python3 scripts/slice_sprites.py",
-    "test:combat": "node scripts/test_combat_balance.mjs"
+    "test:combat": "node scripts/test_combat_balance.mjs",
+    "test:crouch": "node scripts/test_crouch_dodge.mjs",
+    "test": "npm run test:combat && npm run test:crouch"
   },
   "devDependencies": {
     "vite": "^6.0.0"

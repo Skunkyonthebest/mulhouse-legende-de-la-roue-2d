@@ -22,6 +22,7 @@ export const CATS_CONFIG = [
     canWallJump: false,
     hitboxW: 34,
     hitboxH: 28,
+    crouchHitboxH: 13,
     sprites: {
       idle: 'skunk_idle',
       idleUp: 'skunk_idle_up',
@@ -58,6 +59,7 @@ export const CATS_CONFIG = [
     canWallJump: false,
     hitboxW: 30,
     hitboxH: 28,
+    crouchHitboxH: 12,
     sprites: {
       idle: 'poppy_idle',
       idleUp: 'poppy_idle_up',
@@ -94,6 +96,7 @@ export const CATS_CONFIG = [
     canWallJump: true,
     hitboxW: 26,
     hitboxH: 24,
+    crouchHitboxH: 11,
     sprites: {
       idle: 'coco_idle',
       idleUp: 'coco_idle_up',

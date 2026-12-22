@@ -39,6 +39,7 @@ export class CatController {
     this.facing = 1;
     this.onGround = false;
     this.wasOnGround = false;
+    this.crouching = false;
     this.prevVy = 0;
     this.touchingWall = 0;
 
@@ -89,6 +90,29 @@ export class CatController {
     return this.team[this.activeIndex];
   }
 
+  setCrouching(active) {
+    const cfg = this.getActiveConfig();
+    const next = Boolean(active);
+    const targetH = next ? cfg.crouchHitboxH : cfg.hitboxH;
+    if (this.crouching !== next || this.h !== targetH) {
+      const bottom = this.y + this.h;
+      this.crouching = next;
+      this.h = targetH;
+      this.y = bottom - this.h;
+    }
+  }
+
+  getHurtbox() {
+    return {
+      x: this.x,
+      y: this.y,
+      w: this.w,
+      h: this.h,
+      bottom: this.y + this.h,
+      crouching: this.crouching,
+    };
+  }
+
   addEnergy(amount) {
     this.staticEnergy = Math.min(100, this.staticEnergy + amount);
   }
@@ -127,7 +151,7 @@ export class CatController {
     this.activeIndex = index;
     const cfg = this.getActiveConfig();
     this.w = cfg.hitboxW;
-    this.h = cfg.hitboxH;
+    this.h = this.crouching ? cfg.crouchHitboxH : cfg.hitboxH;
     this.x = prevCenterX - this.w / 2;
     this.y = prevBottom - this.h;
     this.hyperBall = null;
@@ -246,6 +270,7 @@ export class CatController {
 
     // Si Coco est en Hyper Ball (ricochets auto)
     if (this.hyperBall) {
+      this.setCrouching(false);
       this._updateHyperBall(dt, game);
       this.animator.update(
         dt,
@@ -261,14 +286,28 @@ export class CatController {
           hurtTimer: 0,
           aimUp: this.superAimUp || this.aimUp,
           hyperBall: true,
+          crouching: false,
         },
         game.assets
       );
       return;
     }
 
-    // Mouvement horizontal fluide (analogique au doigt ou plein régime au clavier)
-    const speedBoost = this.fatModeTimer > 0 ? 0.92 : 1.0;
+    // Accroupissement au sol (Bas maintenu sans Haut) : réduit la hurtbox en gardant les pattes ancrées au sol
+    const wantsCrouch = this.onGround && input.isDown() && !input.isUp();
+    this.setCrouching(wantsCrouch);
+
+    // En accroupi immobile au sol, l'attaque reste horizontale (au ras du sol) plutôt que vers le plancher
+    if (this.crouching && Math.abs(moveAxis) <= 0.15) {
+      this.aimX = this.facing;
+      this.aimY = 0;
+      this.aimUp = false;
+      this.aimDown = false;
+      this.aimDiagonal = false;
+    }
+
+    // Mouvement horizontal fluide (analogique au doigt ou plein régime au clavier ; ralenti accroupi)
+    const speedBoost = (this.fatModeTimer > 0 ? 0.92 : 1.0) * (this.crouching ? 0.42 : 1.0);
     const moveScale = Math.abs(moveAxis) > 0.65 ? Math.sign(moveAxis) : moveAxis;
     const targetVx = moveScale * cfg.speed * speedBoost;
     const accel = this.onGround ? 18 : 11;
@@ -284,6 +323,7 @@ export class CatController {
     if (input.wasJumpPressed()) {
       // Bas + Saut -> descendre d'une plateforme traversable
       if (input.isDown() && this.onGround && this.y + this.h < game.level.groundY - 2) {
+        this.setCrouching(false);
         this.dropThroughTimer = 0.22;
         this.onGround = false;
         this.y += 4;
@@ -296,6 +336,7 @@ export class CatController {
 
     // Exécution du saut normal (coyote + buffer) -> squash & stretch au décollage + poussière
     if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
+      this.setCrouching(false);
       this.vy = cfg.jumpVel;
       this.onGround = false;
       this.coyoteTimer = 0;
@@ -356,6 +397,9 @@ export class CatController {
       maxX: game.camera.getRightBound() - 2,
     });
 
+    // Synchroniser la posture accroupie après la résolution sol (atterrissage en Bas maintenu ou chute d'un rebord)
+    this.setCrouching(this.onGround && input.isDown() && !input.isUp() && !this.hyperBall);
+
     // Détection d'atterrissage -> squash & stretch + poussière pixel art sous les pattes
     if (!this.wasOnGround && this.onGround) {
       const heavy = this.prevVy > 220;
@@ -411,6 +455,7 @@ export class CatController {
         hurtTimer: this.hurtAnimTimer,
         aimUp: effectiveAimUp,
         hyperBall: Boolean(this.hyperBall),
+        crouching: this.crouching,
       },
       game.assets
     );
@@ -635,8 +680,9 @@ export class CatController {
     const cx = this.x + this.w / 2;
     const bottomY = this.y + this.h;
     const wt = this.animator.getWeaponTransform(wid, this.aimX, this.aimY, this.aimUp);
+    const muzzleScaleY = this.crouching ? 0.56 : 1;
     const startX = cx + this.facing * wt.x + this.aimX * wt.muzzleDist;
-    const startY = bottomY + wt.y + this.aimY * wt.muzzleDist;
+    const startY = bottomY + wt.y * muzzleScaleY + this.aimY * wt.muzzleDist;
     const mult = this.fatModeTimer > 0 ? 1.65 : 1;
 
     this.weapon.ammo -= 1;
@@ -680,7 +726,7 @@ export class CatController {
     // Ombre au sol (ancrée à la ligne de base)
     ctx.save();
     ctx.translate(cx, bottomY);
-    const shadowHalfW = this.onGround ? 15 : 10;
+    const shadowHalfW = this.crouching ? 17 : this.onGround ? 15 : 10;
     ctx.fillStyle = this.onGround ? 'rgba(0, 0, 0, 0.34)' : 'rgba(0, 0, 0, 0.2)';
     ctx.fillRect(-shadowHalfW, -2, shadowHalfW * 2, 4);
 

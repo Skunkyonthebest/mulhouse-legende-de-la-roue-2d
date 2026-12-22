@@ -128,7 +128,12 @@ export class AmiralCiboulo {
         w: 44,
         h: this.groundY - (this.y + this.h - 4),
       };
-      const targetBox = game.bob && game.bob.mounted ? game.bob : game.player;
+      const targetBox =
+        game.bob && game.bob.mounted
+          ? game.bob
+          : game.player.getHurtbox
+          ? game.player.getHurtbox()
+          : game.player;
       if (aabbOverlap(beamBox, targetBox)) {
         if (game.bob && game.bob.mounted) {
           game.bob.takeDamage(18, game);

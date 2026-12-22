@@ -254,10 +254,12 @@ export class CatAnimator {
     }
     this.elapsed += dt;
 
-    // Retour élastique du squash & stretch vers (1, 1)
-    const relax = Math.min(1, dt * 14);
-    this.scaleX += (1 - this.scaleX) * relax;
-    this.scaleY += (1 - this.scaleY) * relax;
+    // Retour élastique du squash & stretch vers la posture cible (debout 1,1 ou accroupi 1.18, 0.56)
+    const targetScaleX = stateCtx.crouching ? 1.18 : 1;
+    const targetScaleY = stateCtx.crouching ? 0.56 : 1;
+    const relax = Math.min(1, dt * 16);
+    this.scaleX += (targetScaleX - this.scaleX) * relax;
+    this.scaleY += (targetScaleY - this.scaleY) * relax;
 
     const nextState = this.resolveState(stateCtx);
     if (nextState !== this.state) {
