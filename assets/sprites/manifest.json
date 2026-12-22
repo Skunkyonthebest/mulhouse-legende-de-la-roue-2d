@@ -367,6 +367,30 @@
     "anchorX": 27,
     "anchorY": 36
   },
+  "skunk_smile": {
+    "src": "assets/sprites/cats/skunk_smile.png",
+    "w": 60,
+    "h": 45,
+    "anchor": "bottom-center",
+    "anchorX": 30,
+    "anchorY": 45
+  },
+  "poppy_smile": {
+    "src": "assets/sprites/cats/poppy_smile.png",
+    "w": 54,
+    "h": 40,
+    "anchor": "bottom-center",
+    "anchorX": 27,
+    "anchorY": 40
+  },
+  "coco_smile": {
+    "src": "assets/sprites/cats/coco_smile.png",
+    "w": 58,
+    "h": 36,
+    "anchor": "bottom-center",
+    "anchorX": 29,
+    "anchorY": 36
+  },
   "coco_run": {
     "src": "assets/sprites/cats/coco_run_0.png",
     "w": 58,
@@ -464,6 +488,21 @@
     "src": "assets/sprites/skunk_fat_mode.png",
     "w": 59,
     "h": 38
+  },
+  "food_kougelhopf": {
+    "src": "assets/sprites/food_kougelhopf.png",
+    "w": 27,
+    "h": 22
+  },
+  "food_choucroute": {
+    "src": "assets/sprites/food_choucroute.png",
+    "w": 34,
+    "h": 21
+  },
+  "food_munster": {
+    "src": "assets/sprites/food_munster.png",
+    "w": 26,
+    "h": 29
   },
   "bob_idle": {
     "src": "assets/sprites/bob_idle.png",
