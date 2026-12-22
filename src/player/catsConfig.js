@@ -1,4 +1,5 @@
 // Configuration stricte du trio : Force & Masse Skunk > Poppy > Coco | Vitesse Coco > Poppy > Skunk
+import { PAW_STATS } from './combatBalance.js';
 
 export const CATS_CONFIG = [
   {
@@ -13,9 +14,9 @@ export const CATS_CONFIG = [
     maxHp: 140,
     speed: 105,
     jumpVel: -315,
-    damage: 28,
-    attackRange: 44,
-    attackCooldown: 0.36,
+    damage: PAW_STATS.skunk.damage,
+    attackRange: PAW_STATS.skunk.attackRange,
+    attackCooldown: PAW_STATS.skunk.attackCooldown,
     knockbackDeal: 210,
     knockbackTaken: 0.15,
     canWallJump: false,
@@ -49,9 +50,9 @@ export const CATS_CONFIG = [
     maxHp: 105,
     speed: 145,
     jumpVel: -345,
-    damage: 20,
-    attackRange: 40,
-    attackCooldown: 0.27,
+    damage: PAW_STATS.poppy.damage,
+    attackRange: PAW_STATS.poppy.attackRange,
+    attackCooldown: PAW_STATS.poppy.attackCooldown,
     knockbackDeal: 165,
     knockbackTaken: 0.6,
     canWallJump: false,
@@ -85,9 +86,9 @@ export const CATS_CONFIG = [
     maxHp: 80,
     speed: 190,
     jumpVel: -368,
-    damage: 14,
-    attackRange: 36,
-    attackCooldown: 0.18,
+    damage: PAW_STATS.coco.damage,
+    attackRange: PAW_STATS.coco.attackRange,
+    attackCooldown: PAW_STATS.coco.attackCooldown,
     knockbackDeal: 120,
     knockbackTaken: 1.0,
     canWallJump: true,

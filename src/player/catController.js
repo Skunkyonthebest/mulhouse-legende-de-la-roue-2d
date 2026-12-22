@@ -1,6 +1,7 @@
 // Contrôleur du trio de chats : switch instantané, physique plateforme, combat, armes dorsales & animations
 
 import { CATS_CONFIG } from './catsConfig.js';
+import { DORSAL_WEAPONS } from './combatBalance.js';
 import { triggerCatSuper } from './supers.js';
 import { CatAnimator, ANIM_STATES } from '../core/animator.js';
 import {
@@ -466,6 +467,51 @@ export class CatController {
     }
   }
 
+  getMeleeHitbox() {
+    const cfg = this.getActiveConfig();
+    const reach = cfg.attackRange;
+    const cx = this.x + this.w / 2;
+    const cy = this.y + this.h * 0.48;
+
+    if (this.aimDiagonal) {
+      // Portée longue complète en diagonale (±45°) : la boîte couvre de la patte jusqu'à reach
+      const span = Math.round(reach * Math.SQRT1_2);
+      const minX = this.aimX > 0 ? cx - 6 : cx - span;
+      const maxX = this.aimX > 0 ? cx + span : cx + 6;
+      const minY = this.aimY < 0 ? cy - span : cy - 6;
+      const maxY = this.aimY < 0 ? cy + 6 : cy + span;
+      return {
+        x: minX,
+        y: minY,
+        w: Math.max(24, maxX - minX),
+        h: Math.max(24, maxY - minY),
+      };
+    }
+    if (this.aimUp) {
+      return {
+        x: this.x + (this.facing > 0 ? -6 : -Math.round(reach * 0.25)),
+        y: this.y - reach,
+        w: this.w + Math.round(reach * 0.35),
+        h: this.h + reach,
+      };
+    }
+    if (this.aimDown) {
+      return {
+        x: this.x - 10,
+        y: this.y + this.h * 0.35,
+        w: this.w + 20,
+        h: reach,
+      };
+    }
+    // Portée longue horizontale (sans arme dorsale, hors Bob)
+    return {
+      x: this.facing > 0 ? this.x + this.w - 4 : this.x - reach + 4,
+      y: this.y - 8,
+      w: reach,
+      h: this.h + 16,
+    };
+  }
+
   _meleeAttack(game) {
     const cfg = this.getActiveConfig();
     const mult = this.fatModeTimer > 0 ? 2 : 1;
@@ -483,51 +529,23 @@ export class CatController {
     const reach = cfg.attackRange;
     const aimAngle = Math.atan2(this.aimY, this.aimX);
 
-    // Effet d'arc de griffes orienté exactement selon l'angle (horizontal, haut, bas ou diagonales ±45°)
+    // Onde de griffe longue portée orientée selon l'angle (horizontal, haut, bas ou diagonales ±45°)
     game.particles.spawnSlashArc(
-      cx + this.aimX * 10,
-      cy + this.aimY * 10,
+      cx + this.aimX * 14,
+      cy + this.aimY * 14,
       aimAngle,
       cfg.accent,
-      Math.round(reach * 0.52)
+      Math.round(Math.min(34, reach * 0.26))
+    );
+    game.particles.spawnSlashArc(
+      cx + this.aimX * Math.round(reach * 0.58),
+      cy + this.aimY * Math.round(reach * 0.58),
+      aimAngle,
+      cfg.accent,
+      Math.round(Math.min(28, reach * 0.21))
     );
 
-    // Hitbox orientée 8 directions (horizontale, diagonale haut/bas, verticale haut/bas)
-    let hitBox;
-    if (isDiag) {
-      const boxW = Math.round(reach * 0.95);
-      const boxH = Math.round(reach * 0.95);
-      const centerX = cx + this.aimX * (reach * 0.62);
-      const centerY = cy + this.aimY * (reach * 0.62);
-      hitBox = {
-        x: centerX - boxW / 2,
-        y: centerY - boxH / 2,
-        w: boxW,
-        h: boxH,
-      };
-    } else if (isUp) {
-      hitBox = {
-        x: this.x + (this.facing > 0 ? -4 : -reach * 0.45),
-        y: this.y - reach * 0.85,
-        w: this.w + reach * 0.55,
-        h: this.h + reach * 0.85,
-      };
-    } else if (isDown) {
-      hitBox = {
-        x: this.x - 6,
-        y: this.y + this.h * 0.35,
-        w: this.w + 12,
-        h: reach * 0.95,
-      };
-    } else {
-      hitBox = {
-        x: this.facing > 0 ? this.x + this.w - 4 : this.x - reach + 4,
-        y: this.y - 6,
-        w: reach,
-        h: this.h + 12,
-      };
-    }
-
+    const hitBox = this.getMeleeHitbox();
     const kbX = (Math.abs(this.aimX) > 0.15 ? Math.sign(this.aimX) : this.facing) * cfg.knockbackDeal * mult;
     const kbY = isUp ? -200 : isDown ? -70 : -120;
 
@@ -611,6 +629,9 @@ export class CatController {
 
   _fireWeapon(game) {
     const wid = this.weapon.id;
+    const wCfg = DORSAL_WEAPONS[wid];
+    if (!wCfg) return;
+
     const cx = this.x + this.w / 2;
     const bottomY = this.y + this.h;
     const wt = this.animator.getWeaponTransform(wid, this.aimX, this.aimY, this.aimUp);
@@ -619,72 +640,24 @@ export class CatController {
     const mult = this.fatModeTimer > 0 ? 1.65 : 1;
 
     this.weapon.ammo -= 1;
+    this.attackCooldown = wCfg.cooldown;
+    this.attackAnimTimer = wCfg.animTime;
 
-    if (wid === 'bretzelisateur') {
-      this.attackCooldown = 0.22;
-      this.attackAnimTimer = 0.2;
-      game.audio.playBretzelBeam();
-      const speed = 340;
-      game.projectiles.push(
-        new PlayerProjectile(
-          startX,
-          startY,
-          this.aimX * speed,
-          this.aimY * speed,
-          'bretzel',
-          Math.round(24 * mult)
-        )
-      );
-      game.particles.spawnHitSparks(startX, startY, '#ffca28', 4);
-    } else if (wid === 'laser') {
-      this.attackCooldown = 0.16;
-      this.attackAnimTimer = 0.16;
-      game.audio.playBretzelBeam();
-      const speed = 440;
-      game.projectiles.push(
-        new PlayerProjectile(
-          startX,
-          startY,
-          this.aimX * speed,
-          this.aimY * speed,
-          'laser',
-          Math.round(22 * mult)
-        )
-      );
-      game.particles.spawnHitSparks(startX, startY, '#4fc3f7', 4);
-    } else if (wid === 'gas') {
-      this.attackCooldown = 0.28;
-      this.attackAnimTimer = 0.22;
-      game.audio.playPaw(false);
-      const speed = 190;
-      game.projectiles.push(
-        new PlayerProjectile(
-          startX,
-          startY,
-          this.aimX * speed,
-          this.aimY * speed,
-          'gas',
-          Math.round(16 * mult)
-        )
-      );
-      game.particles.spawnHitSparks(startX, startY, '#a5d6a7', 4);
-    } else if (wid === 'rockets') {
-      this.attackCooldown = 0.34;
-      this.attackAnimTimer = 0.24;
-      game.audio.playExplosion();
-      const speed = 280;
-      game.projectiles.push(
-        new PlayerProjectile(
-          startX,
-          startY,
-          this.aimX * speed,
-          this.aimY * speed,
-          'rocket',
-          Math.round(36 * mult)
-        )
-      );
-      game.particles.spawnHitSparks(startX, startY, '#ff7043', 5);
-    }
+    if (wid === 'rockets') game.audio.playExplosion();
+    else if (wid === 'gas') game.audio.playPaw(false);
+    else game.audio.playBretzelBeam();
+
+    game.projectiles.push(
+      new PlayerProjectile(
+        startX,
+        startY,
+        this.aimX * wCfg.speed,
+        this.aimY * wCfg.speed,
+        wCfg.projectileType,
+        Math.round(wCfg.damage * mult)
+      )
+    );
+    game.particles.spawnHitSparks(startX, startY, wCfg.sparkColor, wCfg.sparkCount);
 
     if (this.weapon.ammo <= 0) {
       this.weapon = null;

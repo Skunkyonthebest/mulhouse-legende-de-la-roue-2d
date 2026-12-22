@@ -5,8 +5,9 @@
 
 import { aabbOverlap } from '../core/physics.js';
 import { PlayerProjectile } from '../entities/projectile.js';
+import { BOB_ATTACKS } from './combatBalance.js';
 
-const METEOR_COOLDOWN = 2.6;
+const METEOR_COOLDOWN = BOB_ATTACKS.meteor.cooldown;
 
 export class BobMount {
   constructor(x, y) {
@@ -132,7 +133,8 @@ export class BobMount {
 
     // Souffle de feu continu (Attaque)
     if (input.isAttackHeld() && this.fireTimer <= 0) {
-      this.fireTimer = 0.085;
+      const flame = BOB_ATTACKS.flame;
+      this.fireTimer = flame.cooldown;
       this.fireAnim = 0.16;
       game.audio.playFlame();
       const sx = this.x + this.w / 2 + aim.x * 26;
@@ -141,10 +143,10 @@ export class BobMount {
         new PlayerProjectile(
           sx,
           sy + (Math.random() * 6 - 3),
-          aim.x * 265 + (Math.random() - 0.5) * 24,
-          aim.y * 265 + (Math.random() - 0.5) * 32,
-          'flame',
-          14
+          aim.x * flame.speed + (Math.random() - 0.5) * 24,
+          aim.y * flame.speed + (Math.random() - 0.5) * 32,
+          flame.projectileType,
+          flame.damage
         )
       );
       game.particles.spawnHitSparks(sx, sy + 4, '#ff9800', 2);
@@ -152,14 +154,22 @@ export class BobMount {
 
     // Météore enflammé (Super / Shift)
     if (input.wasSuperPressed() && this.meteorCooldown <= 0) {
-      this.meteorCooldown = METEOR_COOLDOWN;
+      const meteor = BOB_ATTACKS.meteor;
+      this.meteorCooldown = meteor.cooldown;
       this.fireAnim = 0.32;
       game.audio.playMeteor();
       game.camera.shake(4.5, 0.2);
       const sx = this.x + this.w / 2 + aim.x * 26;
       const sy = this.y + 14 + aim.y * 14;
       game.projectiles.push(
-        new PlayerProjectile(sx, sy, aim.x * 245, aim.y * 245 + (aim.y === 0 ? 18 : 0), 'meteor', 68)
+        new PlayerProjectile(
+          sx,
+          sy,
+          aim.x * meteor.speed,
+          aim.y * meteor.speed + (aim.y === 0 ? 18 : 0),
+          meteor.projectileType,
+          meteor.damage
+        )
       );
       game.particles.spawnBigBanner(this.x + this.w / 2, this.y - 10, 'MÉTÉORE !', '#ff7043');
     }

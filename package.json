@@ -7,7 +7,8 @@
     "dev": "vite --host 0.0.0.0 --port 5173",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
-    "slice-sprites": "python3 scripts/slice_sprites.py"
+    "slice-sprites": "python3 scripts/slice_sprites.py",
+    "test:combat": "node scripts/test_combat_balance.mjs"
   },
   "devDependencies": {
     "vite": "^6.0.0"
