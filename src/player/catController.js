@@ -80,6 +80,8 @@ export class CatController {
 
     // Pouvoirs distinctifs des 3 héros
     this.airJumpsLeft = cfg.maxAirJumps || 0; // Double-saut exclusif à Coco
+    this.usedAirJump = false;
+    this.doubleJumpGrace = 0; // Évite qu'un tap rapide coupe immédiatement la hauteur du double-saut
     this.seismicSlam = false; // Plongeon sismique aérien de Skunk
     this.goldenArmorTimer = 0; // Armure dorée 3 s de Skunk (Super)
     this.ninjaModeTimer = 0; // Quart d'heure de folie 4 s de Coco (2 clones)
@@ -225,7 +227,7 @@ export class CatController {
     this.seismicSlam = false;
     if (cfg.id !== 'skunk') this.goldenArmorTimer = 0;
     if (cfg.id !== 'coco') this.ninjaModeTimer = 0;
-    this.airJumpsLeft = this.onGround ? cfg.maxAirJumps || 0 : Math.min(this.airJumpsLeft, cfg.maxAirJumps || 0);
+    this.airJumpsLeft = this.onGround || !this.usedAirJump ? cfg.maxAirJumps || 0 : 0;
     this.switchFlashTimer = 0.22;
     this.invulnTimer = Math.max(this.invulnTimer, 0.2);
 
@@ -336,6 +338,7 @@ export class CatController {
       this.ninjaClonePhase += dt * 7.5;
     }
     if (this.tagInCooldown > 0) this.tagInCooldown = Math.max(0, this.tagInCooldown - dt);
+    if (this.doubleJumpGrace > 0) this.doubleJumpGrace = Math.max(0, this.doubleJumpGrace - dt);
 
     // Gestion du switch demandé
     const switchReq = input.consumeCatSwitch();
@@ -424,6 +427,7 @@ export class CatController {
     if (this.onGround) {
       this.coyoteTimer = COYOTE_TIME;
       this.airJumpsLeft = cfg.maxAirJumps || 0;
+      this.usedAirJump = false;
     } else if (this.coyoteTimer > 0) {
       this.coyoteTimer -= dt;
     }
@@ -465,6 +469,7 @@ export class CatController {
       this.vx = -wallSide * cfg.speed * 1.15;
       this.facing = -wallSide;
       this.airJumpsLeft = cfg.maxAirJumps || 0;
+      this.usedAirJump = false;
       this.jumpBufferTimer = 0;
       this.animator.triggerSquash(0.82, 1.22);
       game.audio.playJump();
@@ -475,18 +480,21 @@ export class CatController {
         5
       );
     } else if (
-      // Double-saut aérien exclusif à Coco
+      // Double-saut aérien exclusif à Coco (garde une belle hauteur même sur un tap rapide mobile)
       this.jumpBufferTimer > 0 &&
       !this.onGround &&
       this.airJumpsLeft > 0
     ) {
       this.airJumpsLeft -= 1;
-      this.vy = cfg.jumpVel * 0.9;
+      this.usedAirJump = true;
+      this.vy = cfg.jumpVel * 0.96;
+      this.doubleJumpGrace = 0.14;
       this.jumpBufferTimer = 0;
-      this.animator.triggerSquash(0.82, 1.22);
+      this.animator.triggerSquash(0.78, 1.26);
       game.audio.playJump();
-      game.particles?.spawnShockwave?.(this.x + this.w / 2, this.y + this.h, '#80deea', 26);
-      game.particles?.spawnPawDust?.(this.x + this.w / 2, this.y + this.h, -this.facing, 4);
+      game.particles?.spawnShockwave?.(this.x + this.w / 2, this.y + this.h, '#80deea', 34);
+      game.particles?.spawnHitSparks?.(this.x + this.w / 2, this.y + this.h, '#e0f7fa', 6);
+      game.particles?.spawnPawDust?.(this.x + this.w / 2, this.y + this.h, -this.facing, 5);
     }
 
     // Wall-slide pour Coco
@@ -511,8 +519,8 @@ export class CatController {
       game.particles?.spawnHitSparks?.(this.x + this.w / 2, this.y + this.h, '#ffca28', 1);
     }
 
-    // Saut variable (couper la montée si bouton relâché tôt)
-    if (!input.isJumpHeld() && this.vy < -120) {
+    // Saut variable (couper la montée si bouton relâché tôt — sauf pendant la fenêtre de grâce du double-saut)
+    if (!input.isJumpHeld() && this.doubleJumpGrace <= 0 && this.vy < -120) {
       this.vy *= 0.85;
     }
 
@@ -532,6 +540,7 @@ export class CatController {
     // Détection d'atterrissage -> onde de choc si Plongeon sismique de Skunk, sinon squash & poussière
     if (!this.wasOnGround && this.onGround) {
       this.airJumpsLeft = cfg.maxAirJumps || 0;
+      this.usedAirJump = false;
       if (this.seismicSlam && cfg.id === 'skunk') {
         this.seismicSlam = false;
         this._triggerSeismicImpact(game);

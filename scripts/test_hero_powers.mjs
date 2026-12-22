@@ -243,15 +243,29 @@ function createInput(overrides = {}) {
   const angles = game.projectiles.map((p) => Math.atan2(p.vy, p.vx));
   assert.ok(angles[0] < angles[1] && angles[1] < angles[2], 'Les 3 griffes doivent former un éventail');
 
-  // 3b. Double-saut aérien exclusif à Coco (impossible pour Skunk)
+  // 3b. Double-saut aérien exclusif à Coco (même sur un tap rapide sans maintenir SAUT)
   coco.y = 140;
   coco.onGround = false;
   coco.coyoteTimer = 0;
   coco.vy = 50;
   coco.airJumpsLeft = 1;
-  coco.update(1 / 60, createInput({ jumpPressed: true, jumpHeld: true }), game);
-  assert.ok(coco.vy < -280, 'Coco doit exécuter son double-saut aérien');
+  coco.usedAirJump = false;
+  // Tap rapide (jumpPressed: true, jumpHeld: false) : doit conserver une vraie poussée verticale
+  coco.update(1 / 60, createInput({ jumpPressed: true, jumpHeld: false }), game);
+  assert.ok(coco.vy < -320, 'Coco doit exécuter son double-saut aérien même sur un tap rapide');
   assert.equal(coco.airJumpsLeft, 0);
+  // Frame suivante sans maintenir SAUT : la fenêtre de grâce empêche la coupure brutale
+  coco.update(1 / 60, createInput({ jumpPressed: false, jumpHeld: false }), game);
+  assert.ok(coco.vy < -300, 'La hauteur du double-saut ne doit pas être coupée immédiatement');
+
+  // Switch en l'air depuis Skunk vers Coco -> Coco peut déclencher son double-saut
+  const tagAir = new CatController(0);
+  const gAir = createMockGame(tagAir);
+  tagAir.y = 130;
+  tagAir.onGround = false;
+  tagAir.usedAirJump = false;
+  tagAir.switchTo(2, gAir, true);
+  assert.equal(tagAir.airJumpsLeft, 1, 'Switcher vers Coco en l’air doit lui donner son double-saut');
 
   const skunkNoDouble = new CatController(0);
   const g2 = createMockGame(skunkNoDouble);
