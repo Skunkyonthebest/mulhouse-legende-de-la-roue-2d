@@ -231,10 +231,14 @@ export function renderPlayableStreet(ctx, camera, level, assets) {
     }
   }
 
-  // Plateformes traversables par le dessous (échafaudages & balcons)
+  // Plateformes traversables par le dessous (échafaudage unique, balcons, corniches, marquises, auvents)
   for (const plat of level.platforms) {
     if (!camera.isVisible(plat.x, plat.w)) continue;
-    const img = assets.get(plat.sprite);
+    if (plat.style) {
+      renderStyledPlatform(ctx, plat);
+      continue;
+    }
+    const img = plat.sprite ? assets.get(plat.sprite) : null;
     if (img) {
       ctx.drawImage(
         img,
@@ -246,6 +250,128 @@ export function renderPlayableStreet(ctx, camera, level, assets) {
       ctx.fillRect(Math.floor(plat.x), Math.floor(plat.y), plat.w, 6);
     }
   }
+}
+
+/**
+ * Plateformes pixel-art mulhousiennes variées (corniche en grès, marquise verrière, auvent de café)
+ * alignées au pixel exact sur la surface de collision `plat.y`.
+ */
+function renderStyledPlatform(ctx, plat) {
+  const x = Math.floor(plat.x);
+  const y = Math.floor(plat.y);
+  const w = Math.floor(plat.w);
+
+  ctx.save();
+  if (plat.style === 'corniche') {
+    const isRose = plat.tone === 'rose';
+    const topCol = isRose ? '#f2b8a2' : '#f0d8b0';
+    const mainCol = isRose ? '#c97b6d' : '#c69e72';
+    const shadeCol = isRose ? '#8e4d45' : '#8c6946';
+    const darkCol = '#2a1c22';
+
+    // Ombre portée légère sous la corniche
+    ctx.fillStyle = 'rgba(18, 12, 26, 0.36)';
+    ctx.fillRect(x + 2, y + 10, w - 4, 4);
+
+    // Tablette supérieure marchable + moulure
+    ctx.fillStyle = darkCol;
+    ctx.fillRect(x - 1, y - 1, w + 2, 11);
+    ctx.fillStyle = topCol;
+    ctx.fillRect(x, y, w, 2);
+    ctx.fillStyle = mainCol;
+    ctx.fillRect(x, y + 2, w, 5);
+    ctx.fillStyle = shadeCol;
+    ctx.fillRect(x + 2, y + 7, w - 4, 2);
+
+    // Modillons / consoles sculptées sous la corniche
+    for (let bx = x + 6; bx <= x + w - 12; bx += 18) {
+      ctx.fillStyle = darkCol;
+      ctx.fillRect(bx - 1, y + 9, 8, 8);
+      ctx.fillStyle = mainCol;
+      ctx.fillRect(bx, y + 9, 6, 6);
+      ctx.fillStyle = shadeCol;
+      ctx.fillRect(bx + 1, y + 13, 4, 3);
+    }
+
+    // Fin garde-corps fer forgé discret à l'arrière (ne gêne pas la lecture du joueur)
+    ctx.fillStyle = '#2d3742';
+    ctx.fillRect(x + 2, y - 11, w - 4, 2);
+    for (let rx = x + 3; rx <= x + w - 4; rx += 10) {
+      ctx.fillRect(rx, y - 10, 2, 10);
+    }
+    ctx.fillStyle = '#607485';
+    ctx.fillRect(x + 2, y - 11, w - 4, 1);
+  } else if (plat.style === 'marquise') {
+    // Marquise verrière Art déco / fonte + panneaux de verre turquoise-doré
+    ctx.fillStyle = 'rgba(14, 14, 28, 0.38)';
+    ctx.fillRect(x + 2, y + 9, w - 4, 4);
+
+    // Cadre extérieur fonte
+    ctx.fillStyle = '#1b242e';
+    ctx.fillRect(x - 2, y - 1, w + 4, 10);
+    // Panneaux de verre lumineux en surface
+    ctx.fillStyle = '#89c4c8';
+    ctx.fillRect(x, y, w, 3);
+    ctx.fillStyle = '#4e848d';
+    ctx.fillRect(x, y + 3, w, 3);
+    // Nervures métalliques + bandeau doré
+    ctx.fillStyle = '#2d3d4a';
+    for (let gx = x + 10; gx < x + w - 4; gx += 14) {
+      ctx.fillRect(gx, y, 2, 7);
+    }
+    ctx.fillStyle = '#e5b96c';
+    ctx.fillRect(x - 1, y + 6, w + 2, 2);
+
+    // Consoles en fer forgé aux extrémités et au centre
+    for (const cx of [x + 6, Math.floor(x + w / 2 - 2), x + w - 11]) {
+      ctx.fillStyle = '#1b242e';
+      ctx.fillRect(cx, y + 8, 5, 11);
+      ctx.fillStyle = '#475c6c';
+      ctx.fillRect(cx + 1, y + 8, 2, 9);
+      ctx.fillStyle = '#2d3d4a';
+      ctx.fillRect(cx - 2, y + 8, 9, 3);
+    }
+  } else if (plat.style === 'auvent') {
+    // Store-banne rayé alsacien (bordeaux/crème ou vert sapin/crème)
+    const stripeA = plat.tone === 'sapin' ? '#2e6b4e' : '#9c2d3a';
+    const stripeADark = plat.tone === 'sapin' ? '#1d4734' : '#6b1c26';
+    const stripeB = '#f2e4c9';
+    const stripeBDark = '#c9b693';
+
+    // Ombre sous le store
+    ctx.fillStyle = 'rgba(18, 12, 24, 0.36)';
+    ctx.fillRect(x + 2, y + 12, w - 4, 4);
+
+    // Contour supérieur + armature métallique
+    ctx.fillStyle = '#241820';
+    ctx.fillRect(x - 1, y - 1, w + 2, 12);
+
+    // Rayures verticales + festons inférieurs
+    const stripeW = 8;
+    for (let sx = 0; sx < w; sx += stripeW) {
+      const segW = Math.min(stripeW, w - sx);
+      const isA = Math.floor(sx / stripeW) % 2 === 0;
+      ctx.fillStyle = isA ? stripeA : stripeB;
+      ctx.fillRect(x + sx, y, segW, 7);
+      ctx.fillStyle = isA ? stripeADark : stripeBDark;
+      ctx.fillRect(x + sx, y + 7, segW, 3);
+      // Petit feston arrondi en bas
+      ctx.fillStyle = isA ? stripeADark : stripeBDark;
+      ctx.fillRect(x + sx + 1, y + 10, Math.max(1, segW - 2), 2);
+    }
+
+    // Reflet supérieur crépusculaire + liseré doré
+    ctx.fillStyle = 'rgba(255, 240, 200, 0.35)';
+    ctx.fillRect(x, y, w, 1);
+    ctx.fillStyle = '#e5b96c';
+    ctx.fillRect(x, y + 7, w, 1);
+
+    // Bras de maintien en fer noir aux deux extrémités
+    ctx.fillStyle = '#262b34';
+    ctx.fillRect(x + 3, y + 10, 3, 9);
+    ctx.fillRect(x + w - 6, y + 10, 3, 9);
+  }
+  ctx.restore();
 }
 
 export function renderForegroundParallax(ctx, camera, level, assets) {

@@ -40,18 +40,18 @@ export function createMission1() {
       { sprite: 'prop_lamp', x: 4920, offsetY: 14 },
     ],
 
-    // Plateformes traversables par le dessous (échafaudages & balcons calés sur groundY - 70/66)
+    // Plateformes traversables par le dessous (variées par façade : 1 seul échafaudage bois)
     platforms: [
       { sprite: 'plat_scaffold', x: 210, y: groundY - 70, w: 120, drawOffsetX: -4, drawOffsetY: -6 },
       { sprite: 'plat_balcony', x: 640, y: groundY - 66, w: 112, drawOffsetX: -4, drawOffsetY: -22 },
-      { sprite: 'plat_scaffold', x: 1090, y: groundY - 70, w: 120, drawOffsetX: -4, drawOffsetY: -6 },
+      { style: 'corniche', tone: 'sandstone', x: 1090, y: groundY - 68, w: 116 },
       { sprite: 'plat_balcony', x: 1580, y: groundY - 66, w: 112, drawOffsetX: -4, drawOffsetY: -22 },
-      { sprite: 'plat_scaffold', x: 2050, y: groundY - 70, w: 120, drawOffsetX: -4, drawOffsetY: -6 },
-      { sprite: 'plat_balcony', x: 2560, y: groundY - 66, w: 112, drawOffsetX: -4, drawOffsetY: -22 },
-      { sprite: 'plat_scaffold', x: 3040, y: groundY - 70, w: 120, drawOffsetX: -4, drawOffsetY: -6 },
+      { style: 'marquise', x: 2050, y: groundY - 68, w: 122 },
+      { style: 'auvent', tone: 'bordeaux', x: 2560, y: groundY - 66, w: 114 },
+      { style: 'marquise', x: 3040, y: groundY - 68, w: 118 },
       { sprite: 'plat_balcony', x: 3530, y: groundY - 66, w: 112, drawOffsetX: -4, drawOffsetY: -22 },
-      { sprite: 'plat_scaffold', x: 4020, y: groundY - 70, w: 120, drawOffsetX: -4, drawOffsetY: -6 },
-      { sprite: 'plat_balcony', x: 4480, y: groundY - 66, w: 112, drawOffsetX: -4, drawOffsetY: -22 },
+      { style: 'auvent', tone: 'sapin', x: 4020, y: groundY - 66, w: 116 },
+      { style: 'corniche', tone: 'rose', x: 4480, y: groundY - 66, w: 112 },
     ],
 
     walls: [],
