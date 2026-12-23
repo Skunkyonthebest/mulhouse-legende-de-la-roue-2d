@@ -1,80 +1,57 @@
-// Mission 1 complète (~3200 px, ~7 écrans) : Place de la Réunion -> Hôtel de Ville
-// Inclut les 5 Schnoukis (Soldat, Lourd, Volant, Kamikaze, Technicien),
-// les bulles-otages (Carnet de Mulhouse), la monture Bob et Boss 1 Amiral Ciboulo !
+// Mission 1 — Acte 1A : Rue du Sauvage -> Rue Mercière -> Place de la Réunion (Hôtel de Ville)
+// Décors modulaires TAB-01..TAB-10 chargés depuis src/levels/mulhouse-segments.json (4 800 px, 10 tableaux).
+// Inclut les 5 Schnoukis, l'arsenal alsacien (4 armes + plats + barils explosifs),
+// les bulles-otages (Carnet de Mulhouse), la monture Bob et Boss 1 Amiral Ciboulo.
 
 import { Schnouki } from '../entities/schnouki.js';
 import { DestructibleCrate, ExplosiveBarrel } from '../entities/destructible.js';
 import { HostageBubble } from '../entities/hostageBubble.js';
 import { BobMount } from '../player/bobMount.js';
+import mulhouseSegments from './mulhouse-segments.json' with { type: 'json' };
 
 export function createMission1() {
-  const groundY = 224;
-  const width = 3240; // ~6.75 écrans de 480px
+  const segments = mulhouseSegments.segments || [];
+  const groundY = mulhouseSegments.floorY || 236;
+  const width = segments.reduce(
+    (maxX, seg) => Math.max(maxX, seg.worldX + seg.width),
+    4800
+  );
 
   return {
     id: 'mission1',
-    title: 'MISSION 1 — PLACE DE LA RÉUNION',
+    title: 'ACTE 1A — RUE DU SAUVAGE → RÉUNION',
     width,
     groundY,
     groundSprite: 'ground_tram',
 
-    // Bâtiments Plan 2 (1.0x)
-    buildings: [
-      { sprite: 'bldg_colombage_1', x: 0, offsetY: 4 },
-      { sprite: 'bldg_brasserie', x: 165, offsetY: 4 },
-      { sprite: 'bldg_colombage_terrasse', x: 335, offsetY: 4 },
-      { sprite: 'bldg_hotel_de_ville', x: 540, offsetY: 4 },
-      { sprite: 'bldg_colombage_1', x: 780, offsetY: 4 },
-      { sprite: 'bldg_brasserie', x: 960, offsetY: 4 },
-      { sprite: 'bldg_colombage_terrasse', x: 1150, offsetY: 4 },
-      { sprite: 'bldg_colombage_1', x: 1365, offsetY: 4 },
-      { sprite: 'bldg_brasserie', x: 1555, offsetY: 4 },
-      { sprite: 'bldg_hotel_de_ville', x: 1760, offsetY: 4 },
-      { sprite: 'bldg_colombage_terrasse', x: 2010, offsetY: 4 },
-      { sprite: 'bldg_colombage_1', x: 2215, offsetY: 4 },
-      { sprite: 'bldg_brasserie', x: 2410, offsetY: 4 },
-      { sprite: 'bldg_hotel_de_ville', x: 2740, offsetY: 4 },
-      { sprite: 'bldg_colombage_terrasse', x: 2985, offsetY: 4 },
-      { sprite: 'bldg_colombage_1', x: 3140, offsetY: 4 },
-    ],
+    // Décors modulaires TAB-01..TAB-10 (Plan 2 arrière-plan continu)
+    segments,
 
-    // Props de rue Plan 2
-    props: [
-      { sprite: 'prop_cafe', x: 215, offsetY: 2 },
-      { sprite: 'prop_barrels', x: 470, offsetY: 2 },
-      { sprite: 'prop_fountain', x: 690, offsetY: 2 },
-      { sprite: 'prop_cafe', x: 1005, offsetY: 2 },
-      { sprite: 'prop_barrels', x: 1315, offsetY: 2 },
-      { sprite: 'prop_fountain', x: 1935, offsetY: 2 },
-      { sprite: 'prop_cafe', x: 2280, offsetY: 2 },
-      { sprite: 'prop_barrels', x: 2560, offsetY: 2 },
-      { sprite: 'prop_fountain', x: 2880, offsetY: 2 },
-    ],
+    // Anciens modules procéduraux désactivés car remplacés par les tableaux TAB-xx
+    buildings: [],
+    props: [],
 
-    // Éléments de premier plan Plan 3 (1.15x)
+    // Premier plan léger Plan 3 (1.15x) aux transitions de zones sans masquer les façades
     foregroundProps: [
-      { sprite: 'prop_lamp', x: 140, offsetY: 6 },
-      { sprite: 'prop_lamp', x: 540, offsetY: 6 },
-      { sprite: 'prop_lamp', x: 960, offsetY: 6 },
-      { sprite: 'prop_lamp', x: 1410, offsetY: 6 },
-      { sprite: 'prop_lamp', x: 1890, offsetY: 6 },
-      { sprite: 'prop_lamp', x: 2370, offsetY: 6 },
-      { sprite: 'prop_lamp', x: 2850, offsetY: 6 },
-      { sprite: 'prop_lamp', x: 3330, offsetY: 6 },
+      { sprite: 'prop_lamp', x: 520, offsetY: 14 },
+      { sprite: 'prop_lamp', x: 1620, offsetY: 14 },
+      { sprite: 'prop_lamp', x: 2740, offsetY: 14 },
+      { sprite: 'prop_lamp', x: 3860, offsetY: 14 },
+      { sprite: 'prop_lamp', x: 4920, offsetY: 14 },
     ],
 
-    // Plateformes traversables par le dessous (échafaudages & balcons)
+    // Plateformes traversables par le dessous (échafaudages & balcons calés sur groundY - 70/66)
     platforms: [
-      { sprite: 'plat_scaffold', x: 195, y: 154, w: 120, drawOffsetX: -4, drawOffsetY: -6 },
-      { sprite: 'plat_balcony', x: 410, y: 158, w: 112, drawOffsetX: -4, drawOffsetY: -22 },
-      { sprite: 'plat_scaffold', x: 760, y: 154, w: 120, drawOffsetX: -4, drawOffsetY: -6 },
-      { sprite: 'plat_balcony', x: 1090, y: 158, w: 112, drawOffsetX: -4, drawOffsetY: -22 },
-      { sprite: 'plat_scaffold', x: 1380, y: 154, w: 120, drawOffsetX: -4, drawOffsetY: -6 },
-      { sprite: 'plat_balcony', x: 1710, y: 158, w: 112, drawOffsetX: -4, drawOffsetY: -22 },
-      { sprite: 'plat_scaffold', x: 2050, y: 154, w: 120, drawOffsetX: -4, drawOffsetY: -6 },
-      { sprite: 'plat_balcony', x: 2430, y: 158, w: 112, drawOffsetX: -4, drawOffsetY: -22 },
-      { sprite: 'plat_scaffold', x: 2810, y: 158, w: 120, drawOffsetX: -4, drawOffsetY: -6 },
-      { sprite: 'plat_balcony', x: 3005, y: 158, w: 112, drawOffsetX: -4, drawOffsetY: -22 },
+      { sprite: 'plat_scaffold', x: 210, y: groundY - 70, w: 120, drawOffsetX: -4, drawOffsetY: -6 },
+      { sprite: 'plat_balcony', x: 640, y: groundY - 66, w: 112, drawOffsetX: -4, drawOffsetY: -22 },
+      { sprite: 'plat_scaffold', x: 1090, y: groundY - 70, w: 120, drawOffsetX: -4, drawOffsetY: -6 },
+      { sprite: 'plat_balcony', x: 1580, y: groundY - 66, w: 112, drawOffsetX: -4, drawOffsetY: -22 },
+      { sprite: 'plat_scaffold', x: 2050, y: groundY - 70, w: 120, drawOffsetX: -4, drawOffsetY: -6 },
+      { sprite: 'plat_balcony', x: 2560, y: groundY - 66, w: 112, drawOffsetX: -4, drawOffsetY: -22 },
+      { sprite: 'plat_scaffold', x: 3040, y: groundY - 70, w: 120, drawOffsetX: -4, drawOffsetY: -6 },
+      { sprite: 'plat_balcony', x: 3530, y: groundY - 66, w: 112, drawOffsetX: -4, drawOffsetY: -22 },
+      { sprite: 'plat_scaffold', x: 4020, y: groundY - 70, w: 120, drawOffsetX: -4, drawOffsetY: -6 },
+      { sprite: 'plat_balcony', x: 4480, y: groundY - 66, w: 112, drawOffsetX: -4, drawOffsetY: -22 },
     ],
 
     walls: [],
@@ -83,97 +60,117 @@ export function createMission1() {
       return [
         new DestructibleCrate(155, groundY - 32, 'weapon_bretzel'),
         new DestructibleCrate(365, groundY - 32, 'bretzel'),
-        new ExplosiveBarrel(395, groundY - 28),
-        new DestructibleCrate(500, groundY - 32, 'weapon_laser'),
-        new DestructibleCrate(630, groundY - 32, 'energy'),
-        new ExplosiveBarrel(820, groundY - 28),
-        new DestructibleCrate(870, groundY - 32, 'weapon_gas'),
-        new DestructibleCrate(1220, groundY - 32, 'kougelhopf'),
-        new DestructibleCrate(1510, groundY - 32, 'weapon_rockets'),
-        new ExplosiveBarrel(1600, groundY - 28),
-        new DestructibleCrate(1920, groundY - 32, 'energy'),
-        new DestructibleCrate(2250, groundY - 32, 'weapon_laser'),
-        new ExplosiveBarrel(2360, groundY - 28),
-        new DestructibleCrate(2690, groundY - 32, 'choucroute'),
-        new DestructibleCrate(2940, groundY - 32, 'weapon_rockets'),
+        new ExplosiveBarrel(410, groundY - 28),
+        new DestructibleCrate(580, groundY - 32, 'weapon_laser'),
+        new DestructibleCrate(860, groundY - 32, 'energy'),
+        new ExplosiveBarrel(1030, groundY - 28),
+        new DestructibleCrate(1210, groundY - 32, 'weapon_gas'),
+        new DestructibleCrate(1520, groundY - 32, 'kougelhopf'),
+        new DestructibleCrate(1975, groundY - 32, 'weapon_rockets'),
+        new ExplosiveBarrel(2180, groundY - 28),
+        new DestructibleCrate(2460, groundY - 32, 'energy'),
+        new DestructibleCrate(2950, groundY - 32, 'weapon_laser'),
+        new ExplosiveBarrel(3420, groundY - 28),
+        new DestructibleCrate(3870, groundY - 32, 'choucroute'),
+        new DestructibleCrate(4380, groundY - 32, 'weapon_rockets'),
       ];
     },
 
     createHostages() {
       return [
-        new HostageBubble(455, 118, 'hotel_de_ville', 'VIVE LE DOUBLE ESCALIER !'),
-        new HostageBubble(1130, 118, 'fontaine_hallebardier', "L'EAU EST FRAÎCHE !"),
-        new HostageBubble(1750, 118, 'temple_saint_etienne', 'MA FLÈCHE DE 97M !'),
-        new HostageBubble(2470, 118, 'bretzel_alsacien', 'DU GROS SEL, VITE !'),
+        new HostageBubble(680, groundY - 106, 'hotel_de_ville', 'VIVE LE DOUBLE ESCALIER !'),
+        new HostageBubble(1620, groundY - 106, 'fontaine_hallebardier', "L'EAU EST FRAÎCHE !"),
+        new HostageBubble(2600, groundY - 106, 'temple_saint_etienne', 'MA FLÈCHE DE 97M !'),
+        new HostageBubble(3570, groundY - 106, 'bretzel_alsacien', 'DU GROS SEL, VITE !'),
       ];
     },
 
     createBob() {
-      // Bob attend héroïquement juste avant l'approche de l'Hôtel de Ville !
-      return new BobMount(2075, groundY - 46);
+      // Bob attend ponctuellement sur le débouché Rue Mercière (TAB-09) avant la Place de la Réunion
+      return new BobMount(3920, groundY - 46);
     },
 
     createInitialEnemies() {
       return [
-        new Schnouki('soldat', 295, groundY - 32),
-        new Schnouki('soldat', 415, groundY - 32),
-        new Schnouki('volant', 475, 118),
-        new Schnouki('kamikaze', 1050, groundY - 32),
-        new Schnouki('technicien', 1180, groundY - 32),
-        new Schnouki('soldat', 1620, groundY - 32),
-        new Schnouki('kamikaze', 1840, groundY - 32),
-        new Schnouki('volant', 2200, 108),
-        new Schnouki('lourd', 2380, groundY - 40),
-        new Schnouki('technicien', 2490, groundY - 32),
+        new Schnouki('soldat', 310, groundY - 32),
+        new Schnouki('soldat', 530, groundY - 32),
+        new Schnouki('volant', 790, groundY - 106),
+        new Schnouki('kamikaze', 1540, groundY - 32),
+        new Schnouki('technicien', 1740, groundY - 32),
+        new Schnouki('soldat', 2520, groundY - 32),
+        new Schnouki('kamikaze', 2740, groundY - 32),
+        new Schnouki('volant', 3090, groundY - 116),
+        new Schnouki('lourd', 3210, groundY - 40),
+        new Schnouki('technicien', 3780, groundY - 32),
       ];
     },
 
     arenas: [
       {
-        id: 'arena_reunion',
-        triggerX: 600,
-        lockX: 540,
+        id: 'arena_sauvage',
+        triggerX: 1120,
+        lockX: 960, // Cadrage exact sur TAB-03 (Rue du Sauvage)
         started: false,
         cleared: false,
         waveIndex: 0,
         waves: [
           [
-            { type: 'soldat', x: 960, y: groundY - 32 },
-            { type: 'soldat', x: 560, y: groundY - 32 },
-            { type: 'volant', x: 890, y: 112 },
+            { type: 'soldat', x: 1380, y: groundY - 32 },
+            { type: 'soldat', x: 990, y: groundY - 32 },
+            { type: 'volant', x: 1310, y: groundY - 112 },
           ],
           [
-            { type: 'lourd', x: 960, y: groundY - 40 },
-            { type: 'kamikaze', x: 575, y: groundY - 32 },
-            { type: 'technicien', x: 910, y: groundY - 32 },
+            { type: 'lourd', x: 1380, y: groundY - 40 },
+            { type: 'kamikaze', x: 1005, y: groundY - 32 },
+            { type: 'technicien', x: 1320, y: groundY - 32 },
           ],
         ],
       },
       {
-        id: 'arena_esplanade',
-        triggerX: 1380,
-        lockX: 1320,
+        id: 'arena_rotonde',
+        triggerX: 2040,
+        lockX: 1920, // Cadrage exact sur TAB-05 (Rotonde verrière)
         started: false,
         cleared: false,
         waveIndex: 0,
         waves: [
           [
-            { type: 'kamikaze', x: 1760, y: groundY - 32 },
-            { type: 'technicien', x: 1690, y: groundY - 32 },
-            { type: 'lourd', x: 1350, y: groundY - 40 },
+            { type: 'kamikaze', x: 2350, y: groundY - 32 },
+            { type: 'technicien', x: 2280, y: groundY - 32 },
+            { type: 'lourd', x: 1955, y: groundY - 40 },
           ],
           [
-            { type: 'volant', x: 1450, y: 102 },
-            { type: 'volant', x: 1660, y: 114 },
-            { type: 'kamikaze', x: 1770, y: groundY - 32 },
-            { type: 'soldat', x: 1345, y: groundY - 32 },
+            { type: 'volant', x: 2060, y: groundY - 120 },
+            { type: 'volant', x: 2260, y: groundY - 110 },
+            { type: 'kamikaze', x: 2360, y: groundY - 32 },
+            { type: 'soldat', x: 1950, y: groundY - 32 },
+          ],
+        ],
+      },
+      {
+        id: 'arena_victoires',
+        triggerX: 3480,
+        lockX: 3360, // Cadrage exact sur TAB-08 (Fontaine Place des Victoires)
+        started: false,
+        cleared: false,
+        waveIndex: 0,
+        waves: [
+          [
+            { type: 'soldat', x: 3790, y: groundY - 32 },
+            { type: 'technicien', x: 3720, y: groundY - 32 },
+            { type: 'volant', x: 3560, y: groundY - 116 },
+          ],
+          [
+            { type: 'lourd', x: 3780, y: groundY - 40 },
+            { type: 'kamikaze', x: 3395, y: groundY - 32 },
+            { type: 'volant', x: 3740, y: groundY - 112 },
           ],
         ],
       },
       {
         id: 'arena_boss_ciboulo',
-        triggerX: 2800,
-        lockX: 2740,
+        triggerX: 4380,
+        lockX: 4320, // Cadrage exact sur TAB-10 (Hôtel de Ville — Place de la Réunion)
         started: false,
         cleared: false,
         isBossArena: true,

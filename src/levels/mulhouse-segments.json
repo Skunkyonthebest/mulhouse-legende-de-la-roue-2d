@@ -1,0 +1,145 @@
+{
+  "act": "Acte 1A — Rue du Sauvage → Rue Mercière → Place de la Réunion",
+  "basePath": "assets/sprites/mulhouse",
+  "floorY": 236,
+  "referenceWidth": 480,
+  "referenceHeight": 270,
+  "excluded": ["TAB-20-ALIAS", "carrousel", "cathedrale"],
+  "segments": [
+    {
+      "id": "TAB-01",
+      "file": "TAB-01_rue-du-sauvage-palais-bourse.png",
+      "worldX": 0,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "zone": "rue-du-sauvage",
+      "propsSlots": []
+    },
+    {
+      "id": "TAB-02",
+      "file": "TAB-02_rue-du-sauvage-colonnade.png",
+      "worldX": 480,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "zone": "rue-du-sauvage",
+      "propsSlots": []
+    },
+    {
+      "id": "TAB-03",
+      "file": "TAB-03_rue-du-sauvage-facades-mansardes.png",
+      "worldX": 960,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "zone": "rue-du-sauvage",
+      "propsSlots": []
+    },
+    {
+      "id": "TAB-04",
+      "file": "TAB-04_rue-du-sauvage-angle-brique.png",
+      "worldX": 1440,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "zone": "rue-du-sauvage",
+      "propsSlots": []
+    },
+    {
+      "id": "TAB-05",
+      "file": "TAB-05_rue-du-sauvage-rotonde-verriere.png",
+      "worldX": 1920,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "zone": "rue-du-sauvage",
+      "propsSlots": [
+        {
+          "type": "tissu_kelsch",
+          "offsetX": 238,
+          "offsetY": -2,
+          "label": "Tissu Kelsch"
+        }
+      ]
+    },
+    {
+      "id": "TAB-06",
+      "file": "TAB-06_rue-du-sauvage-terrasse-bow-windows.png",
+      "worldX": 2400,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "zone": "rue-du-sauvage",
+      "propsSlots": [
+        {
+          "type": "kougelhopf",
+          "offsetX": 182,
+          "offsetY": -2,
+          "label": "Kougelhopf"
+        }
+      ]
+    },
+    {
+      "id": "TAB-07",
+      "file": "TAB-07_rue-merciere-verrieres-passage.png",
+      "worldX": 2880,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "zone": "rue-merciere",
+      "propsSlots": [
+        {
+          "type": "poterie_soufflenheim",
+          "offsetX": 140,
+          "offsetY": -2,
+          "label": "Poterie de Soufflenheim"
+        }
+      ]
+    },
+    {
+      "id": "TAB-08",
+      "file": "TAB-08_rue-merciere-fontaine-victoires.png",
+      "worldX": 3360,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "zone": "rue-merciere",
+      "propsSlots": []
+    },
+    {
+      "id": "TAB-09",
+      "file": "TAB-09_rue-merciere-debouche-reunion.png",
+      "worldX": 3840,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "zone": "rue-merciere",
+      "propsSlots": [
+        {
+          "type": "verre_vert",
+          "offsetX": 282,
+          "offsetY": -2,
+          "label": "Verre vert d'Alsace"
+        }
+      ]
+    },
+    {
+      "id": "TAB-10",
+      "file": "TAB-10_place-de-la-reunion-hotel-de-ville.png",
+      "worldX": 4320,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "zone": "place-de-la-reunion",
+      "propsSlots": [
+        {
+          "type": "klapperstein",
+          "offsetX": 374,
+          "offsetY": -18,
+          "label": "Klapperstein"
+        }
+      ]
+    }
+  ]
+}

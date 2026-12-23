@@ -1,10 +1,29 @@
-// Chargeur d'assets depuis public/assets/sprites/manifest.json
+// Chargeur d'assets depuis public/assets/sprites/manifest.json et src/levels/mulhouse-segments.json
+
+import mulhouseSegments from '../levels/mulhouse-segments.json' with { type: 'json' };
 
 export class AssetLoader {
   constructor() {
     this.sprites = new Map();
     this.meta = {};
     this.animations = {};
+    this.segmentsMeta = mulhouseSegments;
+  }
+
+  _loadImage(key, url) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        if (img.naturalWidth <= 0) {
+          reject(new Error(`Image vide (naturalWidth === 0): ${url}`));
+          return;
+        }
+        this.sprites.set(key, img);
+        resolve();
+      };
+      img.onerror = () => reject(new Error(`Échec chargement sprite: ${url}`));
+      img.src = url;
+    });
   }
 
   async loadAll() {
@@ -18,20 +37,16 @@ export class AssetLoader {
     const entries = Object.entries(this.meta).filter(
       ([, info]) => info && typeof info === 'object' && typeof info.src === 'string'
     );
-    await Promise.all(
-      entries.map(
-        ([key, info]) =>
-          new Promise((resolve, reject) => {
-            const img = new Image();
-            img.onload = () => {
-              this.sprites.set(key, img);
-              resolve();
-            };
-            img.onerror = () => reject(new Error(`Échec chargement sprite: ${info.src}`));
-            img.src = `./${info.src}`;
-          })
-      )
+
+    const basePath = mulhouseSegments.basePath || 'assets/sprites/mulhouse';
+    const segmentLoads = (mulhouseSegments.segments || []).map((seg) =>
+      this._loadImage(seg.id, `./${basePath}/${seg.file}`)
     );
+
+    await Promise.all([
+      ...entries.map(([key, info]) => this._loadImage(key, `./${info.src}`)),
+      ...segmentLoads,
+    ]);
   }
 
   get(key) {

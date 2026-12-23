@@ -1,8 +1,13 @@
-// Parallaxe 4 plans style Metal Slug avec culling strict et support du zoom caméra mobile :
-// Plan 0 (0.05x) ciel crépusculaire, Plan 1 (0.25x) horizon Mulhouse,
-// Plan 2 (1.0x) rue jouable modulaire, Plan 3 (1.15x) premier plan.
+// Rendu 5 couches strict style Metal Slug avec culling horizontal et support zoom mobile :
+// Couche 1 (Plan 0/1) : Ciel crépusculaire & parallaxe lointaine
+// Couche 2 (Plan 2a)  : Décors modulaires TAB-xx (arrière-plan)
+// Couche 3 (Plan 2b)  : Props patrimoniaux (propsSlots) & plateformes traversables
+// Couche 4 (main.js)  : Ennemis, projectiles, joueurs et effets
+// Couche 5 (Plan 3)   : Premier plan léger (+ HUD, Flash Info, Carnet dans main.js)
 
 import { VIEW_W, VIEW_H } from '../core/camera2d.js';
+
+const CULL_MARGIN = 64;
 
 export function renderParallaxBackground(ctx, camera, level, assets) {
   const vw = camera.viewW || VIEW_W;
@@ -10,17 +15,17 @@ export function renderParallaxBackground(ctx, camera, level, assets) {
   const zoom = camera.zoom || 1;
   const visW = camera.getVisibleWidth ? camera.getVisibleWidth() : vw;
 
-  // --- PLAN 0 (0.05x) : Ciel crépusculaire orangé/violet couvrant tout l'écran ---
+  // --- COUCHE 1 : Ciel crépusculaire orangé/violet couvrant tout l'écran ---
   const grad = ctx.createLinearGradient(0, 0, 0, vh);
-  grad.addColorStop(0, '#261d46');
-  grad.addColorStop(0.28, '#4e396d');
-  grad.addColorStop(0.58, '#a05d6b');
-  grad.addColorStop(0.84, '#d98c5f');
-  grad.addColorStop(1, '#3b2e3c');
+  grad.addColorStop(0, '#3a2b66');
+  grad.addColorStop(0.28, '#5c3c78');
+  grad.addColorStop(0.58, '#a65c6c');
+  grad.addColorStop(0.84, '#e18e5e');
+  grad.addColorStop(1, '#342c36');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, vw, vh);
 
-  // Nuages crépusculaires doux (0.05x)
+  // Nuages crépusculaires doux (parallaxe 0.05x)
   ctx.save();
   if (zoom !== 1) ctx.scale(zoom, zoom);
   const cloudPeriod = VIEW_W;
@@ -36,16 +41,15 @@ export function renderParallaxBackground(ctx, camera, level, assets) {
     ctx.fillRect(ox + 365, 22 + cloudOffsetY, 74, 5);
   }
 
-  // --- PLAN 1 (0.25x) : Bandeau d'horizon de Mulhouse (aligné au sol via camera.y) ---
+  // Horizon de Mulhouse (parallaxe 0.25x) visible en fond/secours ou au-dessus des décors
   const skyline = assets.get('bg_skyline');
-  if (skyline) {
+  if (skyline && (!level.segments || level.segments.length === 0)) {
     const sw = skyline.width;
     const scroll1 = ((Math.floor(camera.x * 0.25) % sw) + sw) % sw;
     const skyY = Math.floor(level.groundY - skyline.height + 6 - camera.y);
     for (let x = -scroll1; x < visW + sw; x += sw) {
       ctx.drawImage(skyline, Math.floor(x), skyY);
     }
-    // Fondu doux sur le bord supérieur du bandeau skyline pour effacer toute couture
     const seamGrad = ctx.createLinearGradient(0, skyY - 6, 0, skyY + 14);
     seamGrad.addColorStop(0, 'rgba(92, 69, 120, 0.85)');
     seamGrad.addColorStop(1, 'rgba(92, 69, 120, 0)');
@@ -55,65 +59,179 @@ export function renderParallaxBackground(ctx, camera, level, assets) {
   ctx.restore();
 }
 
+/**
+ * Saynètes pixel-art discrètes liées aux emplacements patrimoniaux (`propsSlots`) des tableaux Mulhouse.
+ */
+function renderPatrimoinePropSlot(ctx, slot, worldX, groundY) {
+  const x = Math.floor(worldX + (slot.offsetX || 0));
+  const y = Math.floor(groundY + (slot.offsetY || 0));
+
+  ctx.save();
+  // Petite ombre au sol
+  ctx.fillStyle = 'rgba(18, 12, 24, 0.35)';
+  ctx.fillRect(x - 7, y - 1, 14, 3);
+
+  switch (slot.type) {
+    case 'kougelhopf':
+      // Présentoir bois + kougelhopf doré saupoudré de sucre glace
+      ctx.fillStyle = '#5d4037';
+      ctx.fillRect(x - 6, y - 4, 12, 4);
+      ctx.fillStyle = '#d98a3c';
+      ctx.fillRect(x - 5, y - 11, 10, 7);
+      ctx.fillRect(x - 4, y - 13, 8, 2);
+      ctx.fillStyle = '#fff8e1';
+      ctx.fillRect(x - 4, y - 13, 8, 2);
+      ctx.fillRect(x - 5, y - 11, 2, 2);
+      ctx.fillRect(x + 3, y - 11, 2, 2);
+      break;
+
+    case 'tissu_kelsch':
+      // Rouleau de tissu Kelsch à carreaux rouges et écrus sur présentoir
+      ctx.fillStyle = '#4e342e';
+      ctx.fillRect(x - 7, y - 10, 14, 10);
+      ctx.fillStyle = '#f5eedc';
+      ctx.fillRect(x - 6, y - 9, 12, 8);
+      ctx.fillStyle = '#c62828';
+      ctx.fillRect(x - 6, y - 9, 12, 2);
+      ctx.fillRect(x - 6, y - 5, 12, 2);
+      ctx.fillRect(x - 3, y - 9, 2, 8);
+      ctx.fillRect(x + 2, y - 9, 2, 8);
+      break;
+
+    case 'poterie_soufflenheim':
+      // Moule / pichet en terre vernissée bleue & crème
+      ctx.fillStyle = '#1565c0';
+      ctx.fillRect(x - 5, y - 9, 10, 9);
+      ctx.fillRect(x - 3, y - 12, 6, 3);
+      ctx.fillStyle = '#fff59d';
+      ctx.fillRect(x - 3, y - 7, 2, 2);
+      ctx.fillRect(x + 1, y - 7, 2, 2);
+      ctx.fillRect(x - 1, y - 4, 2, 2);
+      break;
+
+    case 'verre_vert':
+      // Verre alsacien à pied vert sur guéridon
+      ctx.fillStyle = '#3e2723';
+      ctx.fillRect(x - 5, y - 5, 10, 5);
+      ctx.fillStyle = '#43a047';
+      ctx.fillRect(x - 1, y - 9, 2, 4);
+      ctx.fillRect(x - 3, y - 13, 6, 4);
+      ctx.fillStyle = '#c8e6c9';
+      ctx.fillRect(x - 2, y - 12, 2, 2);
+      break;
+
+    case 'klapperstein':
+      // Pierre des bavards suspendue par sa chaîne près de l'Hôtel de Ville
+      ctx.fillStyle = '#37474f';
+      ctx.fillRect(x - 1, y - 22, 2, 10);
+      ctx.fillStyle = '#90a4ae';
+      ctx.fillRect(x - 5, y - 12, 10, 9);
+      ctx.fillStyle = '#cfd8dc';
+      ctx.fillRect(x - 4, y - 11, 8, 2);
+      // Visage tirant la langue
+      ctx.fillStyle = '#263238';
+      ctx.fillRect(x - 3, y - 9, 2, 2);
+      ctx.fillRect(x + 1, y - 9, 2, 2);
+      ctx.fillStyle = '#ef5350';
+      ctx.fillRect(x - 1, y - 6, 2, 3);
+      break;
+
+    default:
+      break;
+  }
+  ctx.restore();
+}
+
 export function renderPlayableStreet(ctx, camera, level, assets) {
   const visW = camera.getVisibleWidth ? camera.getVisibleWidth() : VIEW_W;
   const visH = camera.getVisibleHeight ? camera.getVisibleHeight() : VIEW_H;
+  const viewLeft = camera.x - CULL_MARGIN;
+  const viewRight = camera.x + visW + CULL_MARGIN;
+  const startX = Math.floor(viewLeft);
+  const spanW = Math.ceil(visW + CULL_MARGIN * 2);
 
-  // --- PLAN 2 (1.0x) : Rue jouable modulaire (avec culling strict) ---
-  // 0. Fond de ruelle/muret alsacien continu (évite tout trou plat entre les maisons)
-  const startX = Math.floor(camera.x - 60);
-  const spanW = Math.ceil(visW + 140);
-  const wallTop = Math.floor(level.groundY - 42);
-  ctx.fillStyle = '#4a373f';
-  ctx.fillRect(startX, wallTop, spanW, 46);
-  ctx.fillStyle = '#654b51';
-  ctx.fillRect(startX, wallTop, spanW, 4);
-  ctx.fillStyle = '#33242b';
-  const pillarStart = Math.floor(startX / 48) * 48;
-  for (let px = pillarStart; px < startX + spanW; px += 48) {
-    ctx.fillRect(px, wallTop + 6, 8, 38);
-    ctx.fillStyle = '#3e2d35';
-    ctx.fillRect(px + 18, wallTop + 12, 16, 20);
-    ctx.fillStyle = '#33242b';
-  }
+  // --- COUCHE 2 : Décors modulaires TAB-xx (arrière-plan continu aligné sur floorY) ---
+  if (level.segments && level.segments.length > 0) {
+    // Soubassement pavé continu sous y = 270 pour éviter tout vide en portrait mobile
+    ctx.fillStyle = '#342c36';
+    ctx.fillRect(startX, VIEW_H - 1, spanW, Math.max(40, Math.ceil(visH)));
 
-  // 1. Bâtiments d'arrière-plan de rue
-  for (const b of level.buildings) {
-    const img = assets.get(b.sprite);
-    if (!img) continue;
-    if (!camera.isVisible(b.x, img.width)) continue;
-    ctx.drawImage(img, Math.floor(b.x), Math.floor(level.groundY - img.height + (b.offsetY || 0)));
-  }
+    for (const seg of level.segments) {
+      const segRight = seg.worldX + seg.width;
+      if (segRight < viewLeft || seg.worldX > viewRight) continue;
 
-  // 2. Sol pavé et rails de tramway raccordables + soubassement continu sous les rails
-  ctx.fillStyle = '#2d242c';
-  ctx.fillRect(startX, level.groundY + 34, spanW, Math.max(40, Math.ceil(visH)));
+      const img = assets.get(seg.id);
+      const drawX = Math.floor(seg.worldX);
+      const drawY = Math.floor(level.groundY - (seg.floorY ?? level.groundY));
 
-  const tileImg = assets.get(level.groundSprite || 'ground_tram');
-  if (tileImg) {
-    const tw = tileImg.width;
-    const startTile = Math.max(0, Math.floor((camera.x - 60) / tw));
-    const endTile = Math.ceil((camera.x + visW + 60) / tw);
-    const gy = Math.floor(level.groundY - 6);
-    for (let i = startTile; i <= endTile; i++) {
-      const tx = i * tw;
-      if (tx > level.width) break;
-      ctx.drawImage(tileImg, Math.floor(tx), gy);
+      if (img && img.naturalWidth > 0) {
+        ctx.drawImage(img, drawX, drawY, seg.width, seg.height);
+      } else {
+        ctx.fillStyle = '#3b2e3c';
+        ctx.fillRect(drawX, drawY, seg.width, seg.height);
+      }
+    }
+
+    // --- COUCHE 3 : Props patrimoniaux (propsSlots) liés à chaque tableau ---
+    for (const seg of level.segments) {
+      if (!seg.propsSlots || seg.propsSlots.length === 0) continue;
+      const segRight = seg.worldX + seg.width;
+      if (segRight < viewLeft || seg.worldX > viewRight) continue;
+      for (const slot of seg.propsSlots) {
+        renderPatrimoinePropSlot(ctx, slot, seg.worldX, level.groundY);
+      }
     }
   } else {
-    ctx.fillStyle = '#5d534a';
-    ctx.fillRect(Math.floor(camera.x), level.groundY, Math.ceil(visW), Math.ceil(visH));
+    // Fallback hérité pour les niveaux sans segments modulaires TAB-xx
+    const wallTop = Math.floor(level.groundY - 42);
+    ctx.fillStyle = '#4a373f';
+    ctx.fillRect(startX, wallTop, spanW, 46);
+    ctx.fillStyle = '#654b51';
+    ctx.fillRect(startX, wallTop, spanW, 4);
+    ctx.fillStyle = '#33242b';
+    const pillarStart = Math.floor(startX / 48) * 48;
+    for (let px = pillarStart; px < startX + spanW; px += 48) {
+      ctx.fillRect(px, wallTop + 6, 8, 38);
+      ctx.fillStyle = '#3e2d35';
+      ctx.fillRect(px + 18, wallTop + 12, 16, 20);
+      ctx.fillStyle = '#33242b';
+    }
+
+    for (const b of level.buildings) {
+      const img = assets.get(b.sprite);
+      if (!img) continue;
+      if (!camera.isVisible(b.x, img.width)) continue;
+      ctx.drawImage(img, Math.floor(b.x), Math.floor(level.groundY - img.height + (b.offsetY || 0)));
+    }
+
+    ctx.fillStyle = '#2d242c';
+    ctx.fillRect(startX, level.groundY + 34, spanW, Math.max(40, Math.ceil(visH)));
+
+    const tileImg = assets.get(level.groundSprite || 'ground_tram');
+    if (tileImg) {
+      const tw = tileImg.width;
+      const startTile = Math.max(0, Math.floor((camera.x - CULL_MARGIN) / tw));
+      const endTile = Math.ceil((camera.x + visW + CULL_MARGIN) / tw);
+      const gy = Math.floor(level.groundY - 6);
+      for (let i = startTile; i <= endTile; i++) {
+        const tx = i * tw;
+        if (tx > level.width) break;
+        ctx.drawImage(tileImg, Math.floor(tx), gy);
+      }
+    } else {
+      ctx.fillStyle = '#5d534a';
+      ctx.fillRect(Math.floor(camera.x), level.groundY, Math.ceil(visW), Math.ceil(visH));
+    }
+
+    for (const prop of level.props) {
+      const img = assets.get(prop.sprite);
+      if (!img) continue;
+      if (!camera.isVisible(prop.x, img.width)) continue;
+      ctx.drawImage(img, Math.floor(prop.x), Math.floor(level.groundY - img.height + (prop.offsetY || 2)));
+    }
   }
 
-  // 3. Props de rue (fontaine du Hallebardier, terrasses, tonneaux)
-  for (const prop of level.props) {
-    const img = assets.get(prop.sprite);
-    if (!img) continue;
-    if (!camera.isVisible(prop.x, img.width)) continue;
-    ctx.drawImage(img, Math.floor(prop.x), Math.floor(level.groundY - img.height + (prop.offsetY || 2)));
-  }
-
-  // 4. Plateformes traversables par le dessous (échafaudages & balcons)
+  // Plateformes traversables par le dessous (échafaudages & balcons)
   for (const plat of level.platforms) {
     if (!camera.isVisible(plat.x, plat.w)) continue;
     const img = assets.get(plat.sprite);
@@ -133,17 +251,16 @@ export function renderPlayableStreet(ctx, camera, level, assets) {
 export function renderForegroundParallax(ctx, camera, level, assets) {
   const zoom = camera.zoom || 1;
   const visW = camera.getVisibleWidth ? camera.getVisibleWidth() : VIEW_W;
-  // --- PLAN 3 (1.15x) : Premier plan (lampadaires, tonneaux proches) aligné au sol ---
+  // --- COUCHE 5 : Premier plan léger (1.15x) aligné au sol ---
   ctx.save();
   if (zoom !== 1) ctx.scale(zoom, zoom);
   for (const fg of level.foregroundProps) {
     const img = assets.get(fg.sprite);
     if (!img) continue;
     const screenX = Math.floor(fg.x - camera.x * 1.15);
-    if (screenX + img.width < -60 || screenX > visW + 60) continue;
+    if (screenX + img.width < -CULL_MARGIN || screenX > visW + CULL_MARGIN) continue;
     const baseY = Math.floor(level.groundY + 24 - img.height + (fg.offsetY || 0) - camera.y);
     ctx.drawImage(img, screenX, baseY);
   }
   ctx.restore();
 }
-
