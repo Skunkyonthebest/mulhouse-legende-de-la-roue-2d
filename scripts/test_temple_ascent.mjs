@@ -108,17 +108,25 @@ function createInput(overrides = {}) {
   for (const key of [
     'bob_vertical_0',
     'bob_vertical_1',
-    'temple_ascent_tower',
     'skunk_back',
     'poppy_back',
     'coco_back',
+    'temple_ascent_stage_1',
+    'temple_ascent_stage_2',
+    'temple_ascent_stage_3',
+    'temple_ascent_stage_4',
+    'temple_ascent_stage_5',
   ]) {
     assert.ok(manifest[key], `Asset "${key}" manquant dans manifest.json`);
     const p = path.join(ROOT, 'public', manifest[key].src);
-    assert.ok(fs.existsSync(p), `Fichier PNG manquant pour ${key} : ${p}`);
-    assert.ok(fs.statSync(p).size > 150, `Fichier PNG vide pour ${key}`);
+    assert.ok(fs.existsSync(p), `Fichier manquant pour ${key} : ${p}`);
+    assert.ok(fs.statSync(p).size > 150, `Fichier vide pour ${key}`);
   }
-  console.log('✓ 1. Fin de rue TAB-11 (5280 px, zéro coupure), balcon fontaine retiré & 6 sprites verticaux (Bob, tour, 3 chats de dos) OK');
+  const stagesCfg = level.finaleSequence.ascentBobTimeBoss.towerStages;
+  assert.equal(stagesCfg.length, 5, 'La tour verticale doit comporter 5 étages natifs 1:1');
+  const totalNativeH = stagesCfg.reduce((acc, k) => acc + (manifest[k]?.h || 0), 0);
+  assert.ok(totalNativeH >= 3000, `Hauteur native 1:1 cumulée attendue >= 3000px (reçu ${totalNativeH}px)`);
+  console.log(`✓ 1. Fin de rue TAB-11 (5280 px), 5 étages 1:1 (${totalNativeH} px natifs, 0 % étirement) & 3 chats de dos OK`);
 }
 
 // ── 2. Décollage -> Ascension jouable Dragon Spirit & Power-Up Feu 1/2/3 ─────

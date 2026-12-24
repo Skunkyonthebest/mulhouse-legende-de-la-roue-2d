@@ -800,5 +800,30 @@
     "w": 11,
     "h": 34,
     "anchor": "center"
+  },
+  "temple_ascent_stage_1": {
+    "src": "assets/sprites/mulhouse/temple_ascent_stage_1.webp",
+    "w": 480,
+    "h": 638
+  },
+  "temple_ascent_stage_2": {
+    "src": "assets/sprites/mulhouse/temple_ascent_stage_2.webp",
+    "w": 480,
+    "h": 638
+  },
+  "temple_ascent_stage_3": {
+    "src": "assets/sprites/mulhouse/temple_ascent_stage_3.webp",
+    "w": 480,
+    "h": 638
+  },
+  "temple_ascent_stage_4": {
+    "src": "assets/sprites/mulhouse/temple_ascent_stage_4.webp",
+    "w": 480,
+    "h": 638
+  },
+  "temple_ascent_stage_5": {
+    "src": "assets/sprites/mulhouse/temple_ascent_stage_5.webp",
+    "w": 480,
+    "h": 638
   }
 }

@@ -182,33 +182,43 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
   const w = VIEW_W;
   const h = VIEW_H;
   const t = finale.animTime || 0;
-  const towerImg = assets.get(finale.cfg?.ascentBobTimeBoss?.towerSprite || 'temple_ascent_tower');
-  const towerW = towerImg ? towerImg.width : VIEW_W;
-  const towerH = towerImg ? towerImg.height : 853;
-  // Corps du Temple étiré 5× en hauteur pour une vraie montée épique de 90 s à vitesse arcade (~39 px/s),
-  // tandis que la pointe de la flèche (top 148 px) garde ses proportions nettes au sommet (97 m) !
-  const spireSrcH = Math.min(148, towerH);
-  const bodySrcH = Math.max(1, towerH - spireSrcH);
-  const spireDrawH = 165;
-  const bodyDrawH = Math.round(bodySrcH * 5);
-  const totalTowerDrawH = spireDrawH + bodyDrawH;
 
-  const drawTowerAt = (topY) => {
-    if (!towerImg) return;
-    // Partie basse/centrale (portails, nef, rosace, beffroi, gargouilles) étirée 5×
-    ctx.drawImage(
-      towerImg,
-      0,
-      spireSrcH,
-      towerW,
-      bodySrcH,
-      x0,
-      topY + spireDrawH,
-      w,
-      bodyDrawH
-    );
-    // Pointe de la flèche de 97 m (0..spireSrcH) nette, raccordée exactement sur la ligne spireSrcH
-    ctx.drawImage(towerImg, 0, 0, towerW, spireSrcH, x0, topY, w, spireDrawH);
+  // 5 étages modulaires en pixel art 1:1 natif (480x638 chacun, 480x3190 total, 0 % d'étirement !)
+  const stageKeys = finale.cfg?.ascentBobTimeBoss?.towerStages || [
+    'temple_ascent_stage_1',
+    'temple_ascent_stage_2',
+    'temple_ascent_stage_3',
+    'temple_ascent_stage_4',
+    'temple_ascent_stage_5',
+  ];
+  // Ordre du haut (Étage 5 sommet) vers le bas (Étage 1 portails) pour le calcul des coordonnées Y
+  const orderedImgs = [];
+  for (let i = stageKeys.length - 1; i >= 0; i--) {
+    const im = assets.get(stageKeys[i]);
+    if (im && im.naturalWidth > 0) orderedImgs.push(im);
+  }
+
+  // Fallback si jamais un test mock ne fournit que l'ancien sprite unique
+  if (orderedImgs.length === 0) {
+    const fallback = assets.get(finale.cfg?.ascentBobTimeBoss?.towerSprite || 'temple_ascent_tower');
+    if (fallback) orderedImgs.push(fallback);
+  }
+
+  let totalTowerH = 0;
+  const stageLayout = orderedImgs.map((img) => {
+    const entry = { img, offsetY: totalTowerH, h: img.height };
+    totalTowerH += img.height;
+    return entry;
+  });
+  if (totalTowerH <= 0) totalTowerH = 3190;
+
+  // Rendu 1:1 strict avec culling vertical (seuls les 1-2 étages visibles dans [0..270] sont dessinés)
+  const drawTower1to1 = (topY) => {
+    for (const st of stageLayout) {
+      const sy = topY + st.offsetY;
+      if (sy + st.h < -2 || sy > h + 2) continue;
+      ctx.drawImage(st.img, x0, sy, w, st.h);
+    }
   };
 
   const tab11Img = assets.get('TAB-11');
@@ -219,13 +229,12 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
   ctx.rect(x0, 0, w, h);
   ctx.clip();
 
-  // 1. Décollage (1,05 s) : glissement vertical de TAB-11 + fondu fluide vers le portail du Temple vertical
+  // 1. Décollage (1,05 s) : glissement vertical de TAB-11 + fondu fluide vers les portails 1:1 de l'Étage 1
   if (finale.phase === 'bob_takeoff') {
     const p = Math.max(0, Math.min(1, finale.takeoffProgress || 0));
     const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
     const shiftY = Math.floor(ease * 30);
 
-    // Ciel d'altitude derrière TAB-11 qui glisse vers le bas
     ctx.fillStyle = '#3a2b66';
     ctx.fillRect(x0, 0, w, h);
 
@@ -236,103 +245,111 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
       renderTempleAnimatedBackdrop(ctx, tab11Seg, t, shiftY);
     }
 
-    // Fondu doux vers le bas de la tour verticale du Temple Saint-Étienne (portails gothiques)
-    if (towerImg) {
+    if (stageLayout.length > 0) {
       ctx.save();
       ctx.globalAlpha = ease;
-      const startTowerY = h - totalTowerDrawH; // Bas du Temple parfaitement calé sur y = 270
-      drawTowerAt(startTowerY);
+      const startTowerY = h - totalTowerH; // Parvis de l'Étage 1 parfaitement calé sur y = 270
+      drawTower1to1(startTowerY);
       ctx.restore();
     }
     ctx.restore();
     return;
   }
 
-  // 2. Ascension verticale Dragon Spirit (0 m -> 97 m sur 90 s) & Sommet 97 m (Boss Amiral Ciboulo)
+  // 2. Ascension verticale 1:1 Dragon Spirit (0 m -> 97 m sur 90 s) & Sommet 97 m (Boss Amiral Ciboulo)
   const prog = finale.phase === 'time_boss' ? 1 : Math.max(0, Math.min(1, finale.ascentProgress || 0));
-  const startTowerY = h - totalTowerDrawH; // -3420 : portails gothiques & nef en bas
-  const summitTowerY = 112;                // +112 : pointe de la flèche de 97 m visible dans la moitié basse au sommet !
+  const startTowerY = h - totalTowerH; // -2920 : parvis & triple portail en bas
+  // Dans l'Étage 5 (0..638), la croix culmine à y=330 : summitTowerY = -200 place la croix à y=130 (plein ciel au-dessus !)
+  const summitTowerY = totalTowerH >= 2000 ? -200 : 112;
   const towerY = Math.floor(startTowerY + (summitTowerY - startTowerY) * prog);
 
-  // Ciel astral nocturne/crépusculaire parfaitement raccordé à la ligne supérieure de la tour (#181233)
+  // Ciel astral de secours sous la tour
   const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, '#120c28');
-  sky.addColorStop(0.45, '#181233');
-  sky.addColorStop(0.82, '#2d1c4c');
-  sky.addColorStop(1, '#58315f');
+  sky.addColorStop(0, '#141027');
+  sky.addColorStop(0.55, '#1d153a');
+  sky.addColorStop(1, '#3a225c');
   ctx.fillStyle = sky;
   ctx.fillRect(x0, 0, w, h);
 
-  // Étoiles scintillantes au sommet
-  const starAlpha = Math.max(0, Math.min(1, (prog - 0.80) / 0.16));
+  // Tour verticale modulaire 1:1 (5 étages cullés, 0 % d'étirement)
+  drawTower1to1(towerY);
+
+  // Lueur chaude respirante sur la Grande Rosace (située vers y=2190 de la tour complète)
+  const roseScreenY = towerY + 2190;
+  if (roseScreenY > -70 && roseScreenY < h + 70) {
+    const glow = 0.11 + Math.sin(t * 2.6) * 0.04;
+    const rg = ctx.createRadialGradient(x0 + 240, roseScreenY, 8, x0 + 240, roseScreenY, 64);
+    rg.addColorStop(0, `rgba(255, 224, 130, ${(glow * 1.4).toFixed(3)})`);
+    rg.addColorStop(0.55, `rgba(255, 167, 38, ${glow.toFixed(3)})`);
+    rg.addColorStop(1, 'rgba(255, 167, 38, 0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(x0 + 170, roseScreenY - 68, 140, 136);
+  }
+
+  // Grande Roue / Horloge céleste de Mulhouse apparaissant dans le ciel étoilé au-dessus de la croix (86 m -> 97 m & Boss)
+  const wheelAlpha = Math.max(0, Math.min(1, (prog - 0.85) / 0.13));
+  if (wheelAlpha > 0.01) {
+    renderCelestialTimeWheel(ctx, x0, t, wheelAlpha);
+  }
+
+  // Étoiles scintillantes douces dans le ciel du sommet
+  const starAlpha = Math.max(0, Math.min(1, (prog - 0.82) / 0.14));
   if (starAlpha > 0) {
     ctx.save();
     ctx.globalAlpha = starAlpha;
-    for (let i = 0; i < 28; i++) {
+    for (let i = 0; i < 20; i++) {
       const sx = x0 + ((i * 71 + 17) % (w - 8)) + 4;
-      const sy = ((i * 37 + 9) % 132) + 6;
-      const blink = Math.sin(t * 3.2 + i * 1.3) > 0.15;
-      ctx.fillStyle = blink ? '#fff59d' : 'rgba(255, 224, 178, 0.48)';
-      ctx.fillRect(sx, sy, blink ? 2 : 1, blink ? 2 : 1);
+      const sy = ((i * 37 + 9) % 118) + 6;
+      const blink = Math.sin(t * 3.2 + i * 1.3) > 0.25;
+      if (!blink) continue;
+      ctx.fillStyle = '#fff59d';
+      ctx.fillRect(sx, sy, 2, 2);
     }
     ctx.restore();
   }
 
-  // Grande Roue / Horloge céleste de Mulhouse qui apparaît derrière la flèche en approchant des 97 m
-  const wheelAlpha = Math.max(0, Math.min(1, (prog - 0.88) / 0.11));
-  renderCelestialTimeWheel(ctx, x0, t, wheelAlpha);
-
-  // Tour verticale pixel art du Temple Saint-Étienne (défilement vers le bas)
-  if (towerImg) {
-    drawTowerAt(towerY);
-
-    // Raccord céleste discret sur le bord supérieur de l'image (hors croix centrale) quand on atteint le sommet
-    if (towerY > 0) {
-      const seamH = 26;
-      const seamGrad = ctx.createLinearGradient(0, towerY, 0, towerY + seamH);
-      seamGrad.addColorStop(0, 'rgba(24, 18, 51, 0.92)');
-      seamGrad.addColorStop(1, 'rgba(24, 18, 51, 0)');
-      ctx.fillStyle = seamGrad;
-      ctx.fillRect(x0, towerY, 210, seamH);
-      ctx.fillRect(x0 + 270, towerY, w - 270, seamH);
-    }
-  }
-
-  // Nuages crépusculaires dorés qui traversent doucement le ciel près de la flèche (75 m -> 97 m & Boss)
-  const cloudAlpha = Math.max(0, Math.min(1, (prog - 0.76) / 0.18));
+  // Parallaxe atmosphérique douce : bancs de nuages crépusculaires dérivants (accentue le vertige dès mi-hauteur)
+  const cloudAlpha = Math.max(0, Math.min(1, (prog - 0.34) / 0.28));
   if (cloudAlpha > 0) {
     ctx.save();
-    ctx.globalAlpha = cloudAlpha;
-    const drift1 = Math.floor(t * 18) % w;
-    ctx.fillStyle = 'rgba(247, 172, 128, 0.24)';
+    // Parallaxe verticale (défile plus vite que la tour) + dérive horizontale lente
+    const cloudScrollY = finale.phase === 'bob_ascent' ? Math.floor(t * 48) % (h + 90) : 0;
+    const drift1 = Math.floor(t * 16) % w;
+    ctx.globalAlpha = cloudAlpha * 0.22;
+    ctx.fillStyle = prog > 0.72 ? '#f7b292' : '#ffd0a6';
     for (let rep = -1; rep <= 1; rep++) {
       const ox = x0 + rep * w - drift1;
-      ctx.fillRect(ox + 16, 176, 118, 7);
-      ctx.fillRect(ox + 38, 171, 68, 5);
-      ctx.fillRect(ox + 280, 194, 134, 8);
-      ctx.fillRect(ox + 312, 189, 76, 5);
+      const cyA = finale.phase === 'bob_ascent' ? ((cloudScrollY + 40) % (h + 60)) - 30 : 182;
+      const cyB = finale.phase === 'bob_ascent' ? ((cloudScrollY + 175) % (h + 60)) - 30 : 216;
+      ctx.fillRect(ox + 10, cyA, 112, 7);
+      ctx.fillRect(ox + 28, cyA - 4, 66, 4);
+      ctx.fillRect(ox + 328, cyB, 126, 8);
+      ctx.fillRect(ox + 354, cyB - 5, 72, 5);
     }
-    const drift2 = Math.floor(t * 30) % w;
-    ctx.fillStyle = 'rgba(255, 214, 165, 0.22)';
-    for (let rep = -1; rep <= 1; rep++) {
-      const ox = x0 + rep * w - drift2;
-      ctx.fillRect(ox + 10, 240, 152, 9);
-      ctx.fillRect(ox + 215, 244, 170, 10);
-      ctx.fillRect(ox + 400, 238, 105, 9);
+    if (prog > 0.72) {
+      const drift2 = Math.floor(t * 28) % w;
+      ctx.globalAlpha = Math.min(1, (prog - 0.72) / 0.24) * 0.20;
+      ctx.fillStyle = '#ffe0b2';
+      for (let rep = -1; rep <= 1; rep++) {
+        const ox = x0 + rep * w - drift2;
+        ctx.fillRect(ox + 8, 242, 146, 9);
+        ctx.fillRect(ox + 220, 246, 162, 10);
+        ctx.fillRect(ox + 402, 240, 102, 8);
+      }
     }
     ctx.restore();
   }
 
-  // Filets d'air verticaux sur les bords pendant la montée Dragon Spirit (effet de vitesse ascensionnelle)
+  // Filets d'air verticaux discrets sur les bords pendant la montée Dragon Spirit
   if (finale.phase === 'bob_ascent') {
-    ctx.strokeStyle = 'rgba(255, 236, 179, 0.26)';
+    ctx.strokeStyle = 'rgba(255, 236, 179, 0.24)';
     ctx.lineWidth = 1;
     for (let i = 0; i < 10; i++) {
-      const side = i % 2 === 0 ? 12 + (i * 11) % 58 : w - 70 + (i * 13) % 58;
-      const ly = Math.floor((t * 240 + i * 53) % (h + 40)) - 20;
+      const side = i % 2 === 0 ? 10 + (i * 11) % 52 : w - 64 + (i * 13) % 52;
+      const ly = Math.floor((t * 220 + i * 53) % (h + 40)) - 20;
       ctx.beginPath();
       ctx.moveTo(x0 + side, ly);
-      ctx.lineTo(x0 + side, ly + 18);
+      ctx.lineTo(x0 + side, ly + 16);
       ctx.stroke();
     }
   }

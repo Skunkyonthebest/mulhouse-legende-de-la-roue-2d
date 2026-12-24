@@ -32,6 +32,13 @@
       "id": "bob",
       "segmentId": "TAB-11",
       "towerSprite": "temple_ascent_tower",
+      "towerStages": [
+        "temple_ascent_stage_1",
+        "temple_ascent_stage_2",
+        "temple_ascent_stage_3",
+        "temple_ascent_stage_4",
+        "temple_ascent_stage_5"
+      ],
       "label": "Ascension du Temple Saint-Étienne (97 m)",
       "ascentTriggerX": 5165,
       "lockX": 4800,
