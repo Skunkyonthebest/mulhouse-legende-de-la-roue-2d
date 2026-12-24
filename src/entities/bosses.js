@@ -42,6 +42,12 @@ export class AmiralCiboulo {
     this.hp = Math.max(0, this.hp - amount);
     this.hitFlash = 0.09;
     game.audio.playHit();
+    if (amount >= 30) {
+      game.loop.triggerHitStop(0.032);
+      game.camera.shake(3.0, 0.14);
+    } else if (this.isTimeBoss) {
+      game.camera.shake(1.2, 0.08);
+    }
     game.particles.spawnHitSparks(
       this.x + this.w / 2 + (Math.random() * 30 - 15),
       this.y + this.h / 2,
@@ -55,7 +61,8 @@ export class AmiralCiboulo {
       this.beamActive = 0;
       this.beamTelegraph = 0;
       game.score += 3500;
-      game.camera.shake(7, 0.5);
+      game.loop.triggerHitStop(0.06);
+      game.camera.shake(6.5, 0.45);
       game.particles.spawnBigBanner(this.x + this.w / 2, this.y + 12, 'AMIRAL CIBOULO VAINCU !', '#ffca28');
       game.flashInfo.setUrgentMessage("FLASH INFO : L'AMIRAL CIBOULO PREND LA FUITE ! LA ROUE EST SAUVÉE !");
       // Lâche un coffre de bretzels en bonus visuel
@@ -176,12 +183,20 @@ export class AmiralCiboulo {
         this.beamTelegraph = 0.65;
         game.particles.spawnFloatingText(this.x + this.w / 2, this.y - 8, 'RAYON TRACTEUR !', '#80deea');
       } else {
-        // Largage de renforts Schnoukis (si moins de 3 ennemis actifs)
+        // Largage de renforts Schnoukis (volants en phase aérienne au-dessus du Temps)
         if (game.enemies.length < 3) {
           const dropX = Math.max(this.arenaLeft + 24, Math.min(this.arenaRight - 36, this.x + this.w / 2));
-          const type = enraged && Math.random() > 0.4 ? 'kamikaze' : 'soldat';
-          game.enemies.push(new Schnouki(type, dropX, this.groundY - 34));
-          game.particles.spawnShockwave(dropX + 12, this.groundY - 16, '#a5d6a7', 34);
+          if (this.isTimeBoss) {
+            const airY = 82 + Math.floor(Math.random() * 64);
+            const flyer = new Schnouki('volant', dropX, airY);
+            flyer.arenaId = 'arena_boss_temps';
+            game.enemies.push(flyer);
+            game.particles.spawnShockwave(dropX + 12, airY + 12, '#ffca28', 36);
+          } else {
+            const type = enraged && Math.random() > 0.4 ? 'kamikaze' : 'soldat';
+            game.enemies.push(new Schnouki(type, dropX, this.groundY - 34));
+            game.particles.spawnShockwave(dropX + 12, this.groundY - 16, '#a5d6a7', 34);
+          }
         }
         // Offre une caisse / bretzel occasionnellement
         if (Math.random() < 0.45) {
@@ -196,6 +211,21 @@ export class AmiralCiboulo {
     const cx = Math.floor(this.x + this.w / 2);
 
     ctx.save();
+    // Aura temporelle dorée autour du Boss « au-dessus du Temps »
+    if (this.isTimeBoss) {
+      ctx.save();
+      ctx.translate(cx, Math.floor(this.y + this.h / 2));
+      ctx.rotate(this.phase * 0.9);
+      ctx.strokeStyle = 'rgba(255, 213, 79, 0.42)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 48, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
     // Rayon tracteur télégraphié ou actif
     if (this.beamTelegraph > 0) {
       ctx.strokeStyle = 'rgba(128, 222, 234, 0.7)';

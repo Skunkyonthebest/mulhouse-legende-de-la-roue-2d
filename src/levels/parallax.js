@@ -6,6 +6,10 @@
 // Couche 5 (Plan 3)   : Premier plan léger (+ HUD, Flash Info, Carnet dans main.js)
 
 import { VIEW_W, VIEW_H } from '../core/camera2d.js';
+import {
+  renderTempleAnimatedBackdrop,
+  renderTimeSceneBackdrop,
+} from './templeAscentPhase.js';
 
 const CULL_MARGIN = 64;
 
@@ -142,13 +146,22 @@ function renderPatrimoinePropSlot(ctx, slot, worldX, groundY) {
   ctx.restore();
 }
 
-export function renderPlayableStreet(ctx, camera, level, assets) {
+export function renderPlayableStreet(ctx, camera, level, assets, finale = null) {
   const visW = camera.getVisibleWidth ? camera.getVisibleWidth() : VIEW_W;
   const visH = camera.getVisibleHeight ? camera.getVisibleHeight() : VIEW_H;
   const viewLeft = camera.x - CULL_MARGIN;
   const viewRight = camera.x + visW + CULL_MARGIN;
   const startX = Math.floor(viewLeft);
   const spanW = Math.ceil(visW + CULL_MARGIN * 2);
+  const animTime = finale ? finale.animTime : performance.now() / 1000;
+  const ascentProgress = finale ? finale.ascentProgress : 1;
+  const excludedIds =
+    finale &&
+    finale.phase === 'hdv_anchor' &&
+    camera.locked &&
+    finale.cfg?.anchorHotelDeVille?.excludeSegments
+      ? finale.cfg.anchorHotelDeVille.excludeSegments
+      : null;
 
   // --- COUCHE 2 : Décors modulaires TAB-xx (arrière-plan continu aligné sur floorY) ---
   if (level.segments && level.segments.length > 0) {
@@ -157,23 +170,34 @@ export function renderPlayableStreet(ctx, camera, level, assets) {
     ctx.fillRect(startX, VIEW_H - 1, spanW, Math.max(40, Math.ceil(visH)));
 
     for (const seg of level.segments) {
+      if (excludedIds && excludedIds.includes(seg.id)) continue;
       const segRight = seg.worldX + seg.width;
       if (segRight < viewLeft || seg.worldX > viewRight) continue;
 
-      const img = assets.get(seg.id);
       const drawX = Math.floor(seg.worldX);
       const drawY = Math.floor(level.groundY - (seg.floorY ?? level.groundY));
 
+      if (seg.aerial) {
+        renderTimeSceneBackdrop(ctx, seg, animTime, ascentProgress);
+        continue;
+      }
+
+      const img = assets.get(seg.id);
       if (img && img.naturalWidth > 0) {
         ctx.drawImage(img, drawX, drawY, seg.width, seg.height);
       } else {
         ctx.fillStyle = '#3b2e3c';
         ctx.fillRect(drawX, drawY, seg.width, seg.height);
       }
+
+      if (seg.animatedBackdrop) {
+        renderTempleAnimatedBackdrop(ctx, seg, animTime);
+      }
     }
 
     // --- COUCHE 3 : Props patrimoniaux (propsSlots) liés à chaque tableau ---
     for (const seg of level.segments) {
+      if (excludedIds && excludedIds.includes(seg.id)) continue;
       if (!seg.propsSlots || seg.propsSlots.length === 0) continue;
       const segRight = seg.worldX + seg.width;
       if (segRight < viewLeft || seg.worldX > viewRight) continue;

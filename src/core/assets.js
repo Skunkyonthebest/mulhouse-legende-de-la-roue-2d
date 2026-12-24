@@ -39,9 +39,9 @@ export class AssetLoader {
     );
 
     const basePath = mulhouseSegments.basePath || 'assets/sprites/mulhouse';
-    const segmentLoads = (mulhouseSegments.segments || []).map((seg) =>
-      this._loadImage(seg.id, `./${basePath}/${seg.file}`)
-    );
+    const segmentLoads = (mulhouseSegments.segments || [])
+      .filter((seg) => typeof seg.file === 'string' && seg.file.length > 0)
+      .map((seg) => this._loadImage(seg.id, `./${basePath}/${seg.file}`));
 
     await Promise.all([
       ...entries.map(([key, info]) => this._loadImage(key, `./${info.src}`)),

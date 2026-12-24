@@ -1,10 +1,52 @@
 {
-  "act": "Acte 1A — Rue du Sauvage → Rue Mercière → Place de la Réunion",
+  "act": "Acte 1A — Rue du Sauvage → Rue Mercière → Place de la Réunion → Scène du Temps",
   "basePath": "assets/sprites/mulhouse",
   "floorY": 236,
   "referenceWidth": 480,
   "referenceHeight": 270,
-  "excluded": ["TAB-20-ALIAS", "carrousel", "cathedrale"],
+  "excluded": ["TAB-20-ALIAS"],
+  "finaleSequence": {
+    "anchorHotelDeVille": {
+      "id": "hdv",
+      "segmentId": "TAB-10",
+      "label": "Hôtel de Ville & Place de la Réunion",
+      "triggerX": 4360,
+      "lockX": 4320,
+      "spawnX": 4370,
+      "excludeSegments": ["TAB-11", "TAB-12"]
+    },
+    "transitionTemple": {
+      "id": "temple",
+      "segmentId": "TAB-11",
+      "label": "Place de la Réunion — Fontaine & Manège",
+      "thresholdX": 4780,
+      "panoramicTriggerX": 4910,
+      "lockX": 4800,
+      "spawnX": 4820,
+      "pauseDuration": 2.8,
+      "skippable": true,
+      "headline": "PLACE DE LA RÉUNION — VERS LE TEMPLE SAINT-ÉTIENNE",
+      "subtitle": "Fontaine du Hallebardier & Manège • Bob prépare l'envol !"
+    },
+    "ascentBobTimeBoss": {
+      "id": "bob",
+      "segmentId": "TAB-12",
+      "label": "Envol sur Bob — Scène du Temps",
+      "ascentTriggerX": 5190,
+      "lockX": 5280,
+      "spawnX": 5340,
+      "bobMountY": 134,
+      "ascentDuration": 1.35,
+      "bossName": "AMIRAL CIBOULO — MAÎTRE DU TEMPS",
+      "aerialWaves": [
+        [
+          { "type": "volant", "offsetX": 310, "y": 78 },
+          { "type": "volant", "offsetX": 405, "y": 116 },
+          { "type": "volant", "offsetX": 355, "y": 156 }
+        ]
+      ]
+    }
+  },
   "segments": [
     {
       "id": "TAB-01",
@@ -132,6 +174,7 @@
       "height": 270,
       "floorY": 236,
       "zone": "place-de-la-reunion",
+      "excludeTemple": true,
       "propsSlots": [
         {
           "type": "klapperstein",
@@ -140,6 +183,31 @@
           "label": "Klapperstein"
         }
       ]
+    },
+    {
+      "id": "TAB-11",
+      "file": "TAB-11_place-de-la-reunion-temple-manege.png",
+      "worldX": 4800,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "zone": "place-de-la-reunion-temple",
+      "animatedBackdrop": {
+        "fountain": { "x": 119, "y": 213, "basinW": 62 },
+        "carousel": { "x": 394, "y": 192, "width": 86, "deckY": 216 }
+      },
+      "propsSlots": []
+    },
+    {
+      "id": "TAB-12",
+      "file": null,
+      "worldX": 5280,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "zone": "scene-du-temps",
+      "aerial": true,
+      "propsSlots": []
     }
   ]
 }

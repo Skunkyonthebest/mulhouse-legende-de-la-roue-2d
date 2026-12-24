@@ -24,8 +24,9 @@ export function createMission1() {
     groundY,
     groundSprite: 'ground_tram',
 
-    // Décors modulaires TAB-01..TAB-10 (Plan 2 arrière-plan continu)
+    // Décors modulaires TAB-01..TAB-12 (Plan 2 arrière-plan continu + Scène du Temps aérienne)
     segments,
+    finaleSequence: mulhouseSegments.finaleSequence || null,
 
     // Anciens modules procéduraux désactivés car remplacés par les tableaux TAB-xx
     buildings: [],
@@ -37,7 +38,6 @@ export function createMission1() {
       { sprite: 'prop_lamp', x: 1620, offsetY: 14 },
       { sprite: 'prop_lamp', x: 2740, offsetY: 14 },
       { sprite: 'prop_lamp', x: 3860, offsetY: 14 },
-      { sprite: 'prop_lamp', x: 4920, offsetY: 14 },
     ],
 
     // Plateformes traversables par le dessous (variées par façade : 1 seul échafaudage bois)
@@ -73,6 +73,7 @@ export function createMission1() {
         new ExplosiveBarrel(3420, groundY - 28),
         new DestructibleCrate(3870, groundY - 32, 'choucroute'),
         new DestructibleCrate(4380, groundY - 32, 'weapon_rockets'),
+        new DestructibleCrate(4870, groundY - 32, 'bretzel'),
       ];
     },
 
@@ -86,8 +87,9 @@ export function createMission1() {
     },
 
     createBob() {
-      // Bob attend ponctuellement sur le débouché Rue Mercière (TAB-09) avant la Place de la Réunion
-      return new BobMount(3920, groundY - 46);
+      // Bob attend ponctuellement au pied du Temple Saint-Étienne (TAB-11) pour l'envol vers la Scène du Temps
+      const launchX = mulhouseSegments.finaleSequence?.ascentBobTimeBoss?.ascentTriggerX || 5190;
+      return new BobMount(launchX - 15, groundY - 46);
     },
 
     createInitialEnemies() {
@@ -168,9 +170,25 @@ export function createMission1() {
         ],
       },
       {
-        id: 'arena_boss_ciboulo',
-        triggerX: 4380,
-        lockX: 4320, // Cadrage exact sur TAB-10 (Hôtel de Ville — Place de la Réunion)
+        id: 'arena_hotel_de_ville',
+        triggerX: 4360,
+        lockX: 4320, // Temps 1 : Ancrage strict Hôtel de Ville & Place de la Réunion (TAB-10, Temple exclu)
+        started: false,
+        cleared: false,
+        waveIndex: 0,
+        clearMessage: 'HÔTEL DE VILLE SÉCURISÉ ! EN AVANT VERS LA FONTAINE ET LE TEMPLE !',
+        waves: [
+          [
+            { type: 'soldat', x: 4720, y: groundY - 32 },
+            { type: 'technicien', x: 4650, y: groundY - 32 },
+            { type: 'volant', x: 4540, y: groundY - 118 },
+          ],
+        ],
+      },
+      {
+        id: 'arena_boss_temps',
+        triggerX: 5290,
+        lockX: 5280, // Temps 3 : Scène du Temps aérienne sur Bob (TAB-12)
         started: false,
         cleared: false,
         isBossArena: true,

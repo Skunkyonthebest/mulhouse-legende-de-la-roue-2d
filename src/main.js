@@ -6,7 +6,7 @@ import { Camera2D, VIEW_W, VIEW_H } from './core/camera2d.js';
 import { ArcadeAudio } from './core/audio.js';
 import { GameLoop } from './core/loop.js';
 import { CatController } from './player/catController.js';
-import { createMission1 } from './levels/mission1.js';
+import { createLevel1Reunion, FinaleAct1AController } from './levels/level1-reunion.js';
 import {
   renderParallaxBackground,
   renderPlayableStreet,
@@ -45,7 +45,8 @@ class MulhouseGame {
     this.mode = 'loading'; // 'loading' | 'select' | 'playing' | 'victory'
     this.score = 0;
 
-    this.level = createMission1();
+    this.level = createLevel1Reunion();
+    this.finale = new FinaleAct1AController(this.level);
     this.camera = new Camera2D(this.level.width);
     this.player = new CatController(0);
 
@@ -78,6 +79,12 @@ class MulhouseGame {
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
     document.addEventListener('fullscreenchange', onResize);
+
+    // Raccourci debug console / automatisation : window.__debugWarpFinale('hdv' | 'temple' | 'bob')
+    window.__debugWarpFinale = (stageId) => {
+      if (this.mode !== 'playing') this.startMission(this.player.activeIndex || 0, false);
+      return this.finale.warpToStage(stageId, this);
+    };
   }
 
   /**
@@ -177,6 +184,12 @@ class MulhouseGame {
         return;
       }
 
+      // Pause panoramique Temple : un tap/clic passe immédiatement la pause
+      if (this.mode === 'playing' && this.finale?.phase === 'temple_panorama') {
+        this.finale.panoramaTimer = 0;
+        return;
+      }
+
       // En jeu : tap/clic direct sur un portrait du HUD pour switcher de chat
       if (this.mode === 'playing') {
         for (const z of this.hud.portraitZones) {
@@ -207,6 +220,14 @@ class MulhouseGame {
     this.mode = 'select';
     this.syncCanvasViewport();
     this.loop.start();
+
+    // Raccourci debug URL : ?debug=hdv | ?debug=temple | ?debug=bob
+    const params = new URLSearchParams(window.location.search);
+    const dbg = params.get('debug');
+    if (dbg === 'hdv' || dbg === 'temple' || dbg === 'bob') {
+      this.startMission(0, false);
+      this.finale.warpToStage(dbg, this);
+    }
   }
 
   returnToSelect() {
@@ -221,7 +242,8 @@ class MulhouseGame {
       this.touchUI.enterFullscreenLandscape();
     }
 
-    this.level = createMission1();
+    this.level = createLevel1Reunion();
+    this.finale = new FinaleAct1AController(this.level);
     this.camera.reset(this.level.width);
     this.player.reset(startCatIndex);
     this.player.y = this.level.groundY - this.player.h;
@@ -267,21 +289,23 @@ class MulhouseGame {
           this.camera.lockAt(arena.lockX);
 
           if (arena.isBossArena) {
-            this.audio.playBossAlert();
-            this.boss = new AmiralCiboulo(
-              arena.lockX,
-              arena.lockX + VIEW_W,
-              this.level.groundY
-            );
-            this.flashInfo.setUrgentMessage(
-              "ALERTE MAXIMALE : L'AMIRAL CIBOULO VEUT VOLER LA ROUE DE MULHOUSE !"
-            );
-            this.particles.spawnBigBanner(
-              arena.lockX + VIEW_W / 2,
-              96,
-              'BOSS : AMIRAL CIBOULO !',
-              '#ff5252'
-            );
+            if (!this.boss) {
+              this.audio.playBossAlert();
+              this.boss = new AmiralCiboulo(
+                arena.lockX,
+                arena.lockX + VIEW_W,
+                this.level.groundY
+              );
+              this.flashInfo.setUrgentMessage(
+                "ALERTE MAXIMALE : L'AMIRAL CIBOULO VEUT VOLER LA ROUE DE MULHOUSE !"
+              );
+              this.particles.spawnBigBanner(
+                arena.lockX + VIEW_W / 2,
+                96,
+                'BOSS : AMIRAL CIBOULO !',
+                '#ff5252'
+              );
+            }
           } else {
             this.flashInfo.setUrgentMessage('ALERTE ARÈNE : VAGUE DE SCHNOUKIS EN APPROCHE !');
             this._spawnArenaWave(arena);
@@ -312,7 +336,9 @@ class MulhouseGame {
         this.camera.unlock();
         this.audio.playGo();
         this.hud.triggerGoArrow(3.5);
-        this.flashInfo.setUrgentMessage("VOIE LIBRE ! EN AVANT VERS L'HÔTEL DE VILLE !");
+        this.flashInfo.setUrgentMessage(
+          finished.clearMessage || "VOIE LIBRE ! EN AVANT VERS L'HÔTEL DE VILLE !"
+        );
       }
     }
   }
@@ -325,6 +351,21 @@ class MulhouseGame {
       enemy.arenaId = arena.id;
       this.enemies.push(enemy);
     }
+  }
+
+  _handleDebugWarpShortcuts() {
+    const jp = this.input.justPressed;
+    let stageId = null;
+    if (jp.has('Digit7') || jp.has('F7')) stageId = 'hdv';
+    else if (jp.has('Digit8') || jp.has('F8')) stageId = 'temple';
+    else if (jp.has('Digit9') || jp.has('F9')) stageId = 'bob';
+    if (!stageId) return false;
+
+    if (this.mode !== 'playing') {
+      this.startMission(this.player.activeIndex || 0, false);
+    }
+    this.finale.warpToStage(stageId, this);
+    return true;
   }
 
   update(dt) {
@@ -342,6 +383,14 @@ class MulhouseGame {
       const muted = this.audio.toggleMute();
       const btn = document.getElementById('btn-mute');
       if (btn) btn.textContent = muted ? '🔇' : '🔊';
+    }
+
+    // Raccourcis debug directs (7/F7: Hôtel de Ville, 8/F8: Fontaine/Manège, 9/F9: Envol Bob)
+    if (this.mode === 'select' || this.mode === 'playing') {
+      if (this._handleDebugWarpShortcuts()) {
+        this.input.endFrame();
+        return;
+      }
     }
 
     if (this.mode === 'select') {
@@ -375,6 +424,17 @@ class MulhouseGame {
     if (this.carnet.open) {
       this.carnet.update(this.input);
       this.touchUI.updateVisualState('paused', this.player);
+      this.input.endFrame();
+      return;
+    }
+
+    // Séquence de fin Acte 1A (3 temps continus : Ancrage HDV -> Panorama Temple -> Envol Bob)
+    const finalePaused = this.finale ? this.finale.update(dt, this) : false;
+    if (finalePaused) {
+      this.particles.update(dt);
+      this.hud.update(dt);
+      this.flashInfo.update(dt);
+      this.touchUI.updateVisualState(this.mode, this.player);
       this.input.endFrame();
       return;
     }
@@ -468,7 +528,7 @@ class MulhouseGame {
     ctx.save();
     this.camera.apply(ctx);
 
-    renderPlayableStreet(ctx, this.camera, this.level, this.assets);
+    renderPlayableStreet(ctx, this.camera, this.level, this.assets, this.finale);
 
     for (const crate of this.destructibles) {
       if (this.camera.isVisible(crate.x, crate.w)) {
@@ -519,6 +579,11 @@ class MulhouseGame {
 
     // 3. Parallaxe Plan 3 (premier plan 1.15x)
     renderForegroundParallax(ctx, this.camera, this.level, this.assets);
+
+    // 3b. Overlays de la séquence de fin Acte 1A (pause panoramique skippable, ascension Bob, badge debug)
+    if (this.finale) {
+      this.finale.renderOverlay(ctx, this);
+    }
 
     // 4. HUD Arcade & Bandeau FLASH INFO (alerte seule sur mobile)
     this.hud.render(ctx, this);
