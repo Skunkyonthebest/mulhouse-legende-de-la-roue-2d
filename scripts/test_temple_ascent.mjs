@@ -105,13 +105,20 @@ function createInput(overrides = {}) {
   const manifest = JSON.parse(
     fs.readFileSync(path.join(ROOT, 'public/assets/sprites/manifest.json'), 'utf8')
   );
-  for (const key of ['bob_vertical_0', 'bob_vertical_1', 'temple_ascent_tower']) {
+  for (const key of [
+    'bob_vertical_0',
+    'bob_vertical_1',
+    'temple_ascent_tower',
+    'skunk_back',
+    'poppy_back',
+    'coco_back',
+  ]) {
     assert.ok(manifest[key], `Asset "${key}" manquant dans manifest.json`);
     const p = path.join(ROOT, 'public', manifest[key].src);
     assert.ok(fs.existsSync(p), `Fichier PNG manquant pour ${key} : ${p}`);
-    assert.ok(fs.statSync(p).size > 500, `Fichier PNG vide pour ${key}`);
+    assert.ok(fs.statSync(p).size > 150, `Fichier PNG vide pour ${key}`);
   }
-  console.log('✓ 1. Fin de rue TAB-11 (5280 px, zéro coupure), balcon fontaine retiré & 3 nouveaux sprites PNG OK');
+  console.log('✓ 1. Fin de rue TAB-11 (5280 px, zéro coupure), balcon fontaine retiré & 6 sprites verticaux (Bob, tour, 3 chats de dos) OK');
 }
 
 // ── 2. Décollage -> Ascension jouable Dragon Spirit & Power-Up Feu 1/2/3 ─────
@@ -171,9 +178,14 @@ function createInput(overrides = {}) {
   );
   console.log('✓ 2. Décollage, contrôle libre Dragon Spirit & Power-Up Feu (1 -> 2 -> 3 + Météore) OK');
 
-  // ── 3. Vagues d'OVNI en formation & arrivée au sommet (97 m) -> Boss ────────
+  // ── 3. 14 formations d'OVNI sur 90 s (×5) & arrivée au sommet (97 m) -> Boss ──
+  assert.equal(
+    level.finaleSequence.ascentBobTimeBoss.ascentDuration,
+    90,
+    'La durée de l’ascension doit être de 90 s (5× plus longue)'
+  );
   let sawFireOrbDropper = false;
-  for (let i = 0; i < 380; i++) {
+  for (let i = 0; i < 1900; i++) {
     finale.update(0.05, game);
     if (game.enemies.some((e) => e.verticalAscentMode && e.dropOnDeath === 'fire_orb')) {
       sawFireOrbDropper = true;
@@ -181,14 +193,15 @@ function createInput(overrides = {}) {
     if (finale.phase === 'time_boss') break;
   }
 
-  assert.equal(finale.spawnedWaves.size, 4, 'Les 4 vagues verticales Dragon Spirit doivent toutes être déclenchées');
+  assert.equal(finale.spawnedWaves.size, 14, 'Les 14 vagues verticales Dragon Spirit doivent toutes être déclenchées');
   assert.equal(sawFireOrbDropper, true, 'Les formations doivent inclure des OVNI lâchant une orbe fire_orb');
   assert.equal(finale.altitudeMeters, 97, 'L’altitude finale doit atteindre 97 m');
   assert.equal(finale.phase, 'time_boss', 'La fin de l’ascension doit basculer sur le sommet time_boss');
   assert.equal(game.bob.verticalMode, false, 'Au sommet, Bob doit revenir en vue latérale classique face au Boss');
   assert.ok(game.boss && game.boss.alive, 'Amiral Ciboulo doit apparaître au sommet de la flèche de 97 m');
+  assert.equal(game.boss.maxHp, 1380, 'Amiral Ciboulo doit être 3× plus résistant (1380 PV)');
   assert.equal(game.camera.lockX, 4800, 'La caméra reste verrouillée au-dessus de TAB-11 (4800)');
-  console.log('✓ 3. 4 formations OVNI, montée 0 m -> 97 m & bascule continue vers Amiral Ciboulo OK');
+  console.log('✓ 3. 14 formations OVNI sur 90 s (×5), montée 0 m -> 97 m & bascule continue vers Amiral Ciboulo OK');
 }
 
 console.log('\n🎉 TOUS LES TESTS ASCENSION DU TEMPLE (DRAGON SPIRIT) ONT RÉUSSI !');

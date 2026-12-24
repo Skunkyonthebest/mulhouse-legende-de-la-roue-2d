@@ -39,12 +39,12 @@
       "bossBobSpawnX": 4856,
       "bobMountY": 182,
       "takeoffDuration": 1.05,
-      "ascentDuration": 18.0,
+      "ascentDuration": 90.0,
       "altitudeMaxMeters": 97,
       "bossName": "AMIRAL CIBOULO — MAÎTRE DU TEMPS",
       "verticalWaves": [
         {
-          "progress": 0.08,
+          "progress": 0.03,
           "label": "PORTAILS GOTHIQUES — VAGUE EN V",
           "enemies": [
             { "offsetX": 240, "y": -24, "pattern": "v_dive", "speedY": 46, "drop": "fire_orb" },
@@ -53,34 +53,139 @@
           ]
         },
         {
-          "progress": 0.32,
-          "label": "GRANDE ROSACE — ESCADRILLE CROISÉE",
+          "progress": 0.10,
+          "label": "CONTREFORTS — BALAYAGE LATÉRAL",
           "enemies": [
-            { "offsetX": 110, "y": -22, "pattern": "sine_sweep", "speedY": 48, "ampX": 70, "phase": 0 },
-            { "offsetX": 370, "y": -34, "pattern": "sine_sweep", "speedY": 48, "ampX": -70, "phase": 0.5, "drop": "fire_orb" },
-            { "offsetX": 190, "y": -64, "pattern": "sine_sweep", "speedY": 50, "ampX": 55, "phase": 1.4 },
-            { "offsetX": 290, "y": -76, "pattern": "sine_sweep", "speedY": 50, "ampX": -55, "phase": 2.0 }
+            { "offsetX": 100, "y": -20, "pattern": "sine_sweep", "speedY": 48, "ampX": 75, "phase": 0 },
+            { "offsetX": 380, "y": -32, "pattern": "sine_sweep", "speedY": 48, "ampX": -75, "phase": 0.6 },
+            { "offsetX": 240, "y": -56, "pattern": "v_dive", "speedY": 46, "drop": "bretzel" }
           ]
         },
         {
-          "progress": 0.58,
-          "label": "BEFFROI & GARGOUILES — PINCE AÉRIENNE",
+          "progress": 0.17,
+          "label": "VITRAUX SUD — DOUBLE PINCE",
           "enemies": [
-            { "offsetX": 88, "y": -24, "pattern": "pincer", "speedY": 52, "targetOffsetX": 200 },
-            { "offsetX": 392, "y": -24, "pattern": "pincer", "speedY": 52, "targetOffsetX": 280 },
-            { "offsetX": 240, "y": -48, "pattern": "v_dive", "speedY": 46, "drop": "kougelhopf" },
-            { "offsetX": 150, "y": -76, "pattern": "sine_sweep", "speedY": 52, "ampX": 50, "phase": 0.8 },
-            { "offsetX": 330, "y": -76, "pattern": "sine_sweep", "speedY": 52, "ampX": -50, "phase": 1.8 }
+            { "offsetX": 82, "y": -22, "pattern": "pincer", "speedY": 50, "targetOffsetX": 195 },
+            { "offsetX": 398, "y": -22, "pattern": "pincer", "speedY": 50, "targetOffsetX": 285 },
+            { "offsetX": 165, "y": -54, "pattern": "sine_sweep", "speedY": 48, "ampX": 55, "phase": 1.1, "drop": "fire_orb" },
+            { "offsetX": 315, "y": -54, "pattern": "sine_sweep", "speedY": 48, "ampX": -55, "phase": 1.8 }
           ]
         },
         {
-          "progress": 0.80,
-          "label": "FLÈCHE DE 97 M — ESCORTE DE L'AMIRAL",
+          "progress": 0.24,
+          "label": "BAS DE LA ROSACE — ESCADRILLE CROISÉE",
           "enemies": [
-            { "offsetX": 120, "y": -20, "pattern": "sine_sweep", "speedY": 54, "ampX": 65, "phase": 0 },
-            { "offsetX": 240, "y": -36, "pattern": "v_dive", "speedY": 50, "drop": "bretzel" },
-            { "offsetX": 360, "y": -20, "pattern": "sine_sweep", "speedY": 54, "ampX": -65, "phase": 0.6 },
-            { "offsetX": 200, "y": -68, "pattern": "pincer", "speedY": 56, "targetOffsetX": 260 }
+            { "offsetX": 120, "y": -24, "pattern": "sine_sweep", "speedY": 50, "ampX": 70, "phase": 0 },
+            { "offsetX": 360, "y": -24, "pattern": "sine_sweep", "speedY": 50, "ampX": -70, "phase": 0.5 },
+            { "offsetX": 200, "y": -58, "pattern": "v_dive", "speedY": 48 },
+            { "offsetX": 280, "y": -58, "pattern": "v_dive", "speedY": 48, "drop": "kougelhopf" }
+          ]
+        },
+        {
+          "progress": 0.31,
+          "label": "GRANDE ROSACE — FORMATION LOSANGE",
+          "enemies": [
+            { "offsetX": 240, "y": -20, "pattern": "v_dive", "speedY": 50, "drop": "fire_orb" },
+            { "offsetX": 165, "y": -48, "pattern": "v_dive", "speedY": 50 },
+            { "offsetX": 315, "y": -48, "pattern": "v_dive", "speedY": 50 },
+            { "offsetX": 240, "y": -78, "pattern": "v_dive", "speedY": 52 }
+          ]
+        },
+        {
+          "progress": 0.39,
+          "label": "GALERIE DES ARCS — SPIRALE OVNI",
+          "enemies": [
+            { "offsetX": 110, "y": -20, "pattern": "sine_sweep", "speedY": 52, "ampX": 80, "phase": 0 },
+            { "offsetX": 240, "y": -40, "pattern": "sine_sweep", "speedY": 52, "ampX": 65, "phase": 1.0, "drop": "bretzel" },
+            { "offsetX": 370, "y": -20, "pattern": "sine_sweep", "speedY": 52, "ampX": -80, "phase": 0.4 },
+            { "offsetX": 180, "y": -72, "pattern": "pincer", "speedY": 52, "targetOffsetX": 240 },
+            { "offsetX": 300, "y": -72, "pattern": "pincer", "speedY": 52, "targetOffsetX": 240 }
+          ]
+        },
+        {
+          "progress": 0.47,
+          "label": "MI-HAUTEUR (45 M) — GARDE DU BEFFROI",
+          "enemies": [
+            { "offsetX": 90, "y": -24, "pattern": "pincer", "speedY": 52, "targetOffsetX": 210 },
+            { "offsetX": 390, "y": -24, "pattern": "pincer", "speedY": 52, "targetOffsetX": 270 },
+            { "offsetX": 240, "y": -44, "pattern": "v_dive", "speedY": 48, "drop": "choucroute" },
+            { "offsetX": 150, "y": -76, "pattern": "sine_sweep", "speedY": 52, "ampX": 55, "phase": 0.8 },
+            { "offsetX": 330, "y": -76, "pattern": "sine_sweep", "speedY": 52, "ampX": -55, "phase": 1.6 }
+          ]
+        },
+        {
+          "progress": 0.54,
+          "label": "CLOCHERS LATÉRAUX — PLUIE DE SOUCOUPES",
+          "enemies": [
+            { "offsetX": 120, "y": -22, "pattern": "v_dive", "speedY": 54 },
+            { "offsetX": 200, "y": -44, "pattern": "v_dive", "speedY": 54, "drop": "fire_orb" },
+            { "offsetX": 280, "y": -44, "pattern": "v_dive", "speedY": 54 },
+            { "offsetX": 360, "y": -22, "pattern": "v_dive", "speedY": 54 }
+          ]
+        },
+        {
+          "progress": 0.61,
+          "label": "GARGOUILES DU BEFFROI — TENAILLE",
+          "enemies": [
+            { "offsetX": 80, "y": -20, "pattern": "pincer", "speedY": 54, "targetOffsetX": 220 },
+            { "offsetX": 400, "y": -20, "pattern": "pincer", "speedY": 54, "targetOffsetX": 260 },
+            { "offsetX": 140, "y": -56, "pattern": "sine_sweep", "speedY": 54, "ampX": 70, "phase": 0.3 },
+            { "offsetX": 340, "y": -56, "pattern": "sine_sweep", "speedY": 54, "ampX": -70, "phase": 1.1, "drop": "kougelhopf" }
+          ]
+        },
+        {
+          "progress": 0.68,
+          "label": "CHAMBRE DES CLOCHES — VAGUE SERRÉE",
+          "enemies": [
+            { "offsetX": 240, "y": -20, "pattern": "v_dive", "speedY": 55 },
+            { "offsetX": 150, "y": -42, "pattern": "sine_sweep", "speedY": 55, "ampX": 60, "phase": 0 },
+            { "offsetX": 330, "y": -42, "pattern": "sine_sweep", "speedY": 55, "ampX": -60, "phase": 0.5 },
+            { "offsetX": 210, "y": -74, "pattern": "v_dive", "speedY": 55, "drop": "bretzel" },
+            { "offsetX": 270, "y": -74, "pattern": "v_dive", "speedY": 55 }
+          ]
+        },
+        {
+          "progress": 0.75,
+          "label": "BASE DE LA FLÈCHE — ASSAUT CROISÉ",
+          "enemies": [
+            { "offsetX": 96, "y": -20, "pattern": "sine_sweep", "speedY": 56, "ampX": 85, "phase": 0 },
+            { "offsetX": 384, "y": -20, "pattern": "sine_sweep", "speedY": 56, "ampX": -85, "phase": 0.4 },
+            { "offsetX": 180, "y": -52, "pattern": "pincer", "speedY": 56, "targetOffsetX": 250, "drop": "fire_orb" },
+            { "offsetX": 300, "y": -52, "pattern": "pincer", "speedY": 56, "targetOffsetX": 230 },
+            { "offsetX": 240, "y": -84, "pattern": "v_dive", "speedY": 56 }
+          ]
+        },
+        {
+          "progress": 0.82,
+          "label": "FLÈCHE AJOURÉE (80 M) — ESCADRILLE ÉLITE",
+          "enemies": [
+            { "offsetX": 115, "y": -22, "pattern": "pincer", "speedY": 58, "targetOffsetX": 205 },
+            { "offsetX": 365, "y": -22, "pattern": "pincer", "speedY": 58, "targetOffsetX": 275 },
+            { "offsetX": 240, "y": -38, "pattern": "v_dive", "speedY": 56, "drop": "choucroute" },
+            { "offsetX": 155, "y": -72, "pattern": "sine_sweep", "speedY": 58, "ampX": 65, "phase": 0.9 },
+            { "offsetX": 325, "y": -72, "pattern": "sine_sweep", "speedY": 58, "ampX": -65, "phase": 1.7 }
+          ]
+        },
+        {
+          "progress": 0.88,
+          "label": "PERCÉE DES NUAGES — GARDE RAPPROCHÉE",
+          "enemies": [
+            { "offsetX": 130, "y": -20, "pattern": "sine_sweep", "speedY": 60, "ampX": 70, "phase": 0 },
+            { "offsetX": 240, "y": -36, "pattern": "v_dive", "speedY": 58, "drop": "kougelhopf" },
+            { "offsetX": 350, "y": -20, "pattern": "sine_sweep", "speedY": 60, "ampX": -70, "phase": 0.6 },
+            { "offsetX": 195, "y": -68, "pattern": "pincer", "speedY": 60, "targetOffsetX": 265 },
+            { "offsetX": 285, "y": -68, "pattern": "pincer", "speedY": 60, "targetOffsetX": 215 }
+          ]
+        },
+        {
+          "progress": 0.94,
+          "label": "SOMMET 97 M — DERNIÈRE BARRIÈRE",
+          "enemies": [
+            { "offsetX": 240, "y": -20, "pattern": "v_dive", "speedY": 58, "drop": "bretzel" },
+            { "offsetX": 155, "y": -44, "pattern": "v_dive", "speedY": 58 },
+            { "offsetX": 325, "y": -44, "pattern": "v_dive", "speedY": 58 },
+            { "offsetX": 95, "y": -72, "pattern": "pincer", "speedY": 60, "targetOffsetX": 220 },
+            { "offsetX": 385, "y": -72, "pattern": "pincer", "speedY": 60, "targetOffsetX": 260 }
           ]
         }
       ],

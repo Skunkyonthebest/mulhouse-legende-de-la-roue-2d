@@ -17,8 +17,8 @@ export class AmiralCiboulo {
     this.y = -110; // Arrive depuis le ciel
     this.targetY = 44;
 
-    this.hp = 460;
-    this.maxHp = 460;
+    this.hp = 1380;
+    this.maxHp = 1380;
     this.alive = true;
     this.dying = false;
     this.dyingTimer = 0;

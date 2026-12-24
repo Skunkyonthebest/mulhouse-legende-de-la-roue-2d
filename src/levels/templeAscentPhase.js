@@ -183,7 +183,34 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
   const h = VIEW_H;
   const t = finale.animTime || 0;
   const towerImg = assets.get(finale.cfg?.ascentBobTimeBoss?.towerSprite || 'temple_ascent_tower');
+  const towerW = towerImg ? towerImg.width : VIEW_W;
   const towerH = towerImg ? towerImg.height : 853;
+  // Corps du Temple étiré 5× en hauteur pour une vraie montée épique de 90 s à vitesse arcade (~39 px/s),
+  // tandis que la pointe de la flèche (top 148 px) garde ses proportions nettes au sommet (97 m) !
+  const spireSrcH = Math.min(148, towerH);
+  const bodySrcH = Math.max(1, towerH - spireSrcH);
+  const spireDrawH = 165;
+  const bodyDrawH = Math.round(bodySrcH * 5);
+  const totalTowerDrawH = spireDrawH + bodyDrawH;
+
+  const drawTowerAt = (topY) => {
+    if (!towerImg) return;
+    // Partie basse/centrale (portails, nef, rosace, beffroi, gargouilles) étirée 5×
+    ctx.drawImage(
+      towerImg,
+      0,
+      spireSrcH,
+      towerW,
+      bodySrcH,
+      x0,
+      topY + spireDrawH,
+      w,
+      bodyDrawH
+    );
+    // Pointe de la flèche de 97 m (0..spireSrcH) nette, raccordée exactement sur la ligne spireSrcH
+    ctx.drawImage(towerImg, 0, 0, towerW, spireSrcH, x0, topY, w, spireDrawH);
+  };
+
   const tab11Img = assets.get('TAB-11');
   const tab11Seg = (finale.level?.segments || []).find((s) => s.id === 'TAB-11');
 
@@ -213,18 +240,18 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
     if (towerImg) {
       ctx.save();
       ctx.globalAlpha = ease;
-      const startTowerY = h - towerH; // Bas du Temple parfaitement calé sur y = 270
-      ctx.drawImage(towerImg, x0, startTowerY, w, towerH);
+      const startTowerY = h - totalTowerDrawH; // Bas du Temple parfaitement calé sur y = 270
+      drawTowerAt(startTowerY);
       ctx.restore();
     }
     ctx.restore();
     return;
   }
 
-  // 2. Ascension verticale Dragon Spirit (0 m -> 97 m) & Sommet 97 m (Boss Amiral Ciboulo)
+  // 2. Ascension verticale Dragon Spirit (0 m -> 97 m sur 90 s) & Sommet 97 m (Boss Amiral Ciboulo)
   const prog = finale.phase === 'time_boss' ? 1 : Math.max(0, Math.min(1, finale.ascentProgress || 0));
-  const startTowerY = h - towerH; // -583 : portails gothiques & nef en bas
-  const summitTowerY = 116;       // +116 : pointe de la flèche de 97 m visible dans la moitié basse au sommet !
+  const startTowerY = h - totalTowerDrawH; // -3420 : portails gothiques & nef en bas
+  const summitTowerY = 112;                // +112 : pointe de la flèche de 97 m visible dans la moitié basse au sommet !
   const towerY = Math.floor(startTowerY + (summitTowerY - startTowerY) * prog);
 
   // Ciel astral nocturne/crépusculaire parfaitement raccordé à la ligne supérieure de la tour (#181233)
@@ -237,7 +264,7 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
   ctx.fillRect(x0, 0, w, h);
 
   // Étoiles scintillantes au sommet
-  const starAlpha = Math.max(0, Math.min(1, (prog - 0.45) / 0.35));
+  const starAlpha = Math.max(0, Math.min(1, (prog - 0.80) / 0.16));
   if (starAlpha > 0) {
     ctx.save();
     ctx.globalAlpha = starAlpha;
@@ -252,12 +279,12 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
   }
 
   // Grande Roue / Horloge céleste de Mulhouse qui apparaît derrière la flèche en approchant des 97 m
-  const wheelAlpha = Math.max(0, Math.min(1, (prog - 0.68) / 0.28));
+  const wheelAlpha = Math.max(0, Math.min(1, (prog - 0.88) / 0.11));
   renderCelestialTimeWheel(ctx, x0, t, wheelAlpha);
 
   // Tour verticale pixel art du Temple Saint-Étienne (défilement vers le bas)
   if (towerImg) {
-    ctx.drawImage(towerImg, x0, towerY, w, towerH);
+    drawTowerAt(towerY);
 
     // Raccord céleste discret sur le bord supérieur de l'image (hors croix centrale) quand on atteint le sommet
     if (towerY > 0) {
@@ -271,8 +298,8 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
     }
   }
 
-  // Nuages crépusculaires dorés qui traversent doucement le ciel près de la flèche (65 m -> 97 m & Boss)
-  const cloudAlpha = Math.max(0, Math.min(1, (prog - 0.55) / 0.35));
+  // Nuages crépusculaires dorés qui traversent doucement le ciel près de la flèche (75 m -> 97 m & Boss)
+  const cloudAlpha = Math.max(0, Math.min(1, (prog - 0.76) / 0.18));
   if (cloudAlpha > 0) {
     ctx.save();
     ctx.globalAlpha = cloudAlpha;

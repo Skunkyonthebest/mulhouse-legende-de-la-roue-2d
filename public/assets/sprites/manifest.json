@@ -782,5 +782,23 @@
     "src": "assets/sprites/mulhouse/TAB-12_temple-ascension-verticale.png",
     "w": 480,
     "h": 853
+  },
+  "skunk_back": {
+    "src": "assets/sprites/cats/skunk_back.png",
+    "w": 16,
+    "h": 38,
+    "anchor": "center"
+  },
+  "poppy_back": {
+    "src": "assets/sprites/cats/poppy_back.png",
+    "w": 16,
+    "h": 37,
+    "anchor": "center"
+  },
+  "coco_back": {
+    "src": "assets/sprites/cats/coco_back.png",
+    "w": 11,
+    "h": 34,
+    "anchor": "center"
   }
 }

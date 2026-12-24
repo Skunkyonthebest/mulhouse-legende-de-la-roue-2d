@@ -291,14 +291,17 @@ export class BobMount {
         ctx.fill();
       }
 
-      // Chat actif installé bien centré sur la selle de Bob !
+      // Chat actif vu de dos installé bien centré sur la selle de Bob !
       if (player) {
         const catCfg = player.getActiveConfig();
-        const catImg = assets.get(catCfg.sprites.idleUp || catCfg.sprites.idle);
+        const catImg = assets.get(catCfg.sprites.back || catCfg.sprites.idleUp || catCfg.sprites.idle);
         if (catImg) {
-          const cw = Math.floor(catImg.width * 0.44);
-          const ch = Math.floor(catImg.height * 0.44);
-          ctx.drawImage(catImg, Math.floor(-cw / 2), Math.floor(-ch / 2 - 4), cw, ch);
+          const isBack = Boolean(catCfg.sprites.back && assets.get(catCfg.sprites.back));
+          const scale = isBack ? 0.82 : 0.44;
+          const cw = Math.floor(catImg.width * scale);
+          const ch = Math.floor(catImg.height * scale);
+          const dy = isBack ? Math.floor(-ch / 2 + 1) : Math.floor(-ch / 2 - 4);
+          ctx.drawImage(catImg, Math.floor(-cw / 2), dy, cw, ch);
         }
       }
       ctx.restore();
