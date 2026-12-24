@@ -292,14 +292,15 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
     renderCelestialTimeWheel(ctx, x0, t, wheelAlpha);
   }
 
-  // Étoiles scintillantes douces dans le ciel du sommet
+  // Étoiles scintillantes douces qui défilent légèrement vers le bas dans le ciel du sommet
   const starAlpha = Math.max(0, Math.min(1, (prog - 0.82) / 0.14));
   if (starAlpha > 0) {
     ctx.save();
     ctx.globalAlpha = starAlpha;
-    for (let i = 0; i < 20; i++) {
+    const starScrollY = finale.phase === 'time_boss' ? Math.floor(t * 16) : 0;
+    for (let i = 0; i < 22; i++) {
       const sx = x0 + ((i * 71 + 17) % (w - 8)) + 4;
-      const sy = ((i * 37 + 9) % 118) + 6;
+      const sy = (((i * 37 + 9) + starScrollY) % 140) + 4;
       const blink = Math.sin(t * 3.2 + i * 1.3) > 0.25;
       if (!blink) continue;
       ctx.fillStyle = '#fff59d';
@@ -308,45 +309,48 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
     ctx.restore();
   }
 
-  // Parallaxe atmosphérique douce : bancs de nuages crépusculaires dérivants (accentue le vertige dès mi-hauteur)
+  // Parallaxe atmosphérique : bancs de nuages crépusculaires en scrolling vertical continu (ascension ET Boss)
+  const isVerticalScroll = finale.phase === 'bob_ascent' || finale.phase === 'time_boss';
   const cloudAlpha = Math.max(0, Math.min(1, (prog - 0.34) / 0.28));
   if (cloudAlpha > 0) {
     ctx.save();
-    // Parallaxe verticale (défile plus vite que la tour) + dérive horizontale lente
-    const cloudScrollY = finale.phase === 'bob_ascent' ? Math.floor(t * 48) % (h + 90) : 0;
-    const drift1 = Math.floor(t * 16) % w;
-    ctx.globalAlpha = cloudAlpha * 0.22;
+    const cloudSpeed = finale.phase === 'time_boss' ? 62 : 48;
+    const cloudScrollY = isVerticalScroll ? Math.floor(t * cloudSpeed) % (h + 90) : 0;
+    const drift1 = Math.floor(t * 14) % w;
+    ctx.globalAlpha = cloudAlpha * 0.24;
     ctx.fillStyle = prog > 0.72 ? '#f7b292' : '#ffd0a6';
     for (let rep = -1; rep <= 1; rep++) {
       const ox = x0 + rep * w - drift1;
-      const cyA = finale.phase === 'bob_ascent' ? ((cloudScrollY + 40) % (h + 60)) - 30 : 182;
-      const cyB = finale.phase === 'bob_ascent' ? ((cloudScrollY + 175) % (h + 60)) - 30 : 216;
+      const cyA = isVerticalScroll ? ((cloudScrollY + 40) % (h + 60)) - 30 : 182;
+      const cyB = isVerticalScroll ? ((cloudScrollY + 175) % (h + 60)) - 30 : 216;
       ctx.fillRect(ox + 10, cyA, 112, 7);
       ctx.fillRect(ox + 28, cyA - 4, 66, 4);
       ctx.fillRect(ox + 328, cyB, 126, 8);
       ctx.fillRect(ox + 354, cyB - 5, 72, 5);
     }
     if (prog > 0.72) {
-      const drift2 = Math.floor(t * 28) % w;
+      const fastCloudY = isVerticalScroll ? Math.floor(t * 92) % (h + 70) : 0;
       ctx.globalAlpha = Math.min(1, (prog - 0.72) / 0.24) * 0.20;
       ctx.fillStyle = '#ffe0b2';
-      for (let rep = -1; rep <= 1; rep++) {
-        const ox = x0 + rep * w - drift2;
-        ctx.fillRect(ox + 8, 242, 146, 9);
-        ctx.fillRect(ox + 220, 246, 162, 10);
-        ctx.fillRect(ox + 402, 240, 102, 8);
-      }
+      const cyC = isVerticalScroll ? ((fastCloudY + 10) % (h + 60)) - 30 : 242;
+      const cyD = isVerticalScroll ? ((fastCloudY + 145) % (h + 60)) - 30 : 246;
+      ctx.fillRect(x0 + 8, cyC, 118, 8);
+      ctx.fillRect(x0 + 354, cyD, 118, 9);
     }
     ctx.restore();
   }
 
-  // Filets d'air verticaux discrets sur les bords pendant la montée Dragon Spirit
-  if (finale.phase === 'bob_ascent') {
-    ctx.strokeStyle = 'rgba(255, 236, 179, 0.24)';
+  // Filets d'air verticaux continus sur les bords pendant la montée ET le combat du Boss
+  if (isVerticalScroll) {
+    ctx.strokeStyle =
+      finale.phase === 'time_boss'
+        ? 'rgba(255, 236, 179, 0.28)'
+        : 'rgba(255, 236, 179, 0.24)';
     ctx.lineWidth = 1;
-    for (let i = 0; i < 10; i++) {
+    const windSpeed = finale.phase === 'time_boss' ? 245 : 220;
+    for (let i = 0; i < 12; i++) {
       const side = i % 2 === 0 ? 10 + (i * 11) % 52 : w - 64 + (i * 13) % 52;
-      const ly = Math.floor((t * 220 + i * 53) % (h + 40)) - 20;
+      const ly = Math.floor((t * windSpeed + i * 53) % (h + 40)) - 20;
       ctx.beginPath();
       ctx.moveTo(x0 + side, ly);
       ctx.lineTo(x0 + side, ly + 16);
@@ -718,19 +722,18 @@ export class FinaleAct1AController {
     game.camera.lockAt(lockX);
     game.camera.x = lockX;
 
-    // Retour en vue latérale classique de Bob face à Amiral Ciboulo
+    // On reste en mode scrolling vertical Dragon Spirit face à Amiral Ciboulo !
     if (game.bob) {
-      game.bob.verticalMode = false;
-      game.bob.facing = 1;
-      game.bob.x = Math.min(game.bob.x, lockX + 150);
-      game.bob.y = Math.max(80, Math.min(168, game.bob.y));
+      game.bob.verticalMode = true;
+      game.bob.x = Math.max(lockX + 32, Math.min(lockX + VIEW_W - game.bob.w - 32, game.bob.x));
+      game.bob.y = Math.max(152, Math.min(198, game.bob.y));
     }
 
     // Retire les formations d'ascension restantes pour un combat de boss lisible
     game.enemies = [];
     game.enemyProjectiles = [];
 
-    // Escorte légère + Amiral Ciboulo au-dessus de la flèche de 97 m
+    // Escorte légère + Amiral Ciboulo en haut du couloir vertical au-dessus de la flèche de 97 m
     const waves = bobCfg.aerialWaves || [];
     if (waves[0]) {
       for (const sp of waves[0]) {
@@ -744,7 +747,7 @@ export class FinaleAct1AController {
     boss.name = bobCfg.bossName || 'AMIRAL CIBOULO — MAÎTRE DU TEMPS';
     boss.isTimeBoss = true;
     boss.y = -70;
-    boss.targetY = 44;
+    boss.targetY = 30;
     boss.entering = true;
     game.boss = boss;
 
@@ -764,7 +767,7 @@ export class FinaleAct1AController {
       '#ffca28'
     );
     game.flashInfo.setUrgentMessage(
-      'SOMMET DE LA FLÈCHE (97 M) ! COMBAT FINAL SUR BOB CONTRE AMIRAL CIBOULO !'
+      'SOMMET DE LA FLÈCHE (97 M) ! COMBAT VERTICAL SUR BOB CONTRE AMIRAL CIBOULO !'
     );
   }
 
@@ -773,7 +776,7 @@ export class FinaleAct1AController {
    * - 'hdv'    [7] : Hôtel de Ville & Place de la Réunion (TAB-10)
    * - 'temple' [8] : Fontaine du Hallebardier & Manège (TAB-11)
    * - 'bob'    [9] : Ascension verticale Dragon Spirit du Temple (0 m -> 97 m)
-   * - 'boss'   [0] : Sommet 97 m — Boss Amiral Ciboulo
+   * - 'boss'   [0] : Sommet 97 m — Boss Amiral Ciboulo (en scrolling vertical)
    */
   warpToStage(stageId, game) {
     if (!this.cfg) return false;
@@ -889,10 +892,13 @@ export class FinaleAct1AController {
           arena.cleared = true;
         }
       }
-      game.bob = new BobMount(bobCfg.bossBobSpawnX || bobCfg.lockX + 56, 132);
+      game.bob = new BobMount(
+        bobCfg.spawnX || bobCfg.lockX + 208,
+        bobCfg.bobMountY || 182
+      );
       game.bob.mount(game.player, game);
-      game.bob.verticalMode = false;
-      game.bob.facing = 1;
+      game.bob.verticalMode = true;
+      game.bob.fireLevel = 2;
       game.player.x = game.bob.x + game.bob.w / 2 - game.player.w / 2;
       game.player.y = game.bob.y + 4;
 
@@ -905,7 +911,7 @@ export class FinaleAct1AController {
       this.panoramaTriggered = true;
       this.ascentTriggered = true;
       this._arriveAtTimeBoss(game);
-      this.showDebugToast('DEBUG [0] SOMMET 97 M — AMIRAL CIBOULO');
+      this.showDebugToast('DEBUG [0] SOMMET 97 M — BOSS VERTICAL');
       return true;
     }
 
@@ -970,28 +976,25 @@ export class FinaleAct1AController {
       ctx.restore();
     }
 
-    // 3. Jauge d'altitude verticale (0 m -> 97 m) + niveau de Feu Dragon Spirit pendant la montée jouable
+    // 3. Jauge d'altitude verticale (0 m -> 97 m) pendant la montée jouable
     if (this.phase === 'bob_ascent') {
       ctx.save();
       const barH = Math.min(110, Math.floor(vh * 0.42));
       const barX = vw - 16;
       const barY = Math.floor((vh - barH) / 2);
 
-      // Fond de la jauge d'altitude
       ctx.fillStyle = 'rgba(14, 10, 28, 0.78)';
       ctx.fillRect(barX - 3, barY - 14, 14, barH + 26);
       ctx.strokeStyle = 'rgba(255, 202, 40, 0.65)';
       ctx.lineWidth = 1;
       ctx.strokeRect(barX - 2.5, barY - 13.5, 13, barH + 25);
 
-      // Rail + remplissage doré
       ctx.fillStyle = '#2d2346';
       ctx.fillRect(barX + 1, barY, 6, barH);
       const fillH = Math.max(2, Math.floor(barH * this.ascentProgress));
       ctx.fillStyle = '#ffca28';
       ctx.fillRect(barX + 1, barY + barH - fillH, 6, fillH);
 
-      // Repère rouge de Bob
       const markerY = barY + barH - fillH;
       ctx.fillStyle = '#ff5722';
       ctx.fillRect(barX - 1, markerY - 2, 10, 4);
@@ -1002,8 +1005,12 @@ export class FinaleAct1AController {
       ctx.fillText('97M', barX + 4, barY - 4);
       ctx.fillStyle = '#ffffff';
       ctx.fillText(`${this.altitudeMeters}M`, barX + 4, barY + barH + 9);
+      ctx.restore();
+    }
 
-      // Badge Dragon Spirit FIRE LEVEL en bas à gauche (au-dessus du ticker)
+    // 3b. Badge Dragon Spirit FIRE LEVEL conservé pendant l'ascension ET le Boss vertical
+    if (this.phase === 'bob_ascent' || this.phase === 'time_boss') {
+      ctx.save();
       const fireLv = game.bob?.fireLevel || 1;
       const badgeText =
         fireLv >= 3 ? 'FEU III ★ MAX' : fireLv === 2 ? 'FEU II DOUBLE' : 'FEU I SIMPLE';

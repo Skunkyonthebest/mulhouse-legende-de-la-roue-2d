@@ -205,11 +205,12 @@ function createInput(overrides = {}) {
   assert.equal(sawFireOrbDropper, true, 'Les formations doivent inclure des OVNI lâchant une orbe fire_orb');
   assert.equal(finale.altitudeMeters, 97, 'L’altitude finale doit atteindre 97 m');
   assert.equal(finale.phase, 'time_boss', 'La fin de l’ascension doit basculer sur le sommet time_boss');
-  assert.equal(game.bob.verticalMode, false, 'Au sommet, Bob doit revenir en vue latérale classique face au Boss');
+  assert.equal(game.bob.verticalMode, true, 'Au sommet, Bob doit rester en mode scrolling vertical Dragon Spirit face au Boss');
+  assert.equal(game.bob.fireLevel, 3, 'Bob doit conserver son niveau de Feu Dragon Spirit (Double/Triple) face au Boss');
   assert.ok(game.boss && game.boss.alive, 'Amiral Ciboulo doit apparaître au sommet de la flèche de 97 m');
   assert.equal(game.boss.maxHp, 1380, 'Amiral Ciboulo doit être 3× plus résistant (1380 PV)');
   assert.equal(game.camera.lockX, 4800, 'La caméra reste verrouillée au-dessus de TAB-11 (4800)');
-  console.log('✓ 3. 14 formations OVNI sur 90 s (×5), montée 0 m -> 97 m & bascule continue vers Amiral Ciboulo OK');
+  console.log('✓ 3. 14 formations OVNI sur 90 s (×5), montée 0 m -> 97 m & Boss Amiral Ciboulo en scrolling vertical OK');
 }
 
 console.log('\n🎉 TOUS LES TESTS ASCENSION DU TEMPLE (DRAGON SPIRIT) ONT RÉUSSI !');
