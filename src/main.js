@@ -215,23 +215,38 @@ class MulhouseGame {
     }
   }
 
-  toggleParallax5Layers(forceState = null, silent = false) {
+  toggleParallax5Layers(forceMode = null, silent = false) {
     if (!this.level.parallaxBg) {
       this.level.parallaxBg = createMulhouseParallax({
         groundY: this.level.groundY,
         useImages: false,
       });
     }
-    this.level.useParallaxBackground =
-      forceState === null ? !this.level.useParallaxBackground : Boolean(forceState);
+
+    if (forceMode === null) {
+      // Bascule Hybride HD (TAB-01..11 + ciel/Vosges/Tour parallax) <-> Procédural 5+1
+      this.level.parallaxMode =
+        this.level.parallaxMode === 'procedural' ? 'hybrid' : 'procedural';
+      this.level.useParallaxBackground = true;
+    } else if (forceMode === true || forceMode === 'hybrid' || forceMode === 'tab') {
+      this.level.parallaxMode = 'hybrid';
+      this.level.useParallaxBackground = true;
+    } else if (forceMode === 'procedural' || forceMode === '5layers') {
+      this.level.parallaxMode = 'procedural';
+      this.level.useParallaxBackground = true;
+    } else {
+      this.level.parallaxMode = 'hybrid';
+      this.level.useParallaxBackground = true;
+    }
+
     if (!silent && this.finale) {
       this.finale.showDebugToast(
-        this.level.useParallaxBackground
-          ? 'PARALLAX 5+1 COUCHES (ELSASS ATTACK)'
-          : 'DÉCORS MODULAIRES TAB-XX'
+        this.level.parallaxMode === 'procedural'
+          ? 'PARALLAX PROCÉDURAL 5+1 COUCHES'
+          : 'PARALLAX HD + TABLEAUX MULHOUSE'
       );
     }
-    return this.level.useParallaxBackground;
+    return this.level.parallaxMode;
   }
 
   async init() {
@@ -241,17 +256,27 @@ class MulhouseGame {
     this.syncCanvasViewport();
     this.loop.start();
 
-    // Raccourcis debug URL : ?debug=hdv | temple | bob | boss et ?parallax=tab | 5layers
+    // Raccourcis debug URL : ?debug=hdv | temple | bob | boss et ?parallax=hybrid | 5layers | tab
     const params = new URLSearchParams(window.location.search);
     const parallaxParam = params.get('parallax');
     const dbg = params.get('debug');
     if (dbg === 'hdv' || dbg === 'temple' || dbg === 'bob' || dbg === 'boss') {
       this.startMission(0, false);
-      if (parallaxParam === 'tab') this.toggleParallax5Layers(false, true);
+      if (parallaxParam === '5layers' || parallaxParam === 'procedural') {
+        this.toggleParallax5Layers('procedural', true);
+      }
       this.finale.warpToStage(dbg, this);
-    } else if (parallaxParam === '5layers' || parallaxParam === 'tab') {
+    } else if (
+      parallaxParam === '5layers' ||
+      parallaxParam === 'procedural' ||
+      parallaxParam === 'hybrid' ||
+      parallaxParam === 'tab'
+    ) {
       this.startMission(0, false);
-      this.toggleParallax5Layers(parallaxParam !== 'tab', false);
+      this.toggleParallax5Layers(
+        parallaxParam === '5layers' || parallaxParam === 'procedural' ? 'procedural' : 'hybrid',
+        false
+      );
     }
   }
 
@@ -269,11 +294,13 @@ class MulhouseGame {
 
     this.level = createLevel1Reunion();
     this.finale = new FinaleAct1AController(this.level);
-    // Active par défaut le décor Parallax 5+1 couches Mulhouse (basculable vers TAB-xx via touche 6/F6 ou ?parallax=tab)
+    // Active par défaut le mode Hybride HD (tableaux illustrés TAB-01..11 + ciel/Vosges/Tour de l'Europe + avant-plan parallax)
     const params = new URLSearchParams(window.location.search);
-    if (params.get('parallax') !== 'tab') {
-      this.toggleParallax5Layers(true, true);
-    }
+    const pMode = params.get('parallax');
+    this.toggleParallax5Layers(
+      pMode === '5layers' || pMode === 'procedural' ? 'procedural' : 'hybrid',
+      true
+    );
     this.camera.reset(this.level.width);
     this.player.reset(startCatIndex);
     this.player.y = this.level.groundY - this.player.h;

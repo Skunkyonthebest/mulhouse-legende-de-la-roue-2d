@@ -28,17 +28,21 @@ export function renderParallaxBackground(ctx, camera, level, assets) {
   const visW = camera.getVisibleWidth ? camera.getVisibleWidth() : vw;
   const visH = camera.getVisibleHeight ? camera.getVisibleHeight() : vh;
 
-  // Mode Parallax multicouche 5+1 « Elsass Attack » (actif par défaut au Niveau 1, basculable via F6 / ?parallax=tab)
+  // Mode Parallax « Elsass Attack » :
+  // - 'hybrid' (défaut) : Ciel (0.05x) + Vosges & Tour de l'Europe (0.15x) derrière les 11 tableaux illustrés HD TAB-01..11 (1.0x)
+  // - 'procedural' (touche 6/F6 ou ?parallax=5layers) : 5+1 couches procédurales complètes
   if (level.useParallaxBackground && level.parallaxBg) {
+    const isHybrid = level.parallaxMode !== 'procedural';
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    // Remplit le haut du ciel sur mobile portrait (camera.y < 0) sans jamais laisser de bande noire
-    ctx.fillStyle = '#181136';
+    // Remplit le haut du ciel sur mobile portrait (camera.y < 0) sans couture ni bande noire
+    ctx.fillStyle = '#3e2b6b';
     ctx.fillRect(0, 0, vw, vh);
     if (zoom !== 1) ctx.scale(zoom, zoom);
     ctx.translate(0, -Math.round(camera.y + (camera.shakeOffsetY || 0)));
     level.parallaxBg.draw(ctx, camera.x + (camera.shakeOffsetX || 0), Math.ceil(visW), Math.ceil(visH), {
       pass: 'background',
+      layerIds: isHybrid ? ['sky', 'horizon_vosges_tour'] : null,
     });
     ctx.restore();
     return;
@@ -188,12 +192,13 @@ export function renderPlayableStreet(ctx, camera, level, assets, finale = null) 
       ? finale.cfg.anchorHotelDeVille.excludeSegments
       : null;
 
-  // --- COUCHE 2 : Décors modulaires TAB-xx (sautés si le mode Parallax 5+1 couches est actif) ---
+  // --- COUCHE 2 : Décors modulaires TAB-xx (dessinés en mode Hybride HD sur le ciel/horizon parallax ; sautés uniquement en mode procédural pur) ---
   if (
     level.useParallaxBackground &&
+    level.parallaxMode === 'procedural' &&
     !(finale && finale.isVerticalBackdropActive && finale.isVerticalBackdropActive())
   ) {
-    // Les 5 couches de fond + sol jouable sont déjà dessinées par ParallaxBackground.draw()
+    // Les 5 couches procédurales de fond + sol jouable sont déjà dessinées par ParallaxBackground.draw()
   } else if (level.segments && level.segments.length > 0) {
     // Soubassement pavé continu sous y = 270 pour éviter tout vide en portrait mobile
     ctx.fillStyle = '#342c36';

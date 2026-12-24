@@ -160,6 +160,21 @@ function createMockContext() {
   );
 
   console.log('✓ 3. Option useImages & fallback procédural par couche OK');
+
+  // Filtrage sélectif `layerIds` (mode Hybride HD : ciel 0.05x + Vosges/Tour 0.15x derrière TAB-01..11)
+  const ctxHybrid = createMockContext();
+  bg.draw(ctxHybrid, 240, 480, 270, {
+    pass: 'background',
+    layerIds: ['sky', 'horizon_vosges_tour'],
+  });
+  assert.ok(ctxHybrid.calls.length >= 2, 'Mode hybride doit dessiner sky + horizon_vosges_tour');
+  assert.ok(
+    ctxHybrid.calls.every(
+      (c) => c.img.tag === 'png:sky' || c.img.tag === 'proc:horizon_vosges_tour'
+    ),
+    'Mode hybride ne doit dessiner que les couches filtrées (jamais action_facades ni ground_pave)'
+  );
+  console.log('✓ 4. Filtrage sélectif layerIds (mode Hybride HD) OK');
 }
 
 console.log('\n🎉 TOUS LES TESTS PARALLAX MULTICOUCHE (ELSASS ATTACK) ONT RÉUSSI !');

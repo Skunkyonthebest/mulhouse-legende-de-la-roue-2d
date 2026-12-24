@@ -150,162 +150,248 @@ function buildProceduralLayerCanvas(layer, groundY) {
 }
 
 /**
- * Couche 1 (0.05x) — Ciel crépusculaire bleu-violet / ambre rétro + nuages pixelisés lents.
+ * Couche 1 (0.05x) — Ciel crépusculaire bleu-violet / ambre 16-bit assorti aux tableaux Mulhouse
+ * + nuages peints en couches qui défilent lentement sans couture.
  */
 function paintSkyLayer(ctx, w, h, groundY) {
-  // Bandes chromatiques rétro crépusculaires nettes (palette 16-bit contrastée)
-  const bands = [
-    { y: 0, h: 34, col: '#181136' },
-    { y: 34, h: 32, col: '#281c52' },
-    { y: 66, h: 32, col: '#402969' },
-    { y: 98, h: 32, col: '#693973' },
-    { y: 130, h: 32, col: '#9b4d6e' },
-    { y: 162, h: 34, col: '#cc6f60' },
-    { y: 196, h: 40, col: '#e79d66' },
-    { y: 236, h: h - 236, col: '#3a2c3a' },
-  ];
-  for (const b of bands) {
-    ctx.fillStyle = b.col;
-    ctx.fillRect(0, b.y, w, Math.max(0, b.h));
-  }
+  // Dégradé crépusculaire riche harmonisé avec l'éclairage couchant des tableaux TAB-01..11
+  const grad = ctx.createLinearGradient(0, 0, 0, Math.min(h, groundY + 12));
+  grad.addColorStop(0.0, '#3e2b6b');
+  grad.addColorStop(0.20, '#5d3e7d');
+  grad.addColorStop(0.42, '#8b4e7c');
+  grad.addColorStop(0.64, '#c76c6a');
+  grad.addColorStop(0.82, '#eb9968');
+  grad.addColorStop(0.96, '#f6c384');
+  grad.addColorStop(1.0, '#3a2c38');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
 
-  // Tramage pixel art (dithering 2x2) aux transitions entre bandes du ciel
-  for (let i = 0; i < bands.length - 2; i++) {
-    const seamY = bands[i + 1].y;
-    ctx.fillStyle = bands[i + 1].col;
-    for (let x = 0; x < w; x += 4) {
-      ctx.fillRect(x, seamY - 2, 2, 2);
-      ctx.fillRect(x + 2, seamY - 4, 2, 2);
-    }
-    ctx.fillStyle = bands[i].col;
-    for (let x = 2; x < w; x += 4) {
-      ctx.fillRect(x, seamY, 2, 2);
-    }
-  }
+  // Voile solaire chaud près de l'horizon
+  const sunGlow = ctx.createRadialGradient(w * 0.62, Math.max(122, groundY - 96), 8, w * 0.62, Math.max(122, groundY - 96), 190);
+  sunGlow.addColorStop(0, 'rgba(255, 224, 152, 0.32)');
+  sunGlow.addColorStop(0.5, 'rgba(244, 156, 108, 0.14)');
+  sunGlow.addColorStop(1, 'rgba(244, 156, 108, 0)');
+  ctx.fillStyle = sunGlow;
+  ctx.fillRect(0, 0, w, h);
 
   // Petites étoiles crépusculaires nettes dans le tiers supérieur
   const stars = [
-    [22, 14], [64, 28], [108, 12], [156, 36], [198, 18], [248, 9],
-    [294, 30], [342, 16], [388, 26], [428, 11], [462, 34], [134, 48],
-    [318, 46], [412, 44], [48, 52],
+    [22, 12], [64, 24], [108, 10], [156, 30], [198, 16], [248, 8],
+    [294, 26], [342, 14], [388, 22], [428, 9], [462, 28], [134, 40],
+    [318, 38], [412, 36], [48, 42], [272, 18], [84, 16],
   ];
   for (let i = 0; i < stars.length; i++) {
     const [sx, sy] = stars[i];
-    ctx.fillStyle = i % 3 === 0 ? '#fff59d' : '#d8c8ff';
-    ctx.fillRect(sx, sy, i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1);
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 246, 186, 0.85)' : 'rgba(226, 214, 255, 0.7)';
+    ctx.fillRect(sx, sy, 1, 1);
+    if (i % 5 === 0) {
+      ctx.fillStyle = 'rgba(255, 246, 186, 0.35)';
+      ctx.fillRect(sx - 1, sy, 3, 1);
+      ctx.fillRect(sx, sy - 1, 1, 3);
+    }
   }
 
-  // Nuages pixelisés lents (tuilés sans couture via dessin wrappé sur [0, w))
-  const drawCloud = (cx, cy, cw, ch, hiCol, midCol, loCol) => {
+  // Nuages crépusculaires sculptés en pixel art doux (tuilés sans couture via wrappage sur [0, w))
+  const drawSoftCloud = (cx, cy, puffs, hiCol, midCol, loCol) => {
     for (const shift of [0, -w, w]) {
-      const rx = cx + shift;
-      if (rx + cw < 0 || rx > w) continue;
+      // Ombre inférieure mauve
       ctx.fillStyle = loCol;
-      ctx.fillRect(rx + 6, cy + ch - 4, cw - 12, 4);
+      for (const [ox, oy, pw, ph] of puffs) {
+        const rx = Math.round(cx + ox + shift);
+        if (rx + pw < -4 || rx > w + 4) continue;
+        ctx.fillRect(rx + 2, Math.round(cy + oy + 2), Math.max(2, pw - 4), Math.max(2, ph));
+      }
+      // Corps principal corail-rosé
       ctx.fillStyle = midCol;
-      ctx.fillRect(rx + 2, cy + 3, cw - 4, ch - 5);
+      for (const [ox, oy, pw, ph] of puffs) {
+        const rx = Math.round(cx + ox + shift);
+        if (rx + pw < -4 || rx > w + 4) continue;
+        ctx.fillRect(rx, Math.round(cy + oy), pw, Math.max(2, ph - 1));
+      }
+      // Liséré doré éclairé par le soleil couchant
       ctx.fillStyle = hiCol;
-      ctx.fillRect(rx + 10, cy, cw - 20, 4);
-      ctx.fillRect(rx + Math.round(cw * 0.28), cy - 3, Math.round(cw * 0.34), 3);
+      for (const [ox, oy, pw, ph] of puffs) {
+        const rx = Math.round(cx + ox + shift);
+        if (rx + pw < -4 || rx > w + 4) continue;
+        ctx.fillRect(rx + 3, Math.round(cy + oy), Math.max(2, pw - 6), Math.max(1, Math.min(3, ph - 2)));
+      }
     }
   };
 
-  drawCloud(28, 54, 92, 11, '#f4b08b', '#c46c79', '#77436e');
-  drawCloud(182, 38, 108, 12, '#f8be91', '#cf777c', '#7f4772');
-  drawCloud(342, 62, 96, 11, '#f4b08b', '#c06a78', '#73406d');
-  drawCloud(442, 96, 84, 10, '#f9c793', '#d98374', '#8e4d70');
-  drawCloud(114, 108, 78, 9, '#f9c793', '#d88273', '#8c4b6e');
-  drawCloud(266, 124, 90, 9, '#fbd29c', '#e29274', '#9e576f');
-
-  // Halo solaire bas derrière l'horizon des Vosges
-  ctx.fillStyle = 'rgba(255, 224, 150, 0.18)';
-  ctx.fillRect(0, Math.max(150, groundY - 64), w, 28);
+  drawSoftCloud(
+    18,
+    24,
+    [
+      [0, 8, 96, 5],
+      [10, 4, 72, 6],
+      [24, 0, 42, 6],
+      [54, 2, 34, 5],
+    ],
+    'rgba(249, 198, 148, 0.72)',
+    'rgba(202, 114, 124, 0.68)',
+    'rgba(116, 68, 120, 0.58)'
+  );
+  drawSoftCloud(
+    176,
+    18,
+    [
+      [0, 9, 118, 5],
+      [14, 5, 88, 6],
+      [34, 1, 50, 6],
+      [74, 3, 34, 5],
+    ],
+    'rgba(252, 208, 156, 0.75)',
+    'rgba(212, 122, 124, 0.70)',
+    'rgba(124, 72, 122, 0.56)'
+  );
+  drawSoftCloud(
+    346,
+    30,
+    [
+      [0, 8, 102, 5],
+      [12, 4, 76, 6],
+      [28, 0, 40, 5],
+      [60, 3, 32, 5],
+    ],
+    'rgba(248, 194, 146, 0.70)',
+    'rgba(196, 110, 122, 0.66)',
+    'rgba(112, 66, 118, 0.55)'
+  );
+  drawSoftCloud(
+    98,
+    56,
+    [
+      [0, 6, 86, 4],
+      [12, 2, 58, 5],
+      [28, 0, 30, 4],
+    ],
+    'rgba(255, 218, 162, 0.74)',
+    'rgba(224, 134, 118, 0.66)',
+    'rgba(146, 84, 118, 0.50)'
+  );
+  drawSoftCloud(
+    264,
+    66,
+    [
+      [0, 6, 98, 4],
+      [14, 2, 68, 5],
+      [36, 0, 36, 4],
+    ],
+    'rgba(255, 224, 166, 0.78)',
+    'rgba(232, 144, 118, 0.68)',
+    'rgba(154, 90, 116, 0.48)'
+  );
+  drawSoftCloud(
+    426,
+    52,
+    [
+      [0, 6, 84, 4],
+      [10, 2, 56, 5],
+      [24, 0, 28, 4],
+    ],
+    'rgba(254, 214, 158, 0.72)',
+    'rgba(222, 132, 118, 0.64)',
+    'rgba(142, 82, 116, 0.48)'
+  );
 }
 
 /**
- * Couche 2 (0.15x) — Horizon lointain : crêtes des Vosges & silhouette iconique de la Tour de l'Europe.
+ * Couche 2 (0.15x) — Horizon lointain atmosphérique : crêtes des Vosges & silhouette raffinée
+ * de la Tour de l'Europe (visible au-dessus des toits et dans les trouées de places de Mulhouse).
  */
 function paintHorizonVosgesTourLayer(ctx, w, h, groundY) {
-  const baseY = Math.min(h, groundY + 4);
+  const baseY = Math.min(h, groundY + 6);
 
   // 1. Chaîne lointaine des Vosges (courbe périodique stricte -> raccord 100 % seamless à x = 0 et x = w)
-  ctx.fillStyle = '#322252';
+  // Teinte atmosphérique violette douce avec léger reflet couchant sur les crêtes
   for (let x = 0; x < w; x += 2) {
     const ang = (x / w) * Math.PI * 2;
     const ridge =
-      Math.sin(ang * 2 + 0.5) * 18 +
-      Math.sin(ang * 5 - 0.8) * 8 +
-      Math.cos(ang * 3 + 1.1) * 10;
-    const topY = Math.round(baseY - 114 - ridge);
-    ctx.fillRect(x, topY, 2, baseY - topY);
+      Math.sin(ang * 2 + 0.5) * 16 +
+      Math.sin(ang * 5 - 0.8) * 7 +
+      Math.cos(ang * 3 + 1.1) * 9;
+    const topY = Math.round(baseY - 126 - ridge);
+    ctx.fillStyle = 'rgba(182, 108, 126, 0.55)';
+    ctx.fillRect(x, topY, 2, 2);
+    ctx.fillStyle = '#5a3d73';
+    ctx.fillRect(x, topY + 2, 2, baseY - topY - 2);
   }
 
-  // 2. Contreforts des Vosges plus proches (légèrement plus sombres)
-  ctx.fillStyle = '#261942';
+  // 2. Contreforts des Vosges plus proches (brume crépusculaire violette)
   for (let x = 0; x < w; x += 2) {
     const ang = (x / w) * Math.PI * 2;
     const ridge =
-      Math.sin(ang * 3 - 0.4) * 12 +
-      Math.cos(ang * 6 + 0.3) * 6;
-    const topY = Math.round(baseY - 92 - ridge);
-    ctx.fillRect(x, topY, 2, baseY - topY);
+      Math.sin(ang * 3 - 0.4) * 11 +
+      Math.cos(ang * 6 + 0.3) * 5;
+    const topY = Math.round(baseY - 104 - ridge);
+    ctx.fillStyle = 'rgba(146, 86, 118, 0.48)';
+    ctx.fillRect(x, topY, 2, 2);
+    ctx.fillStyle = '#472f61';
+    ctx.fillRect(x, topY + 2, 2, baseY - topY - 2);
   }
 
   // 3. Silhouette reconnaissable de la Tour de l'Europe (Mulhouse, 100 m, plan triangulaire + couronne panoramique)
-  const tx = 312;
-  const tourBottom = baseY - 24;
-  const tourTop = 44;
+  const tx = 316;
+  const tourBottom = baseY - 20;
+  const tourTop = 28;
   const tourH = tourBottom - tourTop;
 
-  // Corps triangulaire biseauté (3 facettes : ombre violette, face centrale, arête crépusculaire)
-  ctx.fillStyle = '#1b1230';
-  ctx.fillRect(tx - 16, tourTop + 14, 32, tourH - 14);
-  ctx.fillStyle = '#271b44';
-  ctx.fillRect(tx - 11, tourTop + 12, 16, tourH - 12);
-  ctx.fillStyle = '#402c60';
-  ctx.fillRect(tx + 5, tourTop + 14, 9, tourH - 14);
-  // Liseré doré crépusculaire sur l'arête droite
-  ctx.fillStyle = '#c27a6e';
-  ctx.fillRect(tx + 14, tourTop + 16, 2, tourH - 16);
+  // Corps triangulaire biseauté en perspective atmosphérique crépusculaire
+  ctx.fillStyle = '#33224f';
+  ctx.fillRect(tx - 15, tourTop + 14, 30, tourH - 14);
+  ctx.fillStyle = '#442f66';
+  ctx.fillRect(tx - 10, tourTop + 12, 15, tourH - 12);
+  ctx.fillStyle = '#624378';
+  ctx.fillRect(tx + 5, tourTop + 14, 8, tourH - 14);
+  // Reflet couchant chaud sur l'arête droite
+  ctx.fillStyle = '#d98f76';
+  ctx.fillRect(tx + 13, tourTop + 15, 2, tourH - 15);
 
   // Couronne supérieure caractéristique (restaurant panoramique tournant + casquette)
-  ctx.fillStyle = '#1b1230';
-  ctx.fillRect(tx - 20, tourTop + 6, 40, 8);
-  ctx.fillStyle = '#382759';
-  ctx.fillRect(tx - 18, tourTop + 7, 36, 5);
+  ctx.fillStyle = '#2e1f48';
+  ctx.fillRect(tx - 19, tourTop + 6, 38, 8);
+  ctx.fillStyle = '#533a70';
+  ctx.fillRect(tx - 17, tourTop + 7, 34, 5);
+  ctx.fillStyle = '#d98f76';
+  ctx.fillRect(tx + 15, tourTop + 7, 2, 5);
   // Bandeau vitré panoramique illuminé
-  ctx.fillStyle = '#ffca6b';
-  for (let wx = tx - 15; wx <= tx + 13; wx += 4) {
+  ctx.fillStyle = '#ffd580';
+  for (let wx = tx - 14; wx <= tx + 12; wx += 4) {
     ctx.fillRect(wx, tourTop + 9, 2, 2);
   }
   // Toit pyramidal / noyau technique + antenne + feu rouge d'aviation
-  ctx.fillStyle = '#1b1230';
-  ctx.fillRect(tx - 12, tourTop + 2, 24, 4);
+  ctx.fillStyle = '#33224f';
+  ctx.fillRect(tx - 11, tourTop + 2, 22, 4);
   ctx.fillRect(tx - 5, tourTop - 3, 10, 5);
   ctx.fillRect(tx - 1, tourTop - 13, 2, 10);
-  ctx.fillStyle = '#ff5252';
+  ctx.fillStyle = 'rgba(255, 92, 92, 0.45)';
+  ctx.fillRect(tx - 2, tourTop - 16, 4, 4);
+  ctx.fillStyle = '#ff6b6b';
   ctx.fillRect(tx - 1, tourTop - 15, 2, 2);
 
   // Fenêtres pixelisées verticales le long des étages de la Tour de l'Europe
   for (let wy = tourTop + 20; wy < tourBottom - 16; wy += 6) {
     for (let col = 0; col < 4; col++) {
-      const wx = tx - 12 + col * 7;
+      const wx = tx - 11 + col * 6;
       const lit = ((wy * 3 + col * 7) % 5) === 0;
-      ctx.fillStyle = lit ? '#ffcf75' : '#130c24';
+      ctx.fillStyle = lit ? '#ffd485' : '#26183d';
       ctx.fillRect(wx, wy, 3, 3);
     }
   }
 
-  // 4. Quelques cheminées textiles historiques lointaines (patrimoine industriel de Mulhouse)
+  // 4. Cheminées textiles historiques lointaines (patrimoine industriel de Mulhouse, brume douce)
   const chimneys = [
-    { x: 94, h: 42 },
-    { x: 118, h: 32 },
-    { x: 432, h: 36 },
+    { x: 96, h: 38 },
+    { x: 118, h: 28 },
+    { x: 432, h: 34 },
   ];
-  ctx.fillStyle = '#201538';
   for (const ch of chimneys) {
-    ctx.fillRect(ch.x, baseY - 76 - ch.h, 5, ch.h + 44);
-    ctx.fillRect(ch.x - 1, baseY - 76 - ch.h, 7, 2);
+    const cy = baseY - 88 - ch.h;
+    ctx.fillStyle = '#3b2855';
+    ctx.fillRect(ch.x, cy, 4, ch.h + 52);
+    ctx.fillRect(ch.x - 1, cy, 6, 2);
+    ctx.fillStyle = '#8b5779';
+    ctx.fillRect(ch.x + 3, cy + 2, 1, ch.h + 24);
   }
 }
 
@@ -837,6 +923,7 @@ export class ParallaxBackground {
    * Dessine les couches du décor parallax sur le contexte 2D fourni.
    * Par défaut dessine les 5 couches d'arrière-plan/sol (`pass: 'background'`).
    * Passer `{ pass: 'all' }` pour inclure aussi l'avant-plan dans un appel unique,
+   * `{ layerIds: ['sky', 'horizon_vosges_tour'] }` pour ne dessiner qu'un sous-ensemble (mode Hybride HD),
    * ou appeler `drawForeground(...)` après le rendu des personnages.
    *
    * @param {CanvasRenderingContext2D} ctx
@@ -845,6 +932,8 @@ export class ParallaxBackground {
    * @param {number} [canvasHeight=270]
    * @param {Object} [options]
    * @param {'background'|'foreground'|'all'} [options.pass='background']
+   * @param {string[]|null} [options.layerIds=null]
+   * @param {number|null} [options.maxSpeedFactor=null]
    */
   draw(
     ctx,
@@ -855,6 +944,9 @@ export class ParallaxBackground {
   ) {
     if (!ctx) return;
     const pass = options.pass || 'background';
+    const layerIds = Array.isArray(options.layerIds) ? options.layerIds : null;
+    const maxSpeedFactor =
+      typeof options.maxSpeedFactor === 'number' ? options.maxSpeedFactor : null;
 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
@@ -864,6 +956,8 @@ export class ParallaxBackground {
       const layerPass = layer.pass || 'background';
       if (layerPass === 'foreground' && !this.enableForeground) continue;
       if (pass !== 'all' && layerPass !== pass) continue;
+      if (layerIds && !layerIds.includes(layer.id)) continue;
+      if (maxSpeedFactor !== null && layer.speedFactor > maxSpeedFactor) continue;
 
       const src = this._resolveLayerSource(layer);
       if (!src) continue;
