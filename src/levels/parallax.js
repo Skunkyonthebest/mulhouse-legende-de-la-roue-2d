@@ -8,6 +8,7 @@
 import { VIEW_W, VIEW_H } from '../core/camera2d.js';
 import {
   renderTempleAnimatedBackdrop,
+  renderTempleAscentBackdrop,
   renderTimeSceneBackdrop,
 } from './templeAscentPhase.js';
 
@@ -169,29 +170,35 @@ export function renderPlayableStreet(ctx, camera, level, assets, finale = null) 
     ctx.fillStyle = '#342c36';
     ctx.fillRect(startX, VIEW_H - 1, spanW, Math.max(40, Math.ceil(visH)));
 
-    for (const seg of level.segments) {
-      if (excludedIds && excludedIds.includes(seg.id)) continue;
-      const segRight = seg.worldX + seg.width;
-      if (segRight < viewLeft || seg.worldX > viewRight) continue;
+    // Si l'ascension verticale du Temple ou le Boss au sommet (97 m) est actif, dessiner le décor vertical continu
+    if (finale && finale.isVerticalBackdropActive && finale.isVerticalBackdropActive()) {
+      const lockX = finale.cfg?.ascentBobTimeBoss?.lockX ?? 4800;
+      renderTempleAscentBackdrop(ctx, lockX, finale, assets);
+    } else {
+      for (const seg of level.segments) {
+        if (excludedIds && excludedIds.includes(seg.id)) continue;
+        const segRight = seg.worldX + seg.width;
+        if (segRight < viewLeft || seg.worldX > viewRight) continue;
 
-      const drawX = Math.floor(seg.worldX);
-      const drawY = Math.floor(level.groundY - (seg.floorY ?? level.groundY));
+        const drawX = Math.floor(seg.worldX);
+        const drawY = Math.floor(level.groundY - (seg.floorY ?? level.groundY));
 
-      if (seg.aerial) {
-        renderTimeSceneBackdrop(ctx, seg, animTime, ascentProgress);
-        continue;
-      }
+        if (seg.aerial) {
+          renderTimeSceneBackdrop(ctx, seg, animTime, ascentProgress);
+          continue;
+        }
 
-      const img = assets.get(seg.id);
-      if (img && img.naturalWidth > 0) {
-        ctx.drawImage(img, drawX, drawY, seg.width, seg.height);
-      } else {
-        ctx.fillStyle = '#3b2e3c';
-        ctx.fillRect(drawX, drawY, seg.width, seg.height);
-      }
+        const img = assets.get(seg.id);
+        if (img && img.naturalWidth > 0) {
+          ctx.drawImage(img, drawX, drawY, seg.width, seg.height);
+        } else {
+          ctx.fillStyle = '#3b2e3c';
+          ctx.fillRect(drawX, drawY, seg.width, seg.height);
+        }
 
-      if (seg.animatedBackdrop) {
-        renderTempleAnimatedBackdrop(ctx, seg, animTime);
+        if (seg.animatedBackdrop) {
+          renderTempleAnimatedBackdrop(ctx, seg, animTime);
+        }
       }
     }
 

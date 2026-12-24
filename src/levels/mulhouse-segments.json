@@ -30,19 +30,64 @@
     },
     "ascentBobTimeBoss": {
       "id": "bob",
-      "segmentId": "TAB-12",
-      "label": "Envol sur Bob — Scène du Temps",
-      "ascentTriggerX": 5190,
-      "lockX": 5280,
-      "spawnX": 5340,
-      "bobMountY": 134,
-      "ascentDuration": 1.35,
+      "segmentId": "TAB-11",
+      "towerSprite": "temple_ascent_tower",
+      "label": "Ascension du Temple Saint-Étienne (97 m)",
+      "ascentTriggerX": 5165,
+      "lockX": 4800,
+      "spawnX": 5008,
+      "bossBobSpawnX": 4856,
+      "bobMountY": 182,
+      "takeoffDuration": 1.05,
+      "ascentDuration": 18.0,
+      "altitudeMaxMeters": 97,
       "bossName": "AMIRAL CIBOULO — MAÎTRE DU TEMPS",
+      "verticalWaves": [
+        {
+          "progress": 0.08,
+          "label": "PORTAILS GOTHIQUES — VAGUE EN V",
+          "enemies": [
+            { "offsetX": 240, "y": -24, "pattern": "v_dive", "speedY": 46, "drop": "fire_orb" },
+            { "offsetX": 170, "y": -52, "pattern": "v_dive", "speedY": 46 },
+            { "offsetX": 310, "y": -52, "pattern": "v_dive", "speedY": 46 }
+          ]
+        },
+        {
+          "progress": 0.32,
+          "label": "GRANDE ROSACE — ESCADRILLE CROISÉE",
+          "enemies": [
+            { "offsetX": 110, "y": -22, "pattern": "sine_sweep", "speedY": 48, "ampX": 70, "phase": 0 },
+            { "offsetX": 370, "y": -34, "pattern": "sine_sweep", "speedY": 48, "ampX": -70, "phase": 0.5, "drop": "fire_orb" },
+            { "offsetX": 190, "y": -64, "pattern": "sine_sweep", "speedY": 50, "ampX": 55, "phase": 1.4 },
+            { "offsetX": 290, "y": -76, "pattern": "sine_sweep", "speedY": 50, "ampX": -55, "phase": 2.0 }
+          ]
+        },
+        {
+          "progress": 0.58,
+          "label": "BEFFROI & GARGOUILES — PINCE AÉRIENNE",
+          "enemies": [
+            { "offsetX": 88, "y": -24, "pattern": "pincer", "speedY": 52, "targetOffsetX": 200 },
+            { "offsetX": 392, "y": -24, "pattern": "pincer", "speedY": 52, "targetOffsetX": 280 },
+            { "offsetX": 240, "y": -48, "pattern": "v_dive", "speedY": 46, "drop": "kougelhopf" },
+            { "offsetX": 150, "y": -76, "pattern": "sine_sweep", "speedY": 52, "ampX": 50, "phase": 0.8 },
+            { "offsetX": 330, "y": -76, "pattern": "sine_sweep", "speedY": 52, "ampX": -50, "phase": 1.8 }
+          ]
+        },
+        {
+          "progress": 0.80,
+          "label": "FLÈCHE DE 97 M — ESCORTE DE L'AMIRAL",
+          "enemies": [
+            { "offsetX": 120, "y": -20, "pattern": "sine_sweep", "speedY": 54, "ampX": 65, "phase": 0 },
+            { "offsetX": 240, "y": -36, "pattern": "v_dive", "speedY": 50, "drop": "bretzel" },
+            { "offsetX": 360, "y": -20, "pattern": "sine_sweep", "speedY": 54, "ampX": -65, "phase": 0.6 },
+            { "offsetX": 200, "y": -68, "pattern": "pincer", "speedY": 56, "targetOffsetX": 260 }
+          ]
+        }
+      ],
       "aerialWaves": [
         [
           { "type": "volant", "offsetX": 310, "y": 78 },
-          { "type": "volant", "offsetX": 405, "y": 116 },
-          { "type": "volant", "offsetX": 355, "y": 156 }
+          { "type": "volant", "offsetX": 405, "y": 116 }
         ]
       ]
     }
@@ -196,17 +241,6 @@
         "fountain": { "x": 119, "y": 213, "basinW": 62 },
         "carousel": { "x": 394, "y": 192, "width": 86, "deckY": 216 }
       },
-      "propsSlots": []
-    },
-    {
-      "id": "TAB-12",
-      "file": null,
-      "worldX": 5280,
-      "width": 480,
-      "height": 270,
-      "floorY": 236,
-      "zone": "scene-du-temps",
-      "aerial": true,
       "propsSlots": []
     }
   ]

@@ -236,12 +236,16 @@ export class Schnouki {
     game.camera.shake(2.5, 0.14);
     game.particles.spawnExplosion(this.x + this.w / 2, this.y + this.h / 2, this.type === 'lourd' ? 1.3 : 0.9);
 
-    // Chance de lâcher un bretzel ou une orbe d'énergie
-    const roll = Math.random();
-    if (roll < 0.35) {
-      game.collectibles.push(new Collectible(this.x + 4, this.y + 4, 'bretzel'));
-    } else if (roll < 0.55) {
-      game.collectibles.push(new Collectible(this.x + 4, this.y + 4, 'energy'));
+    // Drop garanti (ex. orbe de feu Dragon Spirit) ou chance aléatoire de bretzel/énergie
+    if (this.dropOnDeath) {
+      game.collectibles.push(new Collectible(this.x + 4, this.y + 4, this.dropOnDeath));
+    } else {
+      const roll = Math.random();
+      if (roll < 0.35) {
+        game.collectibles.push(new Collectible(this.x + 4, this.y + 4, 'bretzel'));
+      } else if (roll < 0.55) {
+        game.collectibles.push(new Collectible(this.x + 4, this.y + 4, 'energy'));
+      }
     }
   }
 
@@ -271,6 +275,57 @@ export class Schnouki {
       this.spinAngle += dt * 16;
       if (!game.camera.isVisible(this.x, this.w) || this.y < -80) {
         this._die(game);
+      }
+      return;
+    }
+
+    // === MODE FORMATION VERTICALE DRAGON SPIRIT (ascension du Temple Saint-Étienne) ===
+    if (this.verticalAscentMode) {
+      const speedY = this.ascentSpeedY || 48;
+      this.y += speedY * dt;
+
+      if (this.ascentPattern === 'sine_sweep') {
+        const ampX = this.ascentAmpX || 65;
+        const phase = this.ascentPhase || 0;
+        const baseX = this.ascentBaseX ?? this.x;
+        this.x = baseX + Math.sin(this.age * 2.4 + phase) * ampX;
+      } else if (this.ascentPattern === 'pincer' && this.ascentTargetX !== undefined) {
+        this.x += (this.ascentTargetX - this.x) * Math.min(1, dt * 1.45);
+      } else {
+        // v_dive : légère ondulation en piqué
+        const baseX = this.ascentBaseX ?? this.x;
+        this.x = baseX + Math.sin(this.age * 3.1) * 16;
+      }
+
+      const leftB = game.camera.getLeftBound() + 8;
+      const rightB = game.camera.getRightBound() - this.w - 8;
+      this.x = Math.max(leftB, Math.min(rightB, this.x));
+
+      const targetBox = game.bob && game.bob.mounted ? game.bob : game.player;
+      this.facing = targetBox.x >= this.x ? 1 : -1;
+
+      // Tir plasma vers Bob tant que l'OVNI est dans la moitié supérieure/moyenne
+      this.fireTimer -= dt;
+      if (this.fireTimer <= 0 && this.y > 14 && this.y < 185) {
+        this.fireTimer = 1.55 + Math.random() * 0.45;
+        const sx = this.x + this.w / 2;
+        const sy = this.y + this.h * 0.7;
+        const ang = Math.atan2(
+          targetBox.y + targetBox.h * 0.5 - sy,
+          targetBox.x + targetBox.w * 0.5 - sx
+        );
+        game.enemyProjectiles.push(
+          new EnemyProjectile(sx, sy, Math.cos(ang) * 138, Math.sin(ang) * 138, 'laser', 10)
+        );
+      }
+
+      if (aabbOverlap(this, targetBox)) {
+        if (game.bob && game.bob.mounted) game.bob.takeDamage(this.cfg.contactDmg, game);
+        else game.player.takeDamage(this.cfg.contactDmg, this.facing * 120, game);
+      }
+
+      if (this.y > 286) {
+        this.alive = false;
       }
       return;
     }

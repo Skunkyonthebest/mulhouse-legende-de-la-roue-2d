@@ -359,6 +359,7 @@ class MulhouseGame {
     if (jp.has('Digit7') || jp.has('F7')) stageId = 'hdv';
     else if (jp.has('Digit8') || jp.has('F8')) stageId = 'temple';
     else if (jp.has('Digit9') || jp.has('F9')) stageId = 'bob';
+    else if (jp.has('Digit0') || jp.has('F10')) stageId = 'boss';
     if (!stageId) return false;
 
     if (this.mode !== 'playing') {
@@ -577,8 +578,10 @@ class MulhouseGame {
 
     ctx.restore();
 
-    // 3. Parallaxe Plan 3 (premier plan 1.15x)
-    renderForegroundParallax(ctx, this.camera, this.level, this.assets);
+    // 3. Parallaxe Plan 3 (premier plan 1.15x, masqué pendant l'ascension verticale & sommet 97 m)
+    if (!this.finale || !this.finale.isVerticalBackdropActive || !this.finale.isVerticalBackdropActive()) {
+      renderForegroundParallax(ctx, this.camera, this.level, this.assets);
+    }
 
     // 3b. Overlays de la séquence de fin Acte 1A (pause panoramique skippable, ascension Bob, badge debug)
     if (this.finale) {

@@ -765,5 +765,22 @@
         "coco_hurt"
       ]
     }
+  },
+  "bob_vertical_0": {
+    "src": "assets/sprites/bob_vertical_0.png",
+    "w": 73,
+    "h": 62,
+    "anchor": "center"
+  },
+  "bob_vertical_1": {
+    "src": "assets/sprites/bob_vertical_1.png",
+    "w": 73,
+    "h": 62,
+    "anchor": "center"
+  },
+  "temple_ascent_tower": {
+    "src": "assets/sprites/mulhouse/TAB-12_temple-ascension-verticale.png",
+    "w": 480,
+    "h": 853
   }
 }

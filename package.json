@@ -13,7 +13,8 @@
     "test:mobile-crouch": "node scripts/test_mobile_crouch_and_lock.mjs",
     "test:powers": "node scripts/test_hero_powers.mjs",
     "test:arsenal": "node scripts/test_alsacian_arsenal.mjs",
-    "test": "npm run test:combat && npm run test:crouch && npm run test:mobile-crouch && npm run test:powers && npm run test:arsenal"
+    "test:temple": "node scripts/test_temple_ascent.mjs",
+    "test": "npm run test:combat && npm run test:crouch && npm run test:mobile-crouch && npm run test:powers && npm run test:arsenal && npm run test:temple"
   },
   "devDependencies": {
     "vite": "^6.0.0"

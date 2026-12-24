@@ -1,0 +1,194 @@
+#!/usr/bin/env node
+/**
+ * Test automatisé de l'Ascension du Temple Saint-Étienne (façon Dragon Spirit PC Engine) :
+ * 1. Aucun segment horizontal après TAB-11 (plus de coupure ciel à droite de x=5280) + 3 nouveaux sprites PNG présents.
+ * 2. Décollage TAB-11 (bob_takeoff) -> montée verticale jouable (bob_ascent, isBlockingGameplay === false, 0 m -> 97 m).
+ * 3. Mode vertical Bob Dragon Spirit : tir vers le haut Simple (1) -> Double (2) -> Triple éventail (3) via orbes fire_orb + Météore vertical.
+ * 4. 4 formations d'OVNI Schnoukis en mode verticalAscentMode avec drops fire_orb.
+ * 5. Arrivée continue au sommet (97 m) : bascule Bob en vue latérale, caméra verrouillée à 4800, apparition d'Amiral Ciboulo.
+ */
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createMission1 } from '../src/levels/mission1.js';
+import { FinaleAct1AController } from '../src/levels/templeAscentPhase.js';
+import { CatController } from '../src/player/catController.js';
+import { Camera2D } from '../src/core/camera2d.js';
+import { Collectible } from '../src/entities/collectible.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+
+function createMockGame(level) {
+  const player = new CatController(0);
+  player.x = 5150;
+  player.y = level.groundY - player.h;
+  const camera = new Camera2D(level.width);
+  camera.x = 4800;
+  camera.minX = 4800;
+
+  return {
+    level,
+    player,
+    bob: level.createBob(),
+    camera,
+    enemies: [],
+    destructibles: [],
+    hostages: [],
+    projectiles: [],
+    enemyProjectiles: [],
+    stormZones: [],
+    collectibles: [],
+    boss: null,
+    activeArena: null,
+    score: 0,
+    carnet: { open: false },
+    loop: { triggerHitStop() {} },
+    hud: { triggerGoArrow() {} },
+    flashInfo: { setUrgentMessage() {} },
+    unlockPatrimoine() {},
+    audio: {
+      playGo() {},
+      playFatMode() {},
+      playFlame() {},
+      playMeteor() {},
+      playPickup() {},
+      playBossAlert() {},
+      playHit() {},
+      playExplosion() {},
+      playHurt() {},
+      playSwitch() {},
+    },
+    particles: {
+      spawnShockwave() {},
+      spawnHitSparks() {},
+      spawnBigBanner() {},
+      spawnFloatingText() {},
+      spawnExplosion() {},
+    },
+  };
+}
+
+function createInput(overrides = {}) {
+  return {
+    consumeCatSwitch: () => null,
+    isLeft: () => Boolean(overrides.left),
+    isRight: () => Boolean(overrides.right),
+    isUp: () => Boolean(overrides.up),
+    isDown: () => Boolean(overrides.down),
+    isAttackHeld: () => Boolean(overrides.attack),
+    wasAttackPressed: () => Boolean(overrides.attack),
+    wasSuperPressed: () => Boolean(overrides.super),
+    wasConfirmPressed: () => false,
+    wasJumpPressed: () => false,
+    getAimVector: (facing) => ({ x: facing, y: 0, up: false, down: false, diagonal: false }),
+  };
+}
+
+// ── 1. Zéro segment horizontal après TAB-11 & 3 nouveaux sprites PNG ──────────
+{
+  const level = createMission1();
+  assert.equal(level.width, 5280, `level.width doit s'arrêter exactement au bord droit de TAB-11 (5280), reçu ${level.width}`);
+  assert.equal(
+    level.segments.some((s) => s.worldX >= 5280),
+    false,
+    'Aucun segment horizontal ne doit être placé à droite de TAB-11 (plus de coupure ciel)'
+  );
+  assert.equal(
+    level.platforms.some((p) => p.x >= 3360 && p.x < 3840),
+    false,
+    'Aucun balcon ne doit recouvrir la fontaine de la Place des Victoires sur TAB-08'
+  );
+
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'public/assets/sprites/manifest.json'), 'utf8')
+  );
+  for (const key of ['bob_vertical_0', 'bob_vertical_1', 'temple_ascent_tower']) {
+    assert.ok(manifest[key], `Asset "${key}" manquant dans manifest.json`);
+    const p = path.join(ROOT, 'public', manifest[key].src);
+    assert.ok(fs.existsSync(p), `Fichier PNG manquant pour ${key} : ${p}`);
+    assert.ok(fs.statSync(p).size > 500, `Fichier PNG vide pour ${key}`);
+  }
+  console.log('✓ 1. Fin de rue TAB-11 (5280 px, zéro coupure), balcon fontaine retiré & 3 nouveaux sprites PNG OK');
+}
+
+// ── 2. Décollage -> Ascension jouable Dragon Spirit & Power-Up Feu 1/2/3 ─────
+{
+  const level = createMission1();
+  const game = createMockGame(level);
+  const finale = new FinaleAct1AController(level);
+
+  finale.startBobAscent(game);
+  assert.equal(finale.phase, 'bob_takeoff');
+  assert.equal(game.bob.mounted, true, 'Bob doit être monté au décollage');
+  assert.equal(game.camera.lockX, 4800, 'La caméra doit rester verrouillée sur TAB-11 (4800)');
+
+  // Avance la phase de décollage (~1.05 s)
+  for (let i = 0; i < 25; i++) finale.update(0.05, game);
+  assert.equal(finale.phase, 'bob_ascent', 'Après décollage, la phase doit passer en bob_ascent jouable');
+  assert.equal(finale.isBlockingGameplay(), false, 'Pendant bob_ascent, le joueur doit contrôler Bob librement');
+  assert.equal(game.bob.verticalMode, true, 'Bob doit basculer en mode vertical Dragon Spirit');
+  assert.equal(game.bob.fireLevel, 1, 'Bob démarre l’ascension au niveau de Feu 1');
+
+  // Tir vertical Niveau 1 (Simple)
+  game.projectiles = [];
+  game.bob.fireTimer = 0;
+  game.bob.updateMounted(0.05, createInput({ attack: true }), game.player, game);
+  assert.equal(game.projectiles.length, 1, 'Feu niveau 1 doit tirer 1 flamme verticale');
+  assert.ok(game.projectiles[0].vy < -300, 'La flamme Dragon Spirit doit monter verticalement');
+
+  // Ramassage 1re orbe fire_orb -> Niveau 2 (Double Feu)
+  const orb1 = new Collectible(game.bob.x + 16, game.bob.y + 12, 'fire_orb');
+  orb1.update(0.02, game);
+  assert.equal(game.bob.fireLevel, 2, 'La 1re orbe fire_orb doit passer Bob en Double Feu (lv 2)');
+  game.projectiles = [];
+  game.bob.fireTimer = 0;
+  game.bob.updateMounted(0.05, createInput({ attack: true }), game.player, game);
+  assert.equal(game.projectiles.length, 2, 'Feu niveau 2 doit tirer 2 flammes verticales');
+
+  // Ramassage 2e orbe fire_orb -> Niveau 3 (Triple Feu en éventail)
+  const orb2 = new Collectible(game.bob.x + 16, game.bob.y + 12, 'fire_orb');
+  orb2.update(0.02, game);
+  assert.equal(game.bob.fireLevel, 3, 'La 2e orbe fire_orb doit passer Bob en Triple Feu Max (lv 3)');
+  game.projectiles = [];
+  game.bob.fireTimer = 0;
+  game.bob.updateMounted(0.05, createInput({ attack: true }), game.player, game);
+  assert.equal(game.projectiles.length, 3, 'Feu niveau 3 doit tirer 3 flammes en éventail');
+  assert.ok(
+    game.projectiles.some((p) => p.vx < -50) && game.projectiles.some((p) => p.vx > 50),
+    'Le Triple Feu doit former un éventail gauche / centre / droite'
+  );
+
+  // Météore ascendant
+  game.projectiles = [];
+  game.bob.meteorCooldown = 0;
+  game.bob.updateMounted(0.05, createInput({ super: true }), game.player, game);
+  assert.ok(
+    game.projectiles.some((p) => p.type === 'meteor' && p.vy < -250),
+    'Super sur Bob en mode vertical doit lancer un Météore ascendant'
+  );
+  console.log('✓ 2. Décollage, contrôle libre Dragon Spirit & Power-Up Feu (1 -> 2 -> 3 + Météore) OK');
+
+  // ── 3. Vagues d'OVNI en formation & arrivée au sommet (97 m) -> Boss ────────
+  let sawFireOrbDropper = false;
+  for (let i = 0; i < 380; i++) {
+    finale.update(0.05, game);
+    if (game.enemies.some((e) => e.verticalAscentMode && e.dropOnDeath === 'fire_orb')) {
+      sawFireOrbDropper = true;
+    }
+    if (finale.phase === 'time_boss') break;
+  }
+
+  assert.equal(finale.spawnedWaves.size, 4, 'Les 4 vagues verticales Dragon Spirit doivent toutes être déclenchées');
+  assert.equal(sawFireOrbDropper, true, 'Les formations doivent inclure des OVNI lâchant une orbe fire_orb');
+  assert.equal(finale.altitudeMeters, 97, 'L’altitude finale doit atteindre 97 m');
+  assert.equal(finale.phase, 'time_boss', 'La fin de l’ascension doit basculer sur le sommet time_boss');
+  assert.equal(game.bob.verticalMode, false, 'Au sommet, Bob doit revenir en vue latérale classique face au Boss');
+  assert.ok(game.boss && game.boss.alive, 'Amiral Ciboulo doit apparaître au sommet de la flèche de 97 m');
+  assert.equal(game.camera.lockX, 4800, 'La caméra reste verrouillée au-dessus de TAB-11 (4800)');
+  console.log('✓ 3. 4 formations OVNI, montée 0 m -> 97 m & bascule continue vers Amiral Ciboulo OK');
+}
+
+console.log('\n🎉 TOUS LES TESTS ASCENSION DU TEMPLE (DRAGON SPIRIT) ONT RÉUSSI !');

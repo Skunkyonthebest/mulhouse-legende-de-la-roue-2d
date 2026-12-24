@@ -1,7 +1,9 @@
-// Séquence de fin de Mulhouse (Acte 1A) en 3 temps continus :
+// Séquence de fin de Mulhouse (Acte 1A) en 4 temps continus (sans aucune coupure horizontale) :
 // 1. Ancrage Hôtel de Ville & Place de la Réunion (TAB-10, Temple exclu du cadrage)
-// 2. Transition vers le Temple Saint-Étienne (TAB-11, fontaine & manège animés + pause panoramique skippable)
-// 3. Envol & montée avec Bob vers la Scène du Temps (TAB-12, vagues aériennes pré-positionnées & Boss au-dessus du Temps)
+// 2. Traversée vers le Temple Saint-Étienne (TAB-11, fontaine & manège animés + pause panoramique skippable)
+// 3. Ascension verticale jouable du Temple Saint-Étienne (0 m -> 97 m) sur Bob façon Dragon Spirit (PC Engine) :
+//    Bob vu de dos/dessus, tir vertical + orbes Power-Up Double/Triple feu, 4 formations d'OVNI Schnoukis
+// 4. Sommet (97 m) : pointe de la flèche en contrebas, Roue/Horloge du Temps derrière, bascule latérale face à Amiral Ciboulo
 
 import { VIEW_W, VIEW_H } from '../core/camera2d.js';
 import { Schnouki } from '../entities/schnouki.js';
@@ -13,11 +15,13 @@ import { BobMount } from '../player/bobMount.js';
  * - Fontaine du Hallebardier (jets d'eau scintillants + ondulations dans le bassin)
  * - Manège / Carrousel (guirlande lumineuse tournante + reflets dorés des chevaux)
  */
-export function renderTempleAnimatedBackdrop(ctx, seg, animTime) {
+export function renderTempleAnimatedBackdrop(ctx, seg, animTime, offsetY = 0) {
   const anim = seg.animatedBackdrop;
   if (!anim) return;
 
   ctx.save();
+  if (offsetY !== 0) ctx.translate(0, offsetY);
+
   // 1. Fontaine du Hallebardier : jets paraboliques scintillants & vaguelettes
   if (anim.fountain) {
     const fx = Math.floor(seg.worldX + anim.fountain.x);
@@ -25,7 +29,6 @@ export function renderTempleAnimatedBackdrop(ctx, seg, animTime) {
     const basinW = anim.fountain.basinW || 62;
     const t = animTime;
 
-    // Clapotis dans le bassin (traits turquoise/crème qui glissent)
     for (let i = 0; i < 6; i++) {
       const phase = (t * 22 + i * 11) % (basinW - 10);
       const rx = fx - Math.floor(basinW / 2) + 4 + Math.floor(phase);
@@ -34,7 +37,6 @@ export function renderTempleAnimatedBackdrop(ctx, seg, animTime) {
       ctx.fillRect(rx, ry, 5 + (i % 3), 1);
     }
 
-    // Gouttelettes animées le long des 3 jets (gauche, centre, droite)
     for (let i = 0; i < 4; i++) {
       const p = (t * 2.2 + i * 0.25) % 1;
       const dropY = Math.floor(fy - 14 + p * p * 14);
@@ -47,7 +49,6 @@ export function renderTempleAnimatedBackdrop(ctx, seg, animTime) {
       ctx.fillRect(rightX, dropY, 2, 2);
       ctx.fillRect(midX, Math.floor(fy - 11 + p * 11), 2, 2);
 
-      // Petite écume d'impact au point de chute
       if (p > 0.8) {
         ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
         ctx.fillRect(fx - 23, fy, 4, 1);
@@ -65,12 +66,10 @@ export function renderTempleAnimatedBackdrop(ctx, seg, animTime) {
     const deckY = Math.floor(anim.carousel.deckY || 216);
     const t = animTime;
 
-    // Halo crépusculaire doux pulsant autour du chapiteau
     const glowAlpha = 0.08 + Math.sin(t * 4.2) * 0.03;
     ctx.fillStyle = `rgba(255, 214, 120, ${glowAlpha.toFixed(3)})`;
     ctx.fillRect(cx - halfW + 4, cy + 4, halfW * 2 - 8, 28);
 
-    // Guirlande d'ampoules chaudes tournantes sur la frise du chapiteau
     const bulbCount = 11;
     for (let i = 0; i < bulbCount; i++) {
       const ratio = i / (bulbCount - 1);
@@ -84,17 +83,15 @@ export function renderTempleAnimatedBackdrop(ctx, seg, animTime) {
       }
     }
 
-    // Chevaux / nacelles en mouvement rotatif discret dans l'ouverture du manège
     for (let h = 0; h < 4; h++) {
       const angle = t * 1.45 + (h * Math.PI) / 2;
       const sinA = Math.sin(angle);
       const cosA = Math.cos(angle);
-      if (cosA < -0.15) continue; // Passe derrière le mât central
+      if (cosA < -0.15) continue;
       const hx = Math.floor(cx + sinA * (halfW - 14));
       const bob = Math.floor(Math.sin(t * 4.5 + h * 1.7) * 2);
       const hy = deckY + bob;
 
-      // Barre verticale dorée + silhouette lumineuse
       ctx.fillStyle = 'rgba(255, 224, 130, 0.7)';
       ctx.fillRect(hx, cy + 5, 1, 18);
       ctx.fillStyle = h % 2 === 0 ? '#fff3e0' : '#ffd54f';
@@ -107,61 +104,32 @@ export function renderTempleAnimatedBackdrop(ctx, seg, animTime) {
 }
 
 /**
- * Décor procédural 16-bit de TAB-12 : « Scène du Temps — Au-dessus du Temple Saint-Étienne ».
- * Ciel crépusculaire astral, flèches gothiques lointaines en contrebas, nuages dorés et grande Horloge/Roue du Temps.
+ * Dessine la Roue/Horloge céleste de Mulhouse au sommet (97 m) derrière la pointe de la flèche.
  */
-export function renderTimeSceneBackdrop(ctx, seg, animTime, ascentProgress = 1) {
-  const x0 = Math.floor(seg.worldX);
-  const w = seg.width || VIEW_W;
-  const h = seg.height || VIEW_H;
-  const t = animTime;
-  const climbShift = Math.floor((1 - ascentProgress) * 48);
+function renderCelestialTimeWheel(ctx, x0, t, alpha = 1) {
+  if (alpha <= 0.01) return;
+  const clockX = x0 + 240;
+  const clockY = 86;
+  const clockR = 64;
 
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(x0, 0, w, h);
-  ctx.clip();
-
-  // Ciel crépusculaire d'altitude (raccord chromatique doux avec le ciel de TAB-11)
-  const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, '#160f33');
-  sky.addColorStop(0.32, '#3a225c');
-  sky.addColorStop(0.65, '#864269');
-  sky.addColorStop(0.88, '#da8157');
-  sky.addColorStop(1, '#312339');
-  ctx.fillStyle = sky;
-  ctx.fillRect(x0, 0, w, h);
-
-  // Étoiles crépusculaires scintillantes en haut du ciel
-  for (let i = 0; i < 24; i++) {
-    const sx = x0 + ((i * 73 + 19) % (w - 8)) + 4;
-    const sy = ((i * 41 + 11) % 98) + 6;
-    const blink = Math.sin(t * 3 + i * 1.3) > 0.2;
-    ctx.fillStyle = blink ? '#fff59d' : 'rgba(255, 224, 178, 0.45)';
-    ctx.fillRect(sx, sy, blink ? 2 : 1, blink ? 2 : 1);
-  }
-
-  // Grande Horloge / Roue du Temps céleste au centre-droit (symbole de Mulhouse au-dessus du Temps)
-  const clockX = x0 + 272;
-  const clockY = 104 + Math.floor(climbShift * 0.45);
-  const clockR = 66;
-
-  ctx.save();
+  ctx.globalAlpha = Math.min(1, alpha);
   ctx.translate(clockX, clockY);
+
   // Halo astral doré
-  ctx.fillStyle = 'rgba(255, 202, 40, 0.08)';
+  ctx.fillStyle = 'rgba(255, 202, 40, 0.10)';
   ctx.beginPath();
   ctx.arc(0, 0, clockR + 14, 0, Math.PI * 2);
   ctx.fill();
 
-  // Anneau extérieur & rouages lents
-  ctx.strokeStyle = 'rgba(255, 213, 79, 0.34)';
+  // Anneaux extérieurs
+  ctx.strokeStyle = 'rgba(255, 213, 79, 0.42)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.arc(0, 0, clockR, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(255, 171, 64, 0.26)';
+  ctx.strokeStyle = 'rgba(255, 171, 64, 0.30)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.arc(0, 0, clockR - 12, 0, Math.PI * 2);
@@ -169,8 +137,8 @@ export function renderTimeSceneBackdrop(ctx, seg, animTime, ascentProgress = 1) 
 
   // 8 aubes de la Roue de Mulhouse tournant lentement
   ctx.save();
-  ctx.rotate(t * 0.14);
-  ctx.strokeStyle = 'rgba(255, 202, 40, 0.24)';
+  ctx.rotate(t * 0.15);
+  ctx.strokeStyle = 'rgba(255, 202, 40, 0.28)';
   ctx.lineWidth = 2;
   for (let i = 0; i < 8; i++) {
     const a = (i * Math.PI) / 4;
@@ -182,74 +150,179 @@ export function renderTimeSceneBackdrop(ctx, seg, animTime, ascentProgress = 1) 
   ctx.restore();
 
   // 12 repères horaires pixelisés
-  ctx.fillStyle = 'rgba(255, 245, 157, 0.55)';
+  ctx.fillStyle = 'rgba(255, 245, 157, 0.62)';
   for (let i = 0; i < 12; i++) {
     const a = (i * Math.PI) / 6;
-    ctx.fillRect(Math.floor(Math.cos(a) * (clockR - 6)) - 1, Math.floor(Math.sin(a) * (clockR - 6)) - 1, 3, 3);
+    ctx.fillRect(
+      Math.floor(Math.cos(a) * (clockR - 6)) - 1,
+      Math.floor(Math.sin(a) * (clockR - 6)) - 1,
+      3,
+      3
+    );
   }
 
-  // Aiguilles du Temps (rotation lente + pulsation)
-  ctx.strokeStyle = 'rgba(255, 245, 157, 0.55)';
+  // Aiguilles du Temps
+  ctx.strokeStyle = 'rgba(255, 245, 157, 0.64)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.lineTo(Math.cos(t * 0.35 - 1.2) * 44, Math.sin(t * 0.35 - 1.2) * 44);
+  ctx.lineTo(Math.cos(t * 0.35 - 1.2) * 42, Math.sin(t * 0.35 - 1.2) * 42);
   ctx.moveTo(0, 0);
-  ctx.lineTo(Math.cos(-t * 0.12 - 2.3) * 28, Math.sin(-t * 0.12 - 2.3) * 28);
+  ctx.lineTo(Math.cos(-t * 0.12 - 2.3) * 26, Math.sin(-t * 0.12 - 2.3) * 26);
   ctx.stroke();
   ctx.restore();
+}
 
-  // Bancs de nuages crépusculaires dérivants (plan moyen)
-  const cloudDrift1 = Math.floor(t * 14) % w;
-  ctx.fillStyle = 'rgba(247, 168, 124, 0.24)';
-  for (let rep = -1; rep <= 1; rep++) {
-    const ox = x0 + rep * w - cloudDrift1;
-    const cy1 = 166 + climbShift;
-    ctx.fillRect(ox + 18, cy1, 124, 8);
-    ctx.fillRect(ox + 42, cy1 - 5, 76, 6);
-    ctx.fillRect(ox + 210, cy1 + 14, 146, 9);
-    ctx.fillRect(ox + 245, cy1 + 8, 82, 6);
-    ctx.fillRect(ox + 380, cy1 - 2, 92, 7);
+/**
+ * Rendu continu du décor vertical du Temple Saint-Étienne (décollage TAB-11 -> tour 480x853 -> sommet 97 m).
+ * Remplace toute coupure horizontale par une vraie montée verticale continue au-dessus de TAB-11 (x = 4800).
+ */
+export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
+  const x0 = Math.floor(segX);
+  const w = VIEW_W;
+  const h = VIEW_H;
+  const t = finale.animTime || 0;
+  const towerImg = assets.get(finale.cfg?.ascentBobTimeBoss?.towerSprite || 'temple_ascent_tower');
+  const towerH = towerImg ? towerImg.height : 853;
+  const tab11Img = assets.get('TAB-11');
+  const tab11Seg = (finale.level?.segments || []).find((s) => s.id === 'TAB-11');
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x0, 0, w, h);
+  ctx.clip();
+
+  // 1. Décollage (1,05 s) : glissement vertical de TAB-11 + fondu fluide vers le portail du Temple vertical
+  if (finale.phase === 'bob_takeoff') {
+    const p = Math.max(0, Math.min(1, finale.takeoffProgress || 0));
+    const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+    const shiftY = Math.floor(ease * 30);
+
+    // Ciel d'altitude derrière TAB-11 qui glisse vers le bas
+    ctx.fillStyle = '#3a2b66';
+    ctx.fillRect(x0, 0, w, h);
+
+    if (tab11Img) {
+      ctx.drawImage(tab11Img, x0, shiftY, w, h);
+    }
+    if (tab11Seg?.animatedBackdrop) {
+      renderTempleAnimatedBackdrop(ctx, tab11Seg, t, shiftY);
+    }
+
+    // Fondu doux vers le bas de la tour verticale du Temple Saint-Étienne (portails gothiques)
+    if (towerImg) {
+      ctx.save();
+      ctx.globalAlpha = ease;
+      const startTowerY = h - towerH; // Bas du Temple parfaitement calé sur y = 270
+      ctx.drawImage(towerImg, x0, startTowerY, w, towerH);
+      ctx.restore();
+    }
+    ctx.restore();
+    return;
   }
 
-  // Silhouette gothique des flèches du Temple Saint-Étienne & toits de Mulhouse loin en contrebas
-  const spireBaseY = 238 + climbShift;
-  ctx.fillStyle = '#251934';
-  ctx.fillRect(x0, spireBaseY, w, h - spireBaseY + 20);
-  const spires = [
-    { ox: 74, top: 194, half: 10 },
-    { ox: 122, top: 172, half: 14 },
-    { ox: 170, top: 198, half: 9 },
-    { ox: 342, top: 184, half: 12 },
-    { ox: 386, top: 164, half: 15 },
-    { ox: 432, top: 196, half: 10 },
-  ];
-  for (const sp of spires) {
-    ctx.beginPath();
-    ctx.moveTo(x0 + sp.ox, sp.top + climbShift);
-    ctx.lineTo(x0 + sp.ox - sp.half, spireBaseY + 2);
-    ctx.lineTo(x0 + sp.ox + sp.half, spireBaseY + 2);
-    ctx.closePath();
-    ctx.fill();
-    // Petit reflet doré crépusculaire sur le flanc droit de la flèche
-    ctx.fillStyle = 'rgba(245, 165, 110, 0.35)';
-    ctx.fillRect(x0 + sp.ox, sp.top + climbShift, 2, spireBaseY - (sp.top + climbShift));
-    ctx.fillStyle = '#251934';
+  // 2. Ascension verticale Dragon Spirit (0 m -> 97 m) & Sommet 97 m (Boss Amiral Ciboulo)
+  const prog = finale.phase === 'time_boss' ? 1 : Math.max(0, Math.min(1, finale.ascentProgress || 0));
+  const startTowerY = h - towerH; // -583 : portails gothiques & nef en bas
+  const summitTowerY = 116;       // +116 : pointe de la flèche de 97 m visible dans la moitié basse au sommet !
+  const towerY = Math.floor(startTowerY + (summitTowerY - startTowerY) * prog);
+
+  // Ciel astral nocturne/crépusculaire parfaitement raccordé à la ligne supérieure de la tour (#181233)
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#120c28');
+  sky.addColorStop(0.45, '#181233');
+  sky.addColorStop(0.82, '#2d1c4c');
+  sky.addColorStop(1, '#58315f');
+  ctx.fillStyle = sky;
+  ctx.fillRect(x0, 0, w, h);
+
+  // Étoiles scintillantes au sommet
+  const starAlpha = Math.max(0, Math.min(1, (prog - 0.45) / 0.35));
+  if (starAlpha > 0) {
+    ctx.save();
+    ctx.globalAlpha = starAlpha;
+    for (let i = 0; i < 28; i++) {
+      const sx = x0 + ((i * 71 + 17) % (w - 8)) + 4;
+      const sy = ((i * 37 + 9) % 132) + 6;
+      const blink = Math.sin(t * 3.2 + i * 1.3) > 0.15;
+      ctx.fillStyle = blink ? '#fff59d' : 'rgba(255, 224, 178, 0.48)';
+      ctx.fillRect(sx, sy, blink ? 2 : 1, blink ? 2 : 1);
+    }
+    ctx.restore();
   }
 
-  // Nappe de nuages bas & brume lumineuse (délimite visuellement le bas de l'arène aérienne)
-  const cloudDrift2 = Math.floor(t * 28) % w;
-  ctx.fillStyle = 'rgba(255, 206, 152, 0.28)';
-  for (let rep = -1; rep <= 1; rep++) {
-    const ox = x0 + rep * w - cloudDrift2;
-    ctx.fillRect(ox, 236, 160, 10);
-    ctx.fillRect(ox + 190, 240, 180, 12);
-    ctx.fillRect(ox + 380, 234, 120, 10);
+  // Grande Roue / Horloge céleste de Mulhouse qui apparaît derrière la flèche en approchant des 97 m
+  const wheelAlpha = Math.max(0, Math.min(1, (prog - 0.68) / 0.28));
+  renderCelestialTimeWheel(ctx, x0, t, wheelAlpha);
+
+  // Tour verticale pixel art du Temple Saint-Étienne (défilement vers le bas)
+  if (towerImg) {
+    ctx.drawImage(towerImg, x0, towerY, w, towerH);
+
+    // Raccord céleste discret sur le bord supérieur de l'image (hors croix centrale) quand on atteint le sommet
+    if (towerY > 0) {
+      const seamH = 26;
+      const seamGrad = ctx.createLinearGradient(0, towerY, 0, towerY + seamH);
+      seamGrad.addColorStop(0, 'rgba(24, 18, 51, 0.92)');
+      seamGrad.addColorStop(1, 'rgba(24, 18, 51, 0)');
+      ctx.fillStyle = seamGrad;
+      ctx.fillRect(x0, towerY, 210, seamH);
+      ctx.fillRect(x0 + 270, towerY, w - 270, seamH);
+    }
   }
-  ctx.fillStyle = 'rgba(42, 27, 56, 0.72)';
-  ctx.fillRect(x0, 248, w, 24);
+
+  // Nuages crépusculaires dorés qui traversent doucement le ciel près de la flèche (65 m -> 97 m & Boss)
+  const cloudAlpha = Math.max(0, Math.min(1, (prog - 0.55) / 0.35));
+  if (cloudAlpha > 0) {
+    ctx.save();
+    ctx.globalAlpha = cloudAlpha;
+    const drift1 = Math.floor(t * 18) % w;
+    ctx.fillStyle = 'rgba(247, 172, 128, 0.24)';
+    for (let rep = -1; rep <= 1; rep++) {
+      const ox = x0 + rep * w - drift1;
+      ctx.fillRect(ox + 16, 176, 118, 7);
+      ctx.fillRect(ox + 38, 171, 68, 5);
+      ctx.fillRect(ox + 280, 194, 134, 8);
+      ctx.fillRect(ox + 312, 189, 76, 5);
+    }
+    const drift2 = Math.floor(t * 30) % w;
+    ctx.fillStyle = 'rgba(255, 214, 165, 0.22)';
+    for (let rep = -1; rep <= 1; rep++) {
+      const ox = x0 + rep * w - drift2;
+      ctx.fillRect(ox + 10, 240, 152, 9);
+      ctx.fillRect(ox + 215, 244, 170, 10);
+      ctx.fillRect(ox + 400, 238, 105, 9);
+    }
+    ctx.restore();
+  }
+
+  // Filets d'air verticaux sur les bords pendant la montée Dragon Spirit (effet de vitesse ascensionnelle)
+  if (finale.phase === 'bob_ascent') {
+    ctx.strokeStyle = 'rgba(255, 236, 179, 0.26)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 10; i++) {
+      const side = i % 2 === 0 ? 12 + (i * 11) % 58 : w - 70 + (i * 13) % 58;
+      const ly = Math.floor((t * 240 + i * 53) % (h + 40)) - 20;
+      ctx.beginPath();
+      ctx.moveTo(x0 + side, ly);
+      ctx.lineTo(x0 + side, ly + 18);
+      ctx.stroke();
+    }
+  }
 
   ctx.restore();
+}
+
+/**
+ * Compatibilité héritée si appelé directement.
+ */
+export function renderTimeSceneBackdrop(ctx, seg, animTime, ascentProgress = 1) {
+  renderTempleAscentBackdrop(
+    ctx,
+    seg.worldX || 4800,
+    { phase: 'time_boss', animTime, ascentProgress, cfg: null, level: null },
+    { get: () => null }
+  );
 }
 
 export class FinaleAct1AController {
@@ -260,7 +333,8 @@ export class FinaleAct1AController {
   }
 
   reset() {
-    this.phase = 'street'; // 'street' | 'hdv_anchor' | 'temple_crossing' | 'temple_panorama' | 'bob_ascent' | 'time_boss'
+    // 'street' | 'hdv_anchor' | 'temple_crossing' | 'temple_panorama' | 'bob_takeoff' | 'bob_ascent' | 'time_boss'
+    this.phase = 'street';
     this.animTime = 0;
     this.hdvEntered = false;
     this.templeThresholdCrossed = false;
@@ -268,16 +342,28 @@ export class FinaleAct1AController {
     this.panoramaTimer = 0;
     this.panoramaGrace = 0;
     this.ascentTriggered = false;
-    this.ascentTimer = 0;
+    this.takeoffTimer = 0;
+    this.takeoffProgress = 0;
+    this.ascentElapsed = 0;
     this.ascentProgress = 0;
+    this.altitudeMeters = 0;
+    this.spawnedWaves = new Set();
     this.ascentStart = { x: 0, y: 0, camX: 0 };
     this.timeBossSpawned = false;
     this.debugToast = { text: '', timer: 0 };
   }
 
-  /** Indique si la pause panoramique ou l'envol sur Bob est actif */
+  /** Indique si la phase bloque temporairement le contrôle joueur (panorama skippable ou 1 s de décollage) */
   isBlockingGameplay() {
-    return this.phase === 'temple_panorama' || this.phase === 'bob_ascent';
+    return this.phase === 'temple_panorama' || this.phase === 'bob_takeoff';
+  }
+
+  isVerticalBackdropActive() {
+    return (
+      this.phase === 'bob_takeoff' ||
+      this.phase === 'bob_ascent' ||
+      this.phase === 'time_boss'
+    );
   }
 
   showDebugToast(text) {
@@ -286,8 +372,9 @@ export class FinaleAct1AController {
   }
 
   /**
-   * Met à jour les 3 temps continus de la séquence de fin.
-   * Retourne `true` si la mise à jour standard du joueur/ennemis doit être suspendue (pause panoramique ou montée Bob).
+   * Met à jour les 4 temps continus de la séquence de fin.
+   * Retourne `true` uniquement pendant les courtes transitions bloquantes (`temple_panorama` ou `bob_takeoff`).
+   * Pendant `bob_ascent`, retourne `false` : le joueur pilote librement Bob façon Dragon Spirit !
    */
   update(dt, game) {
     this.animTime += dt;
@@ -306,7 +393,6 @@ export class FinaleAct1AController {
       this.panoramaTimer -= dt;
       this.panoramaGrace = Math.max(0, this.panoramaGrace - dt);
 
-      // Glissement doux de la caméra vers le cadrage complet de TAB-11 (4800..5280)
       game.camera.x += (temple.lockX - game.camera.x) * Math.min(1, dt * 5.5);
       game.camera.minX = Math.max(game.camera.minX, Math.floor(game.camera.x));
 
@@ -323,58 +409,79 @@ export class FinaleAct1AController {
       return true;
     }
 
-    // --- TEMPS 3 (actif) : Envol & montée continue sur Bob vers TAB-12 (Scène du Temps) ---
-    if (this.phase === 'bob_ascent') {
-      const dur = bobCfg.ascentDuration || 1.35;
-      this.ascentTimer = Math.max(0, this.ascentTimer - dt);
-      const raw = 1 - this.ascentTimer / dur;
-      // Courbe ease-in-out fluide
-      this.ascentProgress = raw < 0.5 ? 2 * raw * raw : 1 - Math.pow(-2 * raw + 2, 2) / 2;
+    // --- TEMPS 3a (actif, ~1.05 s) : Décollage au-dessus du manège & bascule vers la tour verticale ---
+    if (this.phase === 'bob_takeoff') {
+      const dur = bobCfg.takeoffDuration || 1.05;
+      this.takeoffTimer = Math.max(0, this.takeoffTimer - dt);
+      const raw = 1 - this.takeoffTimer / dur;
+      this.takeoffProgress = raw < 0.5 ? 2 * raw * raw : 1 - Math.pow(-2 * raw + 2, 2) / 2;
 
       if (game.bob) {
-        const targetBobX = bobCfg.spawnX;
-        const targetBobY = bobCfg.bobMountY || 134;
-        const arcLift = Math.sin(this.ascentProgress * Math.PI) * 34;
+        const targetX = bobCfg.spawnX || bobCfg.lockX + 208;
+        const targetY = bobCfg.bobMountY || 182;
+        const arcLift = Math.sin(this.takeoffProgress * Math.PI) * 26;
         game.bob.age += dt;
-        game.bob.x = this.ascentStart.x + (targetBobX - this.ascentStart.x) * this.ascentProgress;
-        game.bob.y = this.ascentStart.y + (targetBobY - this.ascentStart.y) * this.ascentProgress - arcLift;
-        game.bob.facing = 1;
+        game.bob.x = this.ascentStart.x + (targetX - this.ascentStart.x) * this.takeoffProgress;
+        game.bob.y = this.ascentStart.y + (targetY - this.ascentStart.y) * this.takeoffProgress - arcLift;
+        game.bob.verticalMode = this.takeoffProgress >= 0.55;
 
-        // Synchroniser le chat actif sur la selle de Bob (sans toucher catController.js)
         game.player.x = game.bob.x + game.bob.w / 2 - game.player.w / 2;
         game.player.y = game.bob.y + 4;
-        game.player.facing = 1;
         game.player.vx = 0;
         game.player.vy = 0;
       }
 
-      // Glissement fluide de la caméra vers TAB-12 (5280..5760) sans coupure + micro-shake d'envol
-      game.camera.x = this.ascentStart.camX + (bobCfg.lockX - this.ascentStart.camX) * this.ascentProgress;
+      game.camera.x = this.ascentStart.camX + (bobCfg.lockX - this.ascentStart.camX) * this.takeoffProgress;
       game.camera.minX = Math.max(game.camera.minX, Math.floor(game.camera.x));
-      if (game.camera.shakeTime > 0) {
-        game.camera.shakeTime = Math.max(0, game.camera.shakeTime - dt);
-        const mag = game.camera.shakeMag * Math.min(1, game.camera.shakeTime / 0.25);
-        game.camera.shakeOffsetX = (Math.random() * 2 - 1) * mag;
-        game.camera.shakeOffsetY = (Math.random() * 2 - 1) * mag;
-      } else {
-        game.camera.shakeOffsetX = 0;
-        game.camera.shakeOffsetY = 0;
-      }
 
-      // Particules d'envol sous les ailes de Bob
-      if (Math.random() < 0.45 && game.bob) {
+      if (Math.random() < 0.5 && game.bob) {
         game.particles.spawnHitSparks(
-          game.bob.x + 12,
-          game.bob.y + game.bob.h - 6,
+          game.bob.x + game.bob.w / 2,
+          game.bob.y + game.bob.h,
           Math.random() > 0.4 ? '#ffca28' : '#ff7043',
           2
         );
       }
 
-      if (this.ascentTimer <= 0) {
-        this._arriveAtTimeBoss(game);
+      if (this.takeoffTimer <= 0) {
+        this._beginPlayableAscent(game);
       }
       return true;
+    }
+
+    // --- TEMPS 3b (ACTIF & JOUABLE, ~18 s) : Ascension verticale Dragon Spirit (0 m -> 97 m) ---
+    if (this.phase === 'bob_ascent') {
+      const dur = bobCfg.ascentDuration || 18.0;
+      const maxAlt = bobCfg.altitudeMaxMeters || 97;
+      this.ascentElapsed += dt;
+      this.ascentProgress = Math.min(1, this.ascentElapsed / dur);
+      this.altitudeMeters = Math.min(maxAlt, Math.round(this.ascentProgress * maxAlt));
+
+      // Verrouillage strict sur la tour du Temple (x = 4800..5280)
+      if (!game.camera.locked || game.camera.lockX !== bobCfg.lockX) {
+        game.camera.lockAt(bobCfg.lockX);
+      }
+
+      // Déclenchement des 4 vagues d'OVNI Schnoukis en formation
+      const waves = bobCfg.verticalWaves || [];
+      for (let i = 0; i < waves.length; i++) {
+        const wv = waves[i];
+        if (!this.spawnedWaves.has(i) && this.ascentProgress >= wv.progress) {
+          this.spawnedWaves.add(i);
+          this._spawnVerticalWave(wv, bobCfg.lockX, game);
+        }
+      }
+
+      if (this.ascentProgress >= 1) {
+        this._arriveAtTimeBoss(game);
+      }
+      // Retourne false : Bob, tirs, orbes et ennemis restent 100 % jouables !
+      return false;
+    }
+
+    // --- TEMPS 4 (ACTIF) : Sommet 97 m — Boss Amiral Ciboulo ---
+    if (this.phase === 'time_boss') {
+      return false;
     }
 
     // --- Détection TEMPS 1 : Ancrage Hôtel de Ville & Place de la Réunion (TAB-10, sans le Temple) ---
@@ -383,17 +490,11 @@ export class FinaleAct1AController {
       this.phase = 'hdv_anchor';
       this.level.title = 'PLACE DE LA RÉUNION — HÔTEL DE VILLE';
       game.unlockPatrimoine('hotel_de_ville');
-      game.flashInfo.setUrgentMessage(
-        "PLACE DE LA RÉUNION : PROTÉGEZ L'HÔTEL DE VILLE !"
-      );
+      game.flashInfo.setUrgentMessage("PLACE DE LA RÉUNION : PROTÉGEZ L'HÔTEL DE VILLE !");
     }
 
-    // --- Détection TEMPS 2a : Franchissement du seuil à droite de l'Hôtel de Ville vers TAB-11 ---
-    if (
-      !this.templeThresholdCrossed &&
-      !game.activeArena &&
-      focus.x >= temple.thresholdX
-    ) {
+    // --- Détection TEMPS 2a : Franchissement vers TAB-11 (Fontaine & Manège) ---
+    if (!this.templeThresholdCrossed && !game.activeArena && focus.x >= temple.thresholdX) {
       this.templeThresholdCrossed = true;
       this.phase = 'temple_crossing';
       this.level.title = 'PLACE DE LA RÉUNION — VERS LE TEMPLE';
@@ -403,7 +504,7 @@ export class FinaleAct1AController {
       );
     }
 
-    // --- Détection TEMPS 2b : Courte pause panoramique / alerte sur TAB-11 ---
+    // --- Détection TEMPS 2b : Pause panoramique skippable sur TAB-11 ---
     if (
       this.templeThresholdCrossed &&
       !this.panoramaTriggered &&
@@ -414,12 +515,12 @@ export class FinaleAct1AController {
       return true;
     }
 
-    // --- Détection TEMPS 3 : Envol & montée avec Bob vers la Scène du Temps (TAB-12) ---
+    // --- Détection TEMPS 3 : Montée sur Bob au pied du Temple -> Décollage vertical ! ---
     if (
       !this.ascentTriggered &&
       !game.activeArena &&
       (focus.x >= bobCfg.ascentTriggerX ||
-        (game.bob && game.bob.mounted && game.bob.x >= bobCfg.ascentTriggerX - 35))
+        (game.bob && game.bob.mounted && game.bob.x >= temple.lockX + 60))
     ) {
       this.startBobAscent(game);
       return true;
@@ -437,7 +538,7 @@ export class FinaleAct1AController {
     game.unlockPatrimoine('temple_saint_etienne');
     game.audio.playGo();
     game.flashInfo.setUrgentMessage(
-      'TEMPLE SAINT-ÉTIENNE EN VUE ! REJOIGNEZ BOB POUR L’ENVOL VERS LA SCÈNE DU TEMPS !'
+      'TEMPLE SAINT-ÉTIENNE EN VUE ! REJOIGNEZ BOB POUR L’ASCENSION DE LA FLÈCHE (97 M) !'
     );
   }
 
@@ -452,27 +553,37 @@ export class FinaleAct1AController {
   }
 
   /**
-   * Enchaîne directement sur l'état aérien déjà monté sur Bob (chat actif conservé),
-   * lance l'ascension vers TAB-12 et pré-positionne les vagues aériennes + le Boss du Temps.
+   * Lance le décollage vertical de Bob depuis TAB-11 vers la phase jouable Dragon Spirit (0 m -> 97 m).
    */
   startBobAscent(game) {
     const bobCfg = this.cfg.ascentBobTimeBoss;
     this.ascentTriggered = true;
     this.templeThresholdCrossed = true;
     this.panoramaTriggered = true;
-    this.phase = 'bob_ascent';
-    this.ascentTimer = bobCfg.ascentDuration || 1.35;
+    this.phase = 'bob_takeoff';
+    this.takeoffTimer = bobCfg.takeoffDuration || 1.05;
+    this.takeoffProgress = 0;
+    this.ascentElapsed = 0;
     this.ascentProgress = 0;
+    this.altitudeMeters = 0;
+    this.spawnedWaves = new Set();
 
-    // Assure que Bob existe et passe directement en état monté avec le chat actif (Skunk, Poppy ou Coco)
+    // Nettoie les éventuels ennemis/caisses de rue avant de s'élever
+    game.enemies = [];
+    game.enemyProjectiles = [];
+    game.destructibles = [];
+    game.collectibles = [];
+
     if (!game.bob) {
-      game.bob = new BobMount(bobCfg.ascentTriggerX - 10, this.level.groundY - 46);
+      game.bob = new BobMount(bobCfg.ascentTriggerX - 15, this.level.groundY - 46);
     }
     if (!game.bob.mounted) {
       game.bob.x = Math.max(game.player.x - 10, bobCfg.ascentTriggerX - 24);
       game.bob.y = Math.min(game.player.y - 8, this.level.groundY - game.bob.h);
       game.bob.mount(game.player, game);
     }
+    game.bob.verticalMode = false;
+    game.bob.fireLevel = 1;
 
     this.ascentStart = {
       x: game.bob.x,
@@ -480,8 +591,8 @@ export class FinaleAct1AController {
       camX: game.camera.x,
     };
 
-    game.camera.unlock();
-    game.camera.shake(2.6, 0.32);
+    game.camera.lockAt(bobCfg.lockX);
+    game.camera.shake(2.8, 0.34);
     game.loop.triggerHitStop(0.04);
     game.particles.spawnShockwave(
       game.bob.x + game.bob.w / 2,
@@ -490,23 +601,92 @@ export class FinaleAct1AController {
       68
     );
     game.flashInfo.setUrgentMessage(
-      'ENVOL SUR BOB ! ASCENSION AU-DESSUS DU TEMPLE VERS LA SCÈNE DU TEMPS !'
+      'ENVOL SUR BOB ! ASCENSION VERTICALE DU TEMPLE SAINT-ÉTIENNE (97 M) !'
     );
-
-    // Pré-positionne les vagues d'ennemis aériens + le Boss dans TAB-12 AVANT la fin de la montée
-    this._spawnTimeSceneEncounter(game);
   }
 
-  _spawnTimeSceneEncounter(game) {
+  _beginPlayableAscent(game) {
+    const bobCfg = this.cfg.ascentBobTimeBoss;
+    this.phase = 'bob_ascent';
+    this.takeoffProgress = 1;
+    this.ascentElapsed = 0;
+    this.ascentProgress = 0;
+    this.altitudeMeters = 0;
+    this.level.title = 'ASCENSION DU TEMPLE — 97 M';
+
+    game.camera.lockAt(bobCfg.lockX);
+    game.camera.x = bobCfg.lockX;
+
+    if (game.bob) {
+      game.bob.verticalMode = true;
+      game.bob.fireLevel = 1;
+      game.bob.x = bobCfg.spawnX || bobCfg.lockX + 208;
+      game.bob.y = bobCfg.bobMountY || 182;
+    }
+
+    game.audio.playGo();
+    game.particles.spawnBigBanner(
+      bobCfg.lockX + VIEW_W / 2,
+      92,
+      'ASCENSION DU TEMPLE !',
+      '#ffca28'
+    );
+    game.flashInfo.setUrgentMessage(
+      'MODE DRAGON SPIRIT : TIREZ VERS LE HAUT [F] • ATTRAPEZ LES ORBES FEU+ POUR DOUBLE/TRIPLE FEU !'
+    );
+  }
+
+  _spawnVerticalWave(waveCfg, lockX, game) {
+    if (waveCfg.label) {
+      game.flashInfo.setUrgentMessage(`ASCENSION ${this.altitudeMeters} M — ${waveCfg.label} !`);
+    }
+    for (const sp of waveCfg.enemies || []) {
+      const ex = lockX + (sp.offsetX || 240) - 18;
+      const ey = sp.y ?? -24;
+      const flyer = new Schnouki('volant', ex, ey);
+      flyer.verticalAscentMode = true;
+      flyer.ascentPattern = sp.pattern || 'v_dive';
+      flyer.ascentSpeedY = sp.speedY || 48;
+      flyer.ascentAmpX = sp.ampX || 60;
+      flyer.ascentPhase = sp.phase || 0;
+      flyer.ascentBaseX = ex;
+      if (sp.targetOffsetX !== undefined) {
+        flyer.ascentTargetX = lockX + sp.targetOffsetX - 18;
+      }
+      if (sp.drop) {
+        flyer.dropOnDeath = sp.drop;
+      }
+      flyer.fireTimer = 0.85 + Math.random() * 0.6;
+      game.enemies.push(flyer);
+    }
+  }
+
+  _arriveAtTimeBoss(game) {
     if (this.timeBossSpawned) return;
-    this.timeBossSpawned = true;
     const bobCfg = this.cfg.ascentBobTimeBoss;
     const lockX = bobCfg.lockX;
+    this.timeBossSpawned = true;
+    this.phase = 'time_boss';
+    this.ascentProgress = 1;
+    this.altitudeMeters = bobCfg.altitudeMaxMeters || 97;
+    this.level.title = 'SOMMET 97 M — SCÈNE DU TEMPS';
 
-    // Nettoie d'éventuels ennemis de rue lointains pour garder l'arène aérienne propre
-    game.enemies = game.enemies.filter((e) => e.alive && e.x >= lockX - 40);
+    game.camera.lockAt(lockX);
+    game.camera.x = lockX;
 
-    // Vagues d'ennemis volants déjà en position dans la Scène du Temps
+    // Retour en vue latérale classique de Bob face à Amiral Ciboulo
+    if (game.bob) {
+      game.bob.verticalMode = false;
+      game.bob.facing = 1;
+      game.bob.x = Math.min(game.bob.x, lockX + 150);
+      game.bob.y = Math.max(80, Math.min(168, game.bob.y));
+    }
+
+    // Retire les formations d'ascension restantes pour un combat de boss lisible
+    game.enemies = [];
+    game.enemyProjectiles = [];
+
+    // Escorte légère + Amiral Ciboulo au-dessus de la flèche de 97 m
     const waves = bobCfg.aerialWaves || [];
     if (waves[0]) {
       for (const sp of waves[0]) {
@@ -516,25 +696,13 @@ export class FinaleAct1AController {
       }
     }
 
-    // Boss « au-dessus du Temps » déjà en vol dans TAB-12
     const boss = new AmiralCiboulo(lockX, lockX + VIEW_W, this.level.groundY);
     boss.name = bobCfg.bossName || 'AMIRAL CIBOULO — MAÎTRE DU TEMPS';
     boss.isTimeBoss = true;
-    boss.y = 48; // Déjà en position aérienne au-dessus du Temps
-    boss.targetY = 48;
-    boss.entering = false;
+    boss.y = -70;
+    boss.targetY = 44;
+    boss.entering = true;
     game.boss = boss;
-  }
-
-  _arriveAtTimeBoss(game) {
-    const bobCfg = this.cfg.ascentBobTimeBoss;
-    this.phase = 'time_boss';
-    this.ascentProgress = 1;
-    this.level.title = 'SCÈNE DU TEMPS — AU-DESSUS DU TEMPLE';
-
-    // Verrouille la caméra sur TAB-12 (5280..5760) et active l'arène du Boss
-    game.camera.lockAt(bobCfg.lockX);
-    game.camera.x = bobCfg.lockX;
 
     const bossArena = this.level.arenas.find((a) => a.isBossArena);
     if (bossArena) {
@@ -543,24 +711,25 @@ export class FinaleAct1AController {
     }
 
     game.audio.playBossAlert();
-    game.camera.shake(3.4, 0.28);
+    game.camera.shake(3.8, 0.32);
     game.loop.triggerHitStop(0.05);
     game.particles.spawnBigBanner(
-      bobCfg.lockX + VIEW_W / 2,
+      lockX + VIEW_W / 2,
       86,
-      'BOSS : AU-DESSUS DU TEMPS !',
+      'SOMMET 97 M : AMIRAL CIBOULO !',
       '#ffca28'
     );
     game.flashInfo.setUrgentMessage(
-      'COMBAT AÉRIEN SUR BOB : VISEZ DANS TOUTES LES DIRECTIONS [HAUT/DIAGONALES + FEU / MÉTÉORE] !'
+      'SOMMET DE LA FLÈCHE (97 M) ! COMBAT FINAL SUR BOB CONTRE AMIRAL CIBOULO !'
     );
   }
 
   /**
-   * Raccourci debug direct vers chacun des 3 temps :
-   * - 'hdv'    : (a) Hôtel de Ville & Place de la Réunion (TAB-10, sans le Temple)
-   * - 'temple' : (b) Traversée Fontaine du Hallebardier & Manège (TAB-11 + pause panoramique)
-   * - 'bob'    : (c) Envol sur Bob vers la Scène du Temps & Boss (TAB-12)
+   * Raccourci debug direct vers chaque étape :
+   * - 'hdv'    [7] : Hôtel de Ville & Place de la Réunion (TAB-10)
+   * - 'temple' [8] : Fontaine du Hallebardier & Manège (TAB-11)
+   * - 'bob'    [9] : Ascension verticale Dragon Spirit du Temple (0 m -> 97 m)
+   * - 'boss'   [0] : Sommet 97 m — Boss Amiral Ciboulo
    */
   warpToStage(stageId, game) {
     if (!this.cfg) return false;
@@ -568,17 +737,16 @@ export class FinaleAct1AController {
     const temple = this.cfg.transitionTemple;
     const bobCfg = this.cfg.ascentBobTimeBoss;
 
-    // Nettoyage commun des entités temporaires sans recharger la page
     game.enemies = [];
     game.projectiles = [];
     game.enemyProjectiles = [];
+    game.collectibles = [];
     if (game.stormZones) game.stormZones = [];
     game.boss = null;
     game.activeArena = null;
     game.carnet.open = false;
     this.reset();
 
-    // Marque les arènes antérieures comme terminées selon l'étape ciblée
     for (const arena of this.level.arenas) {
       arena.started = false;
       arena.cleared = false;
@@ -592,7 +760,6 @@ export class FinaleAct1AController {
           arena.cleared = true;
         }
       }
-      // Replace Bob au pied du Temple (TAB-11) pour préserver le cheminement à pied sur TAB-10
       game.bob = new BobMount(bobCfg.ascentTriggerX - 15, this.level.groundY - 46);
       game.player.x = hdv.spawnX;
       game.player.y = this.level.groundY - game.player.h;
@@ -609,16 +776,12 @@ export class FinaleAct1AController {
       this.phase = 'hdv_anchor';
       this.level.title = 'PLACE DE LA RÉUNION — HÔTEL DE VILLE';
 
-      // Active l'arène d'ancrage Hôtel de Ville (cadrage strict TAB-10 sans le Temple)
       const hdvArena = this.level.arenas.find((a) => a.id === 'arena_hotel_de_ville');
       if (hdvArena) {
         hdvArena.started = true;
         game.activeArena = hdvArena;
         game._spawnArenaWave(hdvArena);
       }
-      game.flashInfo.setUrgentMessage(
-        "DEBUG [7] : ANCRAGE HÔTEL DE VILLE (TEMPLE HORS CHAMP) — ÉLIMINEZ LA GARDE PUIS FILEZ À DROITE !"
-      );
       this.showDebugToast('DEBUG [7] HÔTEL DE VILLE (TAB-10)');
       return true;
     }
@@ -664,14 +827,41 @@ export class FinaleAct1AController {
       game.player.facing = 1;
 
       game.camera.unlock();
-      game.camera.minX = temple.lockX;
-      game.camera.x = temple.lockX;
+      game.camera.minX = bobCfg.lockX;
+      game.camera.x = bobCfg.lockX;
 
       this.hdvEntered = true;
       this.templeThresholdCrossed = true;
       this.panoramaTriggered = true;
       this.startBobAscent(game);
-      this.showDebugToast('DEBUG [9] ENVOL BOB — BOSS DU TEMPS (TAB-12)');
+      this.showDebugToast('DEBUG [9] ASCENSION TEMPLE — DRAGON SPIRIT');
+      return true;
+    }
+
+    if (stageId === 'boss') {
+      for (const arena of this.level.arenas) {
+        if (!arena.isBossArena) {
+          arena.started = true;
+          arena.cleared = true;
+        }
+      }
+      game.bob = new BobMount(bobCfg.bossBobSpawnX || bobCfg.lockX + 56, 132);
+      game.bob.mount(game.player, game);
+      game.bob.verticalMode = false;
+      game.bob.facing = 1;
+      game.player.x = game.bob.x + game.bob.w / 2 - game.player.w / 2;
+      game.player.y = game.bob.y + 4;
+
+      game.camera.unlock();
+      game.camera.minX = bobCfg.lockX;
+      game.camera.x = bobCfg.lockX;
+
+      this.hdvEntered = true;
+      this.templeThresholdCrossed = true;
+      this.panoramaTriggered = true;
+      this.ascentTriggered = true;
+      this._arriveAtTimeBoss(game);
+      this.showDebugToast('DEBUG [0] SOMMET 97 M — AMIRAL CIBOULO');
       return true;
     }
 
@@ -679,22 +869,20 @@ export class FinaleAct1AController {
   }
 
   /**
-   * Overlays légers (pause panoramique skippable, lignes de vitesse d'ascension Bob, badge debug).
+   * Overlays légers : pause panoramique, jauge d'altitude Dragon Spirit (0 m -> 97 m) + niveau de feu, badge debug.
    */
   renderOverlay(ctx, game) {
     const vw = game.viewW || VIEW_W;
     const vh = game.viewH || VIEW_H;
 
-    // 1. Pause panoramique sur TAB-11 (Fontaine du Hallebardier & Manège)
+    // 1. Pause panoramique sur TAB-11
     if (this.phase === 'temple_panorama' && this.cfg?.transitionTemple) {
       const temple = this.cfg.transitionTemple;
       ctx.save();
-      // Barres cinéma légères (n'écrasent pas le HUD supérieur ni Flash Info)
       ctx.fillStyle = 'rgba(12, 8, 24, 0.78)';
       ctx.fillRect(0, 0, vw, 12);
       ctx.fillRect(0, vh - 26, vw, 12);
 
-      // Cartouche panoramique centré en haut-milieu
       const boxW = Math.min(vw - 24, 340);
       const boxH = 44;
       const bx = Math.floor((vw - boxW) / 2);
@@ -722,40 +910,79 @@ export class FinaleAct1AController {
       ctx.restore();
     }
 
-    // 2. Effet d'ascension dynamique pendant l'envol sur Bob
-    if (this.phase === 'bob_ascent') {
+    // 2. Bannière de décollage (1,05 s)
+    if (this.phase === 'bob_takeoff') {
       ctx.save();
-      ctx.strokeStyle = 'rgba(255, 224, 130, 0.42)';
-      ctx.lineWidth = 1;
-      for (let i = 0; i < 14; i++) {
-        const lx = Math.floor(((i * 59 + this.animTime * 220) % (vw + 40)) - 20);
-        const ly = Math.floor(((i * 37 + this.animTime * 340) % (vh + 40)) - 20);
-        ctx.beginPath();
-        ctx.moveTo(lx, ly);
-        ctx.lineTo(lx - 14, ly + 22);
-        ctx.stroke();
-      }
-
-      const bannerY = Math.floor(vh * 0.2);
-      ctx.fillStyle = 'rgba(18, 10, 28, 0.78)';
-      ctx.fillRect(0, bannerY, vw, 20);
+      const bannerY = Math.floor(vh * 0.22);
+      ctx.fillStyle = 'rgba(18, 10, 28, 0.82)';
+      ctx.fillRect(0, bannerY, vw, 22);
       ctx.fillStyle = '#ff7043';
       ctx.fillRect(0, bannerY, vw, 1);
-      ctx.fillRect(0, bannerY + 19, vw, 1);
+      ctx.fillRect(0, bannerY + 21, vw, 1);
       ctx.textAlign = 'center';
       ctx.font = 'bold 9px monospace';
       ctx.fillStyle = '#fff59d';
-      ctx.fillText('ENVOL SUR BOB — VERS LA SCÈNE DU TEMPS !', Math.floor(vw / 2), bannerY + 13);
+      ctx.fillText('ASCENSION DU TEMPLE SAINT-ÉTIENNE (97 M) !', Math.floor(vw / 2), bannerY + 14);
       ctx.restore();
     }
 
-    // 3. Badge discret lors d'un saut debug (7 / 8 / 9 ou F7 / F8 / F9)
+    // 3. Jauge d'altitude verticale (0 m -> 97 m) + niveau de Feu Dragon Spirit pendant la montée jouable
+    if (this.phase === 'bob_ascent') {
+      ctx.save();
+      const barH = Math.min(110, Math.floor(vh * 0.42));
+      const barX = vw - 16;
+      const barY = Math.floor((vh - barH) / 2);
+
+      // Fond de la jauge d'altitude
+      ctx.fillStyle = 'rgba(14, 10, 28, 0.78)';
+      ctx.fillRect(barX - 3, barY - 14, 14, barH + 26);
+      ctx.strokeStyle = 'rgba(255, 202, 40, 0.65)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(barX - 2.5, barY - 13.5, 13, barH + 25);
+
+      // Rail + remplissage doré
+      ctx.fillStyle = '#2d2346';
+      ctx.fillRect(barX + 1, barY, 6, barH);
+      const fillH = Math.max(2, Math.floor(barH * this.ascentProgress));
+      ctx.fillStyle = '#ffca28';
+      ctx.fillRect(barX + 1, barY + barH - fillH, 6, fillH);
+
+      // Repère rouge de Bob
+      const markerY = barY + barH - fillH;
+      ctx.fillStyle = '#ff5722';
+      ctx.fillRect(barX - 1, markerY - 2, 10, 4);
+
+      ctx.font = 'bold 6px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffe082';
+      ctx.fillText('97M', barX + 4, barY - 4);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`${this.altitudeMeters}M`, barX + 4, barY + barH + 9);
+
+      // Badge Dragon Spirit FIRE LEVEL en bas à gauche (au-dessus du ticker)
+      const fireLv = game.bob?.fireLevel || 1;
+      const badgeText =
+        fireLv >= 3 ? 'FEU III ★ MAX' : fireLv === 2 ? 'FEU II DOUBLE' : 'FEU I SIMPLE';
+      const badgeW = 78;
+      const badgeY = game.isMobileView ? 56 : vh - 32;
+      ctx.fillStyle = 'rgba(20, 12, 32, 0.84)';
+      ctx.fillRect(6, badgeY, badgeW, 13);
+      ctx.strokeStyle = fireLv >= 3 ? '#ff7043' : '#ffca28';
+      ctx.strokeRect(6.5, badgeY + 0.5, badgeW - 1, 12);
+      ctx.textAlign = 'left';
+      ctx.font = 'bold 7px monospace';
+      ctx.fillStyle = fireLv >= 3 ? '#ffab91' : '#fff59d';
+      ctx.fillText(badgeText, 11, badgeY + 9);
+      ctx.restore();
+    }
+
+    // 4. Badge debug (7 / 8 / 9 / 0)
     if (this.debugToast.timer > 0 && this.debugToast.text) {
       ctx.save();
       const pad = 6;
       ctx.font = 'bold 7px monospace';
       const tw = Math.ceil(ctx.measureText(this.debugToast.text).width) + pad * 2;
-      const ty = game.isMobileView ? 68 : vh - 30;
+      const ty = game.isMobileView ? 72 : vh - 48;
       ctx.fillStyle = 'rgba(14, 18, 34, 0.88)';
       ctx.fillRect(6, ty, tw, 13);
       ctx.strokeStyle = '#80deea';

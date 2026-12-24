@@ -49,7 +49,7 @@ export function createMission1() {
       { style: 'marquise', x: 2050, y: groundY - 68, w: 122 },
       { style: 'auvent', tone: 'bordeaux', x: 2560, y: groundY - 66, w: 114 },
       { style: 'marquise', x: 3040, y: groundY - 68, w: 118 },
-      { sprite: 'plat_balcony', x: 3530, y: groundY - 66, w: 112, drawOffsetX: -4, drawOffsetY: -22 },
+      // Pas de balcon sur TAB-08 (x=3360..3840) pour laisser la fontaine de la Place des Victoires entièrement visible
       { style: 'auvent', tone: 'sapin', x: 4020, y: groundY - 66, w: 116 },
       { style: 'corniche', tone: 'rose', x: 4480, y: groundY - 66, w: 112 },
     ],
@@ -82,7 +82,7 @@ export function createMission1() {
         new HostageBubble(680, groundY - 106, 'hotel_de_ville', 'VIVE LE DOUBLE ESCALIER !'),
         new HostageBubble(1620, groundY - 106, 'fontaine_hallebardier', "L'EAU EST FRAÎCHE !"),
         new HostageBubble(2600, groundY - 106, 'temple_saint_etienne', 'MA FLÈCHE DE 97M !'),
-        new HostageBubble(3570, groundY - 106, 'bretzel_alsacien', 'DU GROS SEL, VITE !'),
+        new HostageBubble(3570, groundY - 118, 'bretzel_alsacien', 'DU GROS SEL, VITE !'),
       ];
     },
 
@@ -187,8 +187,8 @@ export function createMission1() {
       },
       {
         id: 'arena_boss_temps',
-        triggerX: 5290,
-        lockX: 5280, // Temps 3 : Scène du Temps aérienne sur Bob (TAB-12)
+        triggerX: 99999, // Activée exclusivement au sommet (97 m) à la fin de l'ascension verticale du Temple
+        lockX: 4800, // Sommet vertical au-dessus de TAB-11 (flèche de 97 m + Scène du Temps)
         started: false,
         cleared: false,
         isBossArena: true,

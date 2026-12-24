@@ -25,6 +25,33 @@ export class BobMount {
     this.hitFlash = 0;
     this.invulnTimer = 0;
     this.age = 0;
+    // Mode Ascension verticale façon Dragon Spirit (PC Engine)
+    this.verticalMode = false;
+    this.fireLevel = 1; // 1: Feu Simple, 2: Double Feu, 3: Triple Feu en éventail
+    this.bankX = 0;
+  }
+
+  upgradeFirePower(game) {
+    const prev = this.fireLevel;
+    this.fireLevel = Math.min(3, this.fireLevel + 1);
+    const cx = this.x + this.w / 2;
+    const cy = this.y + this.h / 2;
+    game.score = (game.score || 0) + 250;
+    game.player?.addEnergy?.(20);
+    game.audio?.playFatMode?.();
+    game.particles?.spawnShockwave?.(cx, cy, '#ffca28', 58);
+    game.particles?.spawnHitSparks?.(cx, cy, '#fff59d', 10);
+
+    if (this.fireLevel === 2 && prev < 2) {
+      game.particles?.spawnBigBanner?.(cx, this.y - 12, 'DOUBLE FEU !', '#ffca28');
+      game.flashInfo?.setUrgentMessage?.('POWER-UP DRAGON SPIRIT : DOUBLE SOUFFLE DE FEU !');
+    } else if (this.fireLevel === 3 && prev < 3) {
+      game.particles?.spawnBigBanner?.(cx, this.y - 12, 'TRIPLE FEU MAX !', '#ff7043');
+      game.flashInfo?.setUrgentMessage?.('PUISSANCE MAX : TRIPLE SOUFFLE EN ÉVENTAIL !');
+    } else {
+      game.score += 150;
+      game.particles?.spawnFloatingText?.(cx, this.y - 10, 'FEU MAX +400 !', '#fff59d');
+    }
   }
 
   mount(player, game) {
@@ -107,19 +134,21 @@ export class BobMount {
     const mag = Math.hypot(dx, dy);
     const nx = mag > 1 ? dx / mag : dx;
     const ny = mag > 1 ? dy / mag : dy;
-    const speed = 180;
+    const speed = this.verticalMode ? 196 : 180;
 
-    if (Math.abs(nx) > 0.15) this.facing = nx > 0 ? 1 : -1;
+    if (!this.verticalMode && Math.abs(nx) > 0.15) this.facing = nx > 0 ? 1 : -1;
+    this.bankX += (nx - this.bankX) * Math.min(1, dt * 10);
 
     this.x += nx * speed * dt;
     this.y += ny * speed * dt;
 
     // Bornes de la zone de jeu et de la caméra
     this.x = Math.max(
-      game.camera.getLeftBound() + 2,
-      Math.min(game.camera.getRightBound() - this.w - 2, this.x)
+      game.camera.getLeftBound() + 4,
+      Math.min(game.camera.getRightBound() - this.w - 4, this.x)
     );
-    this.y = Math.max(24, Math.min(game.level.groundY - this.h, this.y));
+    const maxY = this.verticalMode ? game.level.groundY - this.h + 12 : game.level.groundY - this.h;
+    this.y = Math.max(24, Math.min(maxY, this.y));
 
     // Synchroniser la position du chat sur la selle de Bob
     player.x = this.x + this.w / 2 - player.w / 2;
@@ -128,7 +157,62 @@ export class BobMount {
     player.vx = 0;
     player.vy = 0;
 
-    // Direction de tir (horizontale, haut/bas ou diagonales !)
+    // === MODE ASCENSION VERTICALE DRAGON SPIRIT (tir vers le haut + Double/Triple feu) ===
+    if (this.verticalMode) {
+      if ((input.isAttackHeld() || input.wasAttackPressed()) && this.fireTimer <= 0) {
+        const flame = BOB_ATTACKS.flame;
+        this.fireTimer = flame.cooldown;
+        this.fireAnim = 0.16;
+        game.audio.playFlame();
+        const cx = this.x + this.w / 2;
+        const sy = this.y - 2;
+        const upSpeed = -Math.round(flame.speed * 1.18);
+
+        if (this.fireLevel <= 1) {
+          game.projectiles.push(
+            new PlayerProjectile(cx - 6, sy, 0, upSpeed, flame.projectileType, flame.damage)
+          );
+        } else if (this.fireLevel === 2) {
+          game.projectiles.push(
+            new PlayerProjectile(cx - 15, sy + 2, -16, upSpeed, flame.projectileType, flame.damage),
+            new PlayerProjectile(cx + 3, sy + 2, 16, upSpeed, flame.projectileType, flame.damage)
+          );
+        } else {
+          // Niveau 3 : Triple souffle en éventail Dragon Spirit !
+          game.projectiles.push(
+            new PlayerProjectile(cx - 6, sy - 2, 0, upSpeed - 18, flame.projectileType, flame.damage),
+            new PlayerProjectile(cx - 17, sy + 4, -82, upSpeed + 12, flame.projectileType, flame.damage),
+            new PlayerProjectile(cx + 5, sy + 4, 82, upSpeed + 12, flame.projectileType, flame.damage)
+          );
+        }
+        game.particles.spawnHitSparks(cx, sy, '#ffca28', 3);
+      }
+
+      // Météore enflammé vertical (Super / Shift)
+      if (input.wasSuperPressed() && this.meteorCooldown <= 0) {
+        const meteor = BOB_ATTACKS.meteor;
+        this.meteorCooldown = meteor.cooldown;
+        this.fireAnim = 0.32;
+        game.audio.playMeteor();
+        game.camera.shake(4.5, 0.2);
+        const cx = this.x + this.w / 2;
+        const sy = this.y - 6;
+        game.projectiles.push(
+          new PlayerProjectile(
+            cx - 10,
+            sy,
+            0,
+            -Math.round(meteor.speed * 1.15),
+            meteor.projectileType,
+            meteor.damage
+          )
+        );
+        game.particles.spawnBigBanner(cx, this.y - 12, 'MÉTÉORE ASCENDANT !', '#ff7043');
+      }
+      return;
+    }
+
+    // === MODE VOL LATÉRAL CLASSIQUE (8 directions + souffle + météore) ===
     const aim = input.getAimVector(this.facing, true);
 
     // Souffle de feu continu (Attaque)
@@ -177,6 +261,51 @@ export class BobMount {
 
   render(ctx, assets, player) {
     if (!this.alive) return;
+
+    // === RENDU VERTICAL DRAGON SPIRIT (Bob vu de dos/dessus, ailes déployées) ===
+    if (this.mounted && this.verticalMode) {
+      const flapFrame = Math.floor(this.age * 7.5) % 2 === 0 ? 'bob_vertical_0' : 'bob_vertical_1';
+      const vImg = assets.get(flapFrame) || assets.get('bob_vertical_0');
+      const cx = Math.floor(this.x + this.w / 2);
+      const cy = Math.floor(this.y + this.h / 2);
+
+      ctx.save();
+      if (this.invulnTimer > 0 && Math.floor(this.invulnTimer * 18) % 2 === 0) {
+        ctx.globalAlpha = 0.65;
+      }
+      ctx.translate(cx, cy);
+      // Léger roulis arcade lors des déplacements gauche/droite
+      ctx.rotate(this.bankX * 0.14);
+
+      if (vImg) {
+        if (this.hitFlash > 0) ctx.filter = 'brightness(2.6)';
+        ctx.drawImage(vImg, Math.floor(-vImg.width / 2), Math.floor(-vImg.height / 2));
+        ctx.filter = 'none';
+      }
+
+      // Halo de feu devant le museau pendant le tir vertical
+      if (this.fireAnim > 0) {
+        ctx.fillStyle = 'rgba(255, 202, 40, 0.72)';
+        ctx.beginPath();
+        ctx.arc(0, -Math.floor((vImg ? vImg.height : 62) / 2) - 2, 5 + this.fireLevel, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Chat actif installé bien centré sur la selle de Bob !
+      if (player) {
+        const catCfg = player.getActiveConfig();
+        const catImg = assets.get(catCfg.sprites.idleUp || catCfg.sprites.idle);
+        if (catImg) {
+          const cw = Math.floor(catImg.width * 0.44);
+          const ch = Math.floor(catImg.height * 0.44);
+          ctx.drawImage(catImg, Math.floor(-cw / 2), Math.floor(-ch / 2 - 4), cw, ch);
+        }
+      }
+      ctx.restore();
+      return;
+    }
+
+    // === RENDU LATÉRAL CLASSIQUE ===
     let key = 'bob_idle';
     if (this.mounted) {
       key = this.fireAnim > 0 ? 'bob_fire' : 'bob_fly';
