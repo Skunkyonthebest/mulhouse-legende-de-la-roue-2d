@@ -11,6 +11,7 @@ import {
   renderParallaxBackground,
   renderPlayableStreet,
   renderForegroundParallax,
+  createMulhouseParallax,
 } from './levels/parallax.js';
 import { Schnouki } from './entities/schnouki.js';
 import { AmiralCiboulo } from './entities/bosses.js';
@@ -214,6 +215,25 @@ class MulhouseGame {
     }
   }
 
+  toggleParallax5Layers(forceState = null) {
+    if (!this.level.parallaxBg) {
+      this.level.parallaxBg = createMulhouseParallax({
+        groundY: this.level.groundY,
+        useImages: false,
+      });
+    }
+    this.level.useParallaxBackground =
+      forceState === null ? !this.level.useParallaxBackground : Boolean(forceState);
+    if (this.finale) {
+      this.finale.showDebugToast(
+        this.level.useParallaxBackground
+          ? 'PARALLAX 5+1 COUCHES (ELSASS ATTACK)'
+          : 'DÉCORS MODULAIRES TAB-XX'
+      );
+    }
+    return this.level.useParallaxBackground;
+  }
+
   async init() {
     this.render();
     await this.assets.loadAll();
@@ -221,12 +241,17 @@ class MulhouseGame {
     this.syncCanvasViewport();
     this.loop.start();
 
-    // Raccourci debug URL : ?debug=hdv | ?debug=temple | ?debug=bob
+    // Raccourcis debug URL : ?debug=hdv | temple | bob | boss et ?parallax=5layers
     const params = new URLSearchParams(window.location.search);
+    const use5Layers = params.get('parallax') === '5layers';
     const dbg = params.get('debug');
-    if (dbg === 'hdv' || dbg === 'temple' || dbg === 'bob') {
+    if (dbg === 'hdv' || dbg === 'temple' || dbg === 'bob' || dbg === 'boss') {
       this.startMission(0, false);
+      if (use5Layers) this.toggleParallax5Layers(true);
       this.finale.warpToStage(dbg, this);
+    } else if (use5Layers) {
+      this.startMission(0, false);
+      this.toggleParallax5Layers(true);
     }
   }
 
@@ -355,6 +380,13 @@ class MulhouseGame {
 
   _handleDebugWarpShortcuts() {
     const jp = this.input.justPressed;
+    if (jp.has('Digit6') || jp.has('F6')) {
+      if (this.mode !== 'playing') {
+        this.startMission(this.player.activeIndex || 0, false);
+      }
+      this.toggleParallax5Layers();
+      return true;
+    }
     let stageId = null;
     if (jp.has('Digit7') || jp.has('F7')) stageId = 'hdv';
     else if (jp.has('Digit8') || jp.has('F8')) stageId = 'temple';

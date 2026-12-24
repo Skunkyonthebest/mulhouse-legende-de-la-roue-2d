@@ -11,6 +11,13 @@ import {
   renderTempleAscentBackdrop,
   renderTimeSceneBackdrop,
 } from './templeAscentPhase.js';
+import {
+  ParallaxBackground,
+  DEFAULT_MULHOUSE_LAYERS,
+  createMulhouseParallax,
+} from './ParallaxBackground.js';
+
+export { ParallaxBackground, DEFAULT_MULHOUSE_LAYERS, createMulhouseParallax };
 
 const CULL_MARGIN = 64;
 
@@ -19,6 +26,20 @@ export function renderParallaxBackground(ctx, camera, level, assets) {
   const vh = camera.viewH || VIEW_H;
   const zoom = camera.zoom || 1;
   const visW = camera.getVisibleWidth ? camera.getVisibleWidth() : vw;
+  const visH = camera.getVisibleHeight ? camera.getVisibleHeight() : vh;
+
+  // Mode Parallax multicouche 5+1 « Elsass Attack » (activable par niveau ou via F6 / ?parallax=5layers)
+  if (level.useParallaxBackground && level.parallaxBg) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (zoom !== 1) ctx.scale(zoom, zoom);
+    ctx.translate(0, -Math.round(camera.y + (camera.shakeOffsetY || 0)));
+    level.parallaxBg.draw(ctx, camera.x + (camera.shakeOffsetX || 0), Math.ceil(visW), Math.ceil(visH), {
+      pass: 'background',
+    });
+    ctx.restore();
+    return;
+  }
 
   // --- COUCHE 1 : Ciel crépusculaire orangé/violet couvrant tout l'écran ---
   const grad = ctx.createLinearGradient(0, 0, 0, vh);
@@ -164,8 +185,13 @@ export function renderPlayableStreet(ctx, camera, level, assets, finale = null) 
       ? finale.cfg.anchorHotelDeVille.excludeSegments
       : null;
 
-  // --- COUCHE 2 : Décors modulaires TAB-xx (arrière-plan continu aligné sur floorY) ---
-  if (level.segments && level.segments.length > 0) {
+  // --- COUCHE 2 : Décors modulaires TAB-xx (sautés si le mode Parallax 5+1 couches est actif) ---
+  if (
+    level.useParallaxBackground &&
+    !(finale && finale.isVerticalBackdropActive && finale.isVerticalBackdropActive())
+  ) {
+    // Les 5 couches de fond + sol jouable sont déjà dessinées par ParallaxBackground.draw()
+  } else if (level.segments && level.segments.length > 0) {
     // Soubassement pavé continu sous y = 270 pour éviter tout vide en portrait mobile
     ctx.fillStyle = '#342c36';
     ctx.fillRect(startX, VIEW_H - 1, spanW, Math.max(40, Math.ceil(visH)));
@@ -408,6 +434,23 @@ function renderStyledPlatform(ctx, plat) {
 export function renderForegroundParallax(ctx, camera, level, assets) {
   const zoom = camera.zoom || 1;
   const visW = camera.getVisibleWidth ? camera.getVisibleWidth() : VIEW_W;
+  const visH = camera.getVisibleHeight ? camera.getVisibleHeight() : VIEW_H;
+
+  if (level.useParallaxBackground && level.parallaxBg) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (zoom !== 1) ctx.scale(zoom, zoom);
+    ctx.translate(0, -Math.round(camera.y + (camera.shakeOffsetY || 0)));
+    level.parallaxBg.drawForeground(
+      ctx,
+      camera.x + (camera.shakeOffsetX || 0),
+      Math.ceil(visW),
+      Math.ceil(visH)
+    );
+    ctx.restore();
+    return;
+  }
+
   // --- COUCHE 5 : Premier plan léger (1.15x) aligné au sol ---
   ctx.save();
   if (zoom !== 1) ctx.scale(zoom, zoom);
