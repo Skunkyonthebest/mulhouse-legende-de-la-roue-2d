@@ -86,6 +86,7 @@ class MulhouseGame {
     // Raccourci debug console / automatisation : window.__debugWarpFinale('hdv' | 'temple' | 'bob')
     window.__debugWarpFinale = (stageId) => {
       if (this.mode !== 'playing') this.startMission(this.player.activeIndex || 0, false);
+      this.fleeingCrowd.clear();
       return this.finale.warpToStage(stageId, this);
     };
   }
@@ -193,8 +194,8 @@ class MulhouseGame {
         return;
       }
 
-      // En jeu : tap/clic direct sur un portrait du HUD pour switcher de chat
-      if (this.mode === 'playing') {
+      // En jeu : tap/clic direct sur un portrait du HUD pour switcher de chat (bloqué pendant la fuite d'intro)
+      if (this.mode === 'playing' && !this.fleeingCrowd.isIntroBlocking()) {
         for (const z of this.hud.portraitZones) {
           if (cx >= z.x && cx <= z.x + z.w && cy >= z.y && cy <= z.y + z.h) {
             this.player.switchTo(z.index, this);
@@ -280,8 +281,9 @@ class MulhouseGame {
       groundY: this.level.groundY,
     });
 
-    this.audio.playGo();
-    this.hud.triggerGoArrow(2.4);
+    this.flashInfo.setUrgentMessage(
+      "ALERTE MULHOUSE : LES HABITANTS FUIENT L'INVASION DES SCHNOUKIS !"
+    );
   }
 
   _updateArenas() {
@@ -370,6 +372,7 @@ class MulhouseGame {
     if (this.mode !== 'playing') {
       this.startMission(this.player.activeIndex || 0, false);
     }
+    this.fleeingCrowd.clear();
     this.finale.warpToStage(stageId, this);
     return true;
   }
@@ -430,6 +433,43 @@ class MulhouseGame {
     if (this.carnet.open) {
       this.carnet.update(this.input);
       this.touchUI.updateVisualState('paused', this.player);
+      this.input.endFrame();
+      return;
+    }
+
+    // Séquence d'ouverture : tant que la foule paniquée n'a pas quitté l'écran à gauche,
+    // ni les héros ni les Schnoukis ne démarrent leur action.
+    if (this.fleeingCrowd.isIntroBlocking()) {
+      const crowdDone = this.fleeingCrowd.update(dt, this);
+      if (this.finale) this.finale.animTime += dt;
+      if (this.player.animator?.update) {
+        const cfg = this.player.getActiveConfig?.();
+        this.player.animator.update(
+          dt,
+          { catId: cfg?.id || 'skunk', onGround: true, vx: 0, vy: 0 },
+          this.assets
+        );
+      }
+      this.particles.update(dt);
+      this.hud.update(dt);
+      this.flashInfo.update(dt);
+      this.touchUI.updateVisualState(this.mode, this.player);
+
+      if (crowdDone) {
+        this.audio.playGo();
+        this.hud.triggerGoArrow(2.4);
+        this.particles.spawnBigBanner(
+          this.camera.x + VIEW_W / 2,
+          106,
+          "À L'ATTAQUE !",
+          '#ffca28'
+        );
+        this.flashInfo.setUrgentMessage(
+          "LES HABITANTS SONT À L'ABRI : REPOUSSEZ LES SCHNOUKIS !"
+        );
+      }
+
+      if (this.input.consumeCatSwitch) this.input.consumeCatSwitch();
       this.input.endFrame();
       return;
     }
@@ -599,6 +639,7 @@ class MulhouseGame {
     if (this.finale) {
       this.finale.renderOverlay(ctx, this);
     }
+    this.fleeingCrowd.renderIntroBanner(ctx, this.viewW);
 
     // 4. HUD Arcade & Bandeau FLASH INFO (alerte seule sur mobile)
     this.hud.render(ctx, this);
