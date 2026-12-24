@@ -32,13 +32,8 @@ export function createMission1() {
     buildings: [],
     props: [],
 
-    // Premier plan léger Plan 3 (1.15x) aux transitions de zones sans masquer les façades
-    foregroundProps: [
-      { sprite: 'prop_lamp', x: 520, offsetY: 14 },
-      { sprite: 'prop_lamp', x: 1620, offsetY: 14 },
-      { sprite: 'prop_lamp', x: 2740, offsetY: 14 },
-      { sprite: 'prop_lamp', x: 3860, offsetY: 14 },
-    ],
+    // Les vrais lampadaires illustrés des tableaux TAB-01..11 sont illuminés directement par streetAtmosphere.js
+    foregroundProps: [],
 
     // Plateformes traversables par le dessous (variées par façade : 1 seul échafaudage bois)
     platforms: [

@@ -11,11 +11,12 @@ import {
   renderParallaxBackground,
   renderPlayableStreet,
   renderForegroundParallax,
-  createMulhouseParallax,
 } from './levels/parallax.js';
+import { renderDynamicEntityShadows } from './levels/streetAtmosphere.js';
 import { Schnouki } from './entities/schnouki.js';
 import { AmiralCiboulo } from './entities/bosses.js';
 import { ParticleSystem } from './entities/particles.js';
+import { FleeingCrowdSystem } from './entities/fleeingCitizens.js';
 import { ArcadeHUD } from './ui/hud.js';
 import { FlashInfoTicker } from './ui/flashInfo.js';
 import { MenuUI } from './ui/menus.js';
@@ -37,6 +38,7 @@ class MulhouseGame {
     this.input = new InputManager();
     this.audio = new ArcadeAudio();
     this.particles = new ParticleSystem();
+    this.fleeingCrowd = new FleeingCrowdSystem();
     this.hud = new ArcadeHUD();
     this.flashInfo = new FlashInfoTicker();
     this.menu = new MenuUI();
@@ -215,40 +217,6 @@ class MulhouseGame {
     }
   }
 
-  toggleParallax5Layers(forceMode = null, silent = false) {
-    if (!this.level.parallaxBg) {
-      this.level.parallaxBg = createMulhouseParallax({
-        groundY: this.level.groundY,
-        useImages: false,
-      });
-    }
-
-    if (forceMode === null) {
-      // Bascule Hybride HD (TAB-01..11 + ciel/Vosges/Tour parallax) <-> Procédural 5+1
-      this.level.parallaxMode =
-        this.level.parallaxMode === 'procedural' ? 'hybrid' : 'procedural';
-      this.level.useParallaxBackground = true;
-    } else if (forceMode === true || forceMode === 'hybrid' || forceMode === 'tab') {
-      this.level.parallaxMode = 'hybrid';
-      this.level.useParallaxBackground = true;
-    } else if (forceMode === 'procedural' || forceMode === '5layers') {
-      this.level.parallaxMode = 'procedural';
-      this.level.useParallaxBackground = true;
-    } else {
-      this.level.parallaxMode = 'hybrid';
-      this.level.useParallaxBackground = true;
-    }
-
-    if (!silent && this.finale) {
-      this.finale.showDebugToast(
-        this.level.parallaxMode === 'procedural'
-          ? 'PARALLAX PROCÉDURAL 5+1 COUCHES'
-          : 'PARALLAX HD + TABLEAUX MULHOUSE'
-      );
-    }
-    return this.level.parallaxMode;
-  }
-
   async init() {
     this.render();
     await this.assets.loadAll();
@@ -256,27 +224,13 @@ class MulhouseGame {
     this.syncCanvasViewport();
     this.loop.start();
 
-    // Raccourcis debug URL : ?debug=hdv | temple | bob | boss et ?parallax=hybrid | 5layers | tab
+    // Raccourci debug URL : ?debug=hdv | ?debug=temple | ?debug=bob | ?debug=boss
     const params = new URLSearchParams(window.location.search);
-    const parallaxParam = params.get('parallax');
     const dbg = params.get('debug');
     if (dbg === 'hdv' || dbg === 'temple' || dbg === 'bob' || dbg === 'boss') {
       this.startMission(0, false);
-      if (parallaxParam === '5layers' || parallaxParam === 'procedural') {
-        this.toggleParallax5Layers('procedural', true);
-      }
+      this.fleeingCrowd.clear();
       this.finale.warpToStage(dbg, this);
-    } else if (
-      parallaxParam === '5layers' ||
-      parallaxParam === 'procedural' ||
-      parallaxParam === 'hybrid' ||
-      parallaxParam === 'tab'
-    ) {
-      this.startMission(0, false);
-      this.toggleParallax5Layers(
-        parallaxParam === '5layers' || parallaxParam === 'procedural' ? 'procedural' : 'hybrid',
-        false
-      );
     }
   }
 
@@ -294,13 +248,6 @@ class MulhouseGame {
 
     this.level = createLevel1Reunion();
     this.finale = new FinaleAct1AController(this.level);
-    // Active par défaut le mode Hybride HD (tableaux illustrés TAB-01..11 + ciel/Vosges/Tour de l'Europe + avant-plan parallax)
-    const params = new URLSearchParams(window.location.search);
-    const pMode = params.get('parallax');
-    this.toggleParallax5Layers(
-      pMode === '5layers' || pMode === 'procedural' ? 'procedural' : 'hybrid',
-      true
-    );
     this.camera.reset(this.level.width);
     this.player.reset(startCatIndex);
     this.player.y = this.level.groundY - this.player.h;
@@ -315,6 +262,7 @@ class MulhouseGame {
     this.stormZones = [];
     this.collectibles = [];
     this.particles.clear();
+    this.fleeingCrowd.spawnOpeningPanic(this.level.groundY);
     this.activeArena = null;
     this.carnet.open = false;
     this.score = 0;
@@ -412,13 +360,6 @@ class MulhouseGame {
 
   _handleDebugWarpShortcuts() {
     const jp = this.input.justPressed;
-    if (jp.has('Digit6') || jp.has('F6')) {
-      if (this.mode !== 'playing') {
-        this.startMission(this.player.activeIndex || 0, false);
-      }
-      this.toggleParallax5Layers();
-      return true;
-    }
     let stageId = null;
     if (jp.has('Digit7') || jp.has('F7')) stageId = 'hdv';
     else if (jp.has('Digit8') || jp.has('F8')) stageId = 'temple';
@@ -541,6 +482,7 @@ class MulhouseGame {
     this.stormZones = this.stormZones.filter((sz) => sz.alive);
     this.collectibles = this.collectibles.filter((c) => c.alive);
 
+    this.fleeingCrowd.update(dt, this);
     this.particles.update(dt);
     this.hud.update(dt);
     this.flashInfo.update(dt);
@@ -594,6 +536,8 @@ class MulhouseGame {
     this.camera.apply(ctx);
 
     renderPlayableStreet(ctx, this.camera, this.level, this.assets, this.finale);
+    this.fleeingCrowd.render(ctx, this.assets, this.camera, this.finale);
+    renderDynamicEntityShadows(ctx, this);
 
     for (const crate of this.destructibles) {
       if (this.camera.isVisible(crate.x, crate.w)) {
@@ -634,17 +578,21 @@ class MulhouseGame {
       this.player.render(ctx, this.assets);
     }
 
+    const isVertical = Boolean(
+      this.finale && this.finale.isVerticalBackdropActive && this.finale.isVerticalBackdropActive()
+    );
+    this.particles.groundY = this.level.groundY;
     for (const sz of this.stormZones) sz.render(ctx, this.level.groundY);
-    for (const p of this.projectiles) p.render(ctx, this.assets);
+    for (const p of this.projectiles) p.render(ctx, this.assets, this.level.groundY, isVertical);
     for (const ep of this.enemyProjectiles) ep.render(ctx);
 
     this.particles.render(ctx);
 
     ctx.restore();
 
-    // 3. Parallaxe Plan 3 (avant-plan 1.25x, masqué pendant l'ascension verticale & Boss 97 m)
+    // 3. Parallaxe Plan 3 (premier plan 1.15x, masqué pendant l'ascension verticale & sommet 97 m)
     if (!this.finale || !this.finale.isVerticalBackdropActive || !this.finale.isVerticalBackdropActive()) {
-      renderForegroundParallax(ctx, this.camera, this.level, this.assets, this.finale);
+      renderForegroundParallax(ctx, this.camera, this.level, this.assets);
     }
 
     // 3b. Overlays de la séquence de fin Acte 1A (pause panoramique skippable, ascension Bob, badge debug)

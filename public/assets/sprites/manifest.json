@@ -825,5 +825,77 @@
     "src": "assets/sprites/mulhouse/temple_ascent_stage_5.webp",
     "w": 480,
     "h": 638
+  },
+  "citizen_1": {
+    "src": "assets/sprites/citizens/citizen_1.png",
+    "w": 240,
+    "h": 46,
+    "frameW": 48,
+    "frameH": 46,
+    "frames": 5
+  },
+  "citizen_2": {
+    "src": "assets/sprites/citizens/citizen_2.png",
+    "w": 240,
+    "h": 46,
+    "frameW": 48,
+    "frameH": 46,
+    "frames": 5
+  },
+  "citizen_3": {
+    "src": "assets/sprites/citizens/citizen_3.png",
+    "w": 240,
+    "h": 46,
+    "frameW": 48,
+    "frameH": 46,
+    "frames": 5
+  },
+  "citizen_4": {
+    "src": "assets/sprites/citizens/citizen_4.png",
+    "w": 240,
+    "h": 46,
+    "frameW": 48,
+    "frameH": 46,
+    "frames": 5
+  },
+  "citizen_5": {
+    "src": "assets/sprites/citizens/citizen_5.png",
+    "w": 240,
+    "h": 46,
+    "frameW": 48,
+    "frameH": 46,
+    "frames": 5
+  },
+  "citizen_6": {
+    "src": "assets/sprites/citizens/citizen_6.png",
+    "w": 240,
+    "h": 46,
+    "frameW": 48,
+    "frameH": 46,
+    "frames": 5
+  },
+  "citizen_7": {
+    "src": "assets/sprites/citizens/citizen_7.png",
+    "w": 240,
+    "h": 46,
+    "frameW": 48,
+    "frameH": 46,
+    "frames": 5
+  },
+  "citizen_8": {
+    "src": "assets/sprites/citizens/citizen_8.png",
+    "w": 240,
+    "h": 46,
+    "frameW": 48,
+    "frameH": 46,
+    "frames": 5
+  },
+  "citizen_dog": {
+    "src": "assets/sprites/citizens/citizen_dog.png",
+    "w": 64,
+    "h": 24,
+    "frameW": 32,
+    "frameH": 24,
+    "frames": 2
   }
 }

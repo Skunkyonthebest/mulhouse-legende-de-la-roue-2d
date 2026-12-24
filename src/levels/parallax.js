@@ -11,13 +11,7 @@ import {
   renderTempleAscentBackdrop,
   renderTimeSceneBackdrop,
 } from './templeAscentPhase.js';
-import {
-  ParallaxBackground,
-  DEFAULT_MULHOUSE_LAYERS,
-  createMulhouseParallax,
-} from './ParallaxBackground.js';
-
-export { ParallaxBackground, DEFAULT_MULHOUSE_LAYERS, createMulhouseParallax };
+import { renderStreetAtmosphereBackdrop } from './streetAtmosphere.js';
 
 const CULL_MARGIN = 64;
 
@@ -26,27 +20,6 @@ export function renderParallaxBackground(ctx, camera, level, assets) {
   const vh = camera.viewH || VIEW_H;
   const zoom = camera.zoom || 1;
   const visW = camera.getVisibleWidth ? camera.getVisibleWidth() : vw;
-  const visH = camera.getVisibleHeight ? camera.getVisibleHeight() : vh;
-
-  // Mode Parallax « Elsass Attack » :
-  // - 'hybrid' (défaut) : Ciel (0.05x) + Vosges & Tour de l'Europe (0.15x) derrière les 11 tableaux illustrés HD TAB-01..11 (1.0x)
-  // - 'procedural' (touche 6/F6 ou ?parallax=5layers) : 5+1 couches procédurales complètes
-  if (level.useParallaxBackground && level.parallaxBg) {
-    const isHybrid = level.parallaxMode !== 'procedural';
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    // Remplit le haut du ciel sur mobile portrait (camera.y < 0) sans couture ni bande noire
-    ctx.fillStyle = '#3e2b6b';
-    ctx.fillRect(0, 0, vw, vh);
-    if (zoom !== 1) ctx.scale(zoom, zoom);
-    ctx.translate(0, -Math.round(camera.y + (camera.shakeOffsetY || 0)));
-    level.parallaxBg.draw(ctx, camera.x + (camera.shakeOffsetX || 0), Math.ceil(visW), Math.ceil(visH), {
-      pass: 'background',
-      layerIds: isHybrid ? ['sky', 'horizon_vosges_tour'] : null,
-    });
-    ctx.restore();
-    return;
-  }
 
   // --- COUCHE 1 : Ciel crépusculaire orangé/violet couvrant tout l'écran ---
   const grad = ctx.createLinearGradient(0, 0, 0, vh);
@@ -192,14 +165,8 @@ export function renderPlayableStreet(ctx, camera, level, assets, finale = null) 
       ? finale.cfg.anchorHotelDeVille.excludeSegments
       : null;
 
-  // --- COUCHE 2 : Décors modulaires TAB-xx (dessinés en mode Hybride HD sur le ciel/horizon parallax ; sautés uniquement en mode procédural pur) ---
-  if (
-    level.useParallaxBackground &&
-    level.parallaxMode === 'procedural' &&
-    !(finale && finale.isVerticalBackdropActive && finale.isVerticalBackdropActive())
-  ) {
-    // Les 5 couches procédurales de fond + sol jouable sont déjà dessinées par ParallaxBackground.draw()
-  } else if (level.segments && level.segments.length > 0) {
+  // --- COUCHE 2 : Décors modulaires TAB-xx (arrière-plan continu aligné sur floorY) ---
+  if (level.segments && level.segments.length > 0) {
     // Soubassement pavé continu sous y = 270 pour éviter tout vide en portrait mobile
     ctx.fillStyle = '#342c36';
     ctx.fillRect(startX, VIEW_H - 1, spanW, Math.max(40, Math.ceil(visH)));
@@ -234,6 +201,9 @@ export function renderPlayableStreet(ctx, camera, level, assets, finale = null) 
           renderTempleAnimatedBackdrop(ctx, seg, animTime);
         }
       }
+
+      // Ambiance crépusculaire vivante : léger voile (8-11 %), cigognes, feuilles d'arbres, fontaine TAB-08 & halos lampadaires
+      renderStreetAtmosphereBackdrop(ctx, camera, level, animTime, finale);
     }
 
     // --- COUCHE 3 : Props patrimoniaux (propsSlots) liés à chaque tableau ---
@@ -305,11 +275,21 @@ export function renderPlayableStreet(ctx, camera, level, assets, finale = null) 
     }
     const img = plat.sprite ? assets.get(plat.sprite) : null;
     if (img) {
+      const px = Math.floor(plat.x);
+      const py = Math.floor(plat.y);
+      // Ombre portée douce sur la façade sous les balcons/échafaudages pour ancrage architectural
+      ctx.fillStyle = 'rgba(16, 10, 24, 0.28)';
+      ctx.fillRect(px + 2, py + 7, plat.w - 4, 6);
+      ctx.fillStyle = 'rgba(16, 10, 24, 0.14)';
+      ctx.fillRect(px + 4, py + 13, plat.w - 8, 5);
       ctx.drawImage(
         img,
         Math.floor(plat.x + (plat.drawOffsetX || 0)),
         Math.floor(plat.y + (plat.drawOffsetY || 0))
       );
+      // Reflet couchant subtil sur l'arête supérieure marchable (lisibilité + harmonie crépusculaire)
+      ctx.fillStyle = 'rgba(255, 224, 168, 0.36)';
+      ctx.fillRect(px + 1, py, plat.w - 2, 1);
     } else {
       ctx.fillStyle = '#8d6e63';
       ctx.fillRect(Math.floor(plat.x), Math.floor(plat.y), plat.w, 6);
@@ -319,7 +299,7 @@ export function renderPlayableStreet(ctx, camera, level, assets, finale = null) 
 
 /**
  * Plateformes pixel-art mulhousiennes variées (corniche en grès, marquise verrière, auvent de café)
- * alignées au pixel exact sur la surface de collision `plat.y`.
+ * alignées au pixel exact sur la surface de collision `plat.y`, avec patine crépusculaire et ombre portée.
  */
 function renderStyledPlatform(ctx, plat) {
   const x = Math.floor(plat.x);
@@ -334,17 +314,27 @@ function renderStyledPlatform(ctx, plat) {
     const shadeCol = isRose ? '#8e4d45' : '#8c6946';
     const darkCol = '#2a1c22';
 
-    // Ombre portée légère sous la corniche
-    ctx.fillStyle = 'rgba(18, 12, 26, 0.36)';
-    ctx.fillRect(x + 2, y + 10, w - 4, 4);
+    // Ombre portée dégradée 2 niveaux sur la façade sous la corniche
+    ctx.fillStyle = 'rgba(16, 10, 24, 0.42)';
+    ctx.fillRect(x + 1, y + 10, w - 2, 6);
+    ctx.fillStyle = 'rgba(16, 10, 24, 0.20)';
+    ctx.fillRect(x + 3, y + 16, w - 6, 6);
 
     // Tablette supérieure marchable + moulure
     ctx.fillStyle = darkCol;
     ctx.fillRect(x - 1, y - 1, w + 2, 11);
     ctx.fillStyle = topCol;
     ctx.fillRect(x, y, w, 2);
+    // Reflet couchant doré sur l'arête supérieure
+    ctx.fillStyle = 'rgba(255, 232, 178, 0.58)';
+    ctx.fillRect(x, y, w, 1);
     ctx.fillStyle = mainCol;
     ctx.fillRect(x, y + 2, w, 5);
+    // Jointures de pierre verticales discrètes (patine grès des Vosges)
+    ctx.fillStyle = 'rgba(42, 28, 34, 0.26)';
+    for (let sx = x + 16; sx < x + w - 8; sx += 22) {
+      ctx.fillRect(sx, y + 2, 1, 5);
+    }
     ctx.fillStyle = shadeCol;
     ctx.fillRect(x + 2, y + 7, w - 4, 2);
 
@@ -364,19 +354,23 @@ function renderStyledPlatform(ctx, plat) {
     for (let rx = x + 3; rx <= x + w - 4; rx += 10) {
       ctx.fillRect(rx, y - 10, 2, 10);
     }
-    ctx.fillStyle = '#607485';
+    ctx.fillStyle = '#8b8394';
     ctx.fillRect(x + 2, y - 11, w - 4, 1);
   } else if (plat.style === 'marquise') {
     // Marquise verrière Art déco / fonte + panneaux de verre turquoise-doré
-    ctx.fillStyle = 'rgba(14, 14, 28, 0.38)';
-    ctx.fillRect(x + 2, y + 9, w - 4, 4);
+    ctx.fillStyle = 'rgba(14, 10, 26, 0.42)';
+    ctx.fillRect(x + 1, y + 9, w - 2, 6);
+    ctx.fillStyle = 'rgba(14, 10, 26, 0.20)';
+    ctx.fillRect(x + 4, y + 15, w - 8, 6);
 
     // Cadre extérieur fonte
     ctx.fillStyle = '#1b242e';
     ctx.fillRect(x - 2, y - 1, w + 4, 10);
-    // Panneaux de verre lumineux en surface
+    // Panneaux de verre lumineux en surface avec reflet crépusculaire ambré
     ctx.fillStyle = '#89c4c8';
     ctx.fillRect(x, y, w, 3);
+    ctx.fillStyle = 'rgba(255, 224, 166, 0.46)';
+    ctx.fillRect(x, y, w, 1);
     ctx.fillStyle = '#4e848d';
     ctx.fillRect(x, y + 3, w, 3);
     // Nervures métalliques + bandeau doré
@@ -403,9 +397,11 @@ function renderStyledPlatform(ctx, plat) {
     const stripeB = '#f2e4c9';
     const stripeBDark = '#c9b693';
 
-    // Ombre sous le store
-    ctx.fillStyle = 'rgba(18, 12, 24, 0.36)';
-    ctx.fillRect(x + 2, y + 12, w - 4, 4);
+    // Ombre portée dégradée 2 niveaux sous le store
+    ctx.fillStyle = 'rgba(16, 10, 24, 0.42)';
+    ctx.fillRect(x + 1, y + 12, w - 2, 6);
+    ctx.fillStyle = 'rgba(16, 10, 24, 0.20)';
+    ctx.fillRect(x + 3, y + 18, w - 6, 5);
 
     // Contour supérieur + armature métallique
     ctx.fillStyle = '#241820';
@@ -425,8 +421,8 @@ function renderStyledPlatform(ctx, plat) {
       ctx.fillRect(x + sx + 1, y + 10, Math.max(1, segW - 2), 2);
     }
 
-    // Reflet supérieur crépusculaire + liseré doré
-    ctx.fillStyle = 'rgba(255, 240, 200, 0.35)';
+    // Reflet supérieur crépusculaire chaud + liseré doré
+    ctx.fillStyle = 'rgba(255, 234, 184, 0.52)';
     ctx.fillRect(x, y, w, 1);
     ctx.fillStyle = '#e5b96c';
     ctx.fillRect(x, y + 7, w, 1);
@@ -439,29 +435,9 @@ function renderStyledPlatform(ctx, plat) {
   ctx.restore();
 }
 
-export function renderForegroundParallax(ctx, camera, level, assets, finale = null) {
-  if (finale && finale.isVerticalBackdropActive && finale.isVerticalBackdropActive()) {
-    return;
-  }
+export function renderForegroundParallax(ctx, camera, level, assets) {
   const zoom = camera.zoom || 1;
   const visW = camera.getVisibleWidth ? camera.getVisibleWidth() : VIEW_W;
-  const visH = camera.getVisibleHeight ? camera.getVisibleHeight() : VIEW_H;
-
-  if (level.useParallaxBackground && level.parallaxBg) {
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    if (zoom !== 1) ctx.scale(zoom, zoom);
-    ctx.translate(0, -Math.round(camera.y + (camera.shakeOffsetY || 0)));
-    level.parallaxBg.drawForeground(
-      ctx,
-      camera.x + (camera.shakeOffsetX || 0),
-      Math.ceil(visW),
-      Math.ceil(visH)
-    );
-    ctx.restore();
-    return;
-  }
-
   // --- COUCHE 5 : Premier plan léger (1.15x) aligné au sol ---
   ctx.save();
   if (zoom !== 1) ctx.scale(zoom, zoom);

@@ -14,8 +14,7 @@
     "test:powers": "node scripts/test_hero_powers.mjs",
     "test:arsenal": "node scripts/test_alsacian_arsenal.mjs",
     "test:temple": "node scripts/test_temple_ascent.mjs",
-    "test:parallax": "node scripts/test_parallax_background.mjs",
-    "test": "npm run test:combat && npm run test:crouch && npm run test:mobile-crouch && npm run test:powers && npm run test:arsenal && npm run test:temple && npm run test:parallax"
+    "test": "npm run test:combat && npm run test:crouch && npm run test:mobile-crouch && npm run test:powers && npm run test:arsenal && npm run test:temple"
   },
   "devDependencies": {
     "vite": "^6.0.0"

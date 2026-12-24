@@ -25,6 +25,8 @@ export class PlayerProjectile {
     this.stunDuration = opts.stunDuration || 0;
     this.alive = true;
     this.phase = Math.random() * Math.PI * 2;
+    this._muzzleSpawned = false;
+    this.trail = [];
   }
 
   _triggerChainLightning(primaryTarget, game) {
@@ -63,12 +65,52 @@ export class PlayerProjectile {
     }
   }
 
+  _getGlowColor() {
+    switch (this.type) {
+      case 'laser':
+      case 'poppy_chain':
+        return '#4fc3f7';
+      case 'coco_claw':
+        return '#80deea';
+      case 'flame':
+      case 'meteor':
+      case 'rocket':
+        return '#ff7043';
+      case 'gas':
+        return '#a5d6a7';
+      case 'bretzel':
+      case 'skunk_seismic':
+        return '#ffca28';
+      default:
+        return this.color || '#fff59d';
+    }
+  }
+
   update(dt, game) {
+    if (!this._muzzleSpawned) {
+      this._muzzleSpawned = true;
+      if (game.particles?.spawnMuzzleFlash) {
+        const ang = Math.atan2(this.vy, this.vx);
+        const sc = this.type === 'meteor' || this.type === 'skunk_seismic' ? 1.35 : 1.0;
+        game.particles.spawnMuzzleFlash(
+          this.x + this.w * 0.5,
+          this.y + this.h * 0.5,
+          ang,
+          this._getGlowColor(),
+          sc
+        );
+      }
+    }
+
     this.life -= dt;
     if (this.life <= 0) {
       this.alive = false;
       return;
     }
+
+    this.trail.push({ x: this.x + this.w * 0.5, y: this.y + this.h * 0.5 });
+    if (this.trail.length > 4) this.trail.shift();
+
     this.x += this.vx * dt;
     this.y += this.vy * dt;
     this.phase += dt * 24;
@@ -244,17 +286,68 @@ export class PlayerProjectile {
     }
   }
 
-  render(ctx, assets) {
+  _renderPavementBounce(ctx, cx, cy, groundY, isVertical) {
+    if (isVertical || cy < groundY - 96 || cy > groundY + 12) return;
+    if (this.type === 'gas') return;
+    const distRatio = Math.max(0, 1 - Math.abs(groundY - cy) / 96);
+    if (distRatio <= 0.05) return;
+
+    const isBig = this.type === 'meteor' || this.type === 'skunk_seismic' || this.type === 'flame';
+    const rx = Math.round((isBig ? 22 : 14) * (0.7 + distRatio * 0.4));
+    const ry = Math.round((isBig ? 5 : 3.5) * (0.7 + distRatio * 0.3));
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = (isBig ? 0.28 : 0.2) * distRatio;
+    ctx.fillStyle = this._getGlowColor();
+    ctx.beginPath();
+    ctx.ellipse(cx, Math.round(groundY + 2), rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _renderLuminousTrail(ctx, color, width = 3) {
+    if (!this.trail || this.trail.length < 2) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 1; i < this.trail.length; i++) {
+      const ratio = i / this.trail.length;
+      ctx.globalAlpha = ratio * 0.42;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1, width * ratio);
+      ctx.beginPath();
+      ctx.moveTo(Math.round(this.trail[i - 1].x), Math.round(this.trail[i - 1].y));
+      ctx.lineTo(Math.round(this.trail[i].x), Math.round(this.trail[i].y));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  render(ctx, assets, groundY = 236, isVertical = false) {
     const cx = Math.floor(this.x + this.w / 2);
     const cy = Math.floor(this.y + this.h / 2);
     const angle = Math.atan2(this.vy, this.vx);
 
+    // Reflet lumineux dynamique sur les pavés sous les projectiles puissants
+    this._renderPavementBounce(ctx, cx, cy, groundY, isVertical);
+
     if (this.type === 'skunk_seismic') {
       const alpha = Math.min(1, (this.life / this.maxLife) * 2.2);
+      this._renderLuminousTrail(ctx, '#ffca28', 6);
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(cx, cy);
       ctx.rotate(angle);
+      // Halo additif doré autour de l'onde sismique
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = alpha * 0.4;
+      ctx.strokeStyle = '#ff9800';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(-4, 0, 14, -Math.PI * 0.46, Math.PI * 0.46);
+      ctx.stroke();
+      ctx.restore();
       // Double onde sismique dorée épaisse (perforante + anti-projectiles)
       ctx.strokeStyle = '#ff9800';
       ctx.lineWidth = 4.5;
@@ -277,13 +370,23 @@ export class PlayerProjectile {
 
     if (this.type === 'poppy_chain') {
       const alpha = Math.min(1, (this.life / this.maxLife) * 2.4);
+      this._renderLuminousTrail(ctx, '#4fc3f7', 4.5);
       ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = alpha;
       ctx.translate(cx, cy);
       ctx.rotate(angle);
-      // Éclair électrique crépitant cyan/blanc
+      // Aura + éclair électrique crépitant cyan/blanc
+      ctx.strokeStyle = 'rgba(79, 195, 247, 0.45)';
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.moveTo(-10, -2);
+      ctx.lineTo(-4, 4);
+      ctx.lineTo(2, -4);
+      ctx.lineTo(9, 1);
+      ctx.stroke();
       ctx.strokeStyle = '#4fc3f7';
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(-10, -2);
       ctx.lineTo(-4, 4);
@@ -298,9 +401,9 @@ export class PlayerProjectile {
       ctx.lineTo(2, -3);
       ctx.lineTo(9, 0);
       ctx.stroke();
-      ctx.fillStyle = '#e1f5fe';
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(6, 0, 3, 0, Math.PI * 2);
+      ctx.arc(7, 0, 3, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
       return;
@@ -308,21 +411,23 @@ export class PlayerProjectile {
 
     if (this.type === 'coco_claw') {
       const alpha = Math.min(1, (this.life / this.maxLife) * 2.5);
+      this._renderLuminousTrail(ctx, '#80deea', 3);
       ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = alpha;
       ctx.translate(cx, cy);
       ctx.rotate(angle);
       // Lame d'air ninja effilée cyan/blanc
       ctx.strokeStyle = '#80deea';
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(-2, 0, 7, -Math.PI * 0.38, Math.PI * 0.38);
+      ctx.arc(-2, 0, 7, -Math.PI * 0.4, Math.PI * 0.4);
       ctx.stroke();
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(-8, 0);
-      ctx.lineTo(6, 0);
+      ctx.moveTo(-9, 0);
+      ctx.lineTo(7, 0);
       ctx.stroke();
       ctx.restore();
       return;
@@ -332,14 +437,16 @@ export class PlayerProjectile {
       const ang = Math.atan2(this.vy, this.vx);
       const radius = Math.max(8, this.h * 0.55);
       const alpha = Math.min(1, (this.life / this.maxLife) * 2.2);
+      this._renderLuminousTrail(ctx, this.color, 4);
       ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = alpha;
       ctx.translate(cx, cy);
       ctx.rotate(ang);
 
       // Onde statique en croissant (lueur externe + cœur lumineux + 3 griffures)
       ctx.strokeStyle = this.color;
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.arc(-3, 0, radius, -Math.PI * 0.42, Math.PI * 0.42);
       ctx.stroke();
@@ -360,19 +467,21 @@ export class PlayerProjectile {
     }
 
     if (this.type === 'bretzel') {
-      // Rayon doré spiralé + mini bretzel (orienté selon la direction du tir)
+      // Rayon doré spiralé + halo chaud + mini bretzel
+      this._renderLuminousTrail(ctx, '#ffca28', 3.5);
       ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       ctx.translate(cx, cy);
       ctx.rotate(angle);
       ctx.strokeStyle = '#ffca28';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
-      ctx.moveTo(-12, Math.sin(this.phase) * 4);
+      ctx.moveTo(-13, Math.sin(this.phase) * 4);
       ctx.lineTo(0, 0);
       ctx.stroke();
 
-      ctx.strokeStyle = '#fff59d';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(-10, -Math.sin(this.phase) * 4);
       ctx.lineTo(4, 0);
@@ -384,60 +493,98 @@ export class PlayerProjectile {
         ctx.drawImage(bImg, cx - 7, cy - 6, 14, 12);
       }
     } else if (this.type === 'laser') {
+      this._renderLuminousTrail(ctx, '#29b6f6', 5);
       ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       ctx.translate(cx, cy);
       ctx.rotate(angle);
+      // Gaine lumineuse externe + cœur laser blanc
+      ctx.fillStyle = 'rgba(41, 182, 246, 0.38)';
+      ctx.fillRect(-18, -5, 34, 10);
       ctx.fillStyle = '#29b6f6';
-      ctx.fillRect(-14, -3, 28, 6);
-      ctx.fillStyle = '#e1f5fe';
-      ctx.fillRect(-12, -1, 24, 2);
+      ctx.fillRect(-15, -3, 30, 6);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-12, -1, 25, 2);
       ctx.restore();
     } else if (this.type === 'gas') {
       ctx.save();
-      ctx.fillStyle = 'rgba(129, 199, 132, 0.75)';
+      const rad = 7 + Math.sin(this.phase * 0.5) * 1.5;
+      ctx.fillStyle = 'rgba(129, 199, 132, 0.32)';
       ctx.beginPath();
-      ctx.arc(cx, cy, 7 + Math.sin(this.phase * 0.5) * 1.5, 0, Math.PI * 2);
+      ctx.arc(cx, cy, rad + 3, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#c8e6c9';
+      ctx.fillStyle = 'rgba(129, 199, 132, 0.78)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e8f5e9';
       ctx.beginPath();
       ctx.arc(cx - 2, cy - 2, 3, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     } else if (this.type === 'rocket') {
+      this._renderLuminousTrail(ctx, '#ffab40', 4);
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(angle);
+      // Flamme de tuyère vive
+      const flameLen = 6 + Math.sin(this.phase * 1.8) * 3;
+      ctx.fillStyle = '#ff7043';
+      ctx.fillRect(-9 - flameLen, -3, flameLen + 2, 6);
+      ctx.fillStyle = '#fff59d';
+      ctx.fillRect(-8 - flameLen * 0.6, -1, flameLen * 0.6 + 2, 2);
+      // Corps métallique roquette + ogive
+      ctx.fillStyle = '#211824';
+      ctx.fillRect(-8, -4, 16, 8);
       ctx.fillStyle = '#ef5350';
-      ctx.fillRect(-7, -3, 14, 6);
-      ctx.fillStyle = '#ffca28';
-      ctx.fillRect(-11, -2, 4, 4);
+      ctx.fillRect(-7, -3, 12, 6);
       ctx.fillStyle = '#eceff1';
       ctx.fillRect(4, -2, 4, 4);
+      ctx.fillStyle = '#ffca28';
+      ctx.fillRect(-7, -1, 4, 2);
       ctx.restore();
     } else if (this.type === 'flame') {
+      this._renderLuminousTrail(ctx, '#ff7043', 6);
+      const pulse = Math.sin(this.phase * 1.4) * 1.3;
       ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(255, 87, 34, 0.42)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 11 + pulse, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = '#ff7043';
       ctx.beginPath();
-      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 8 + pulse * 0.6, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fff59d';
       ctx.beginPath();
-      ctx.arc(cx + Math.sign(this.vx) * 2, cy, 4, 0, Math.PI * 2);
+      ctx.arc(cx + Math.cos(angle) * 2, cy + Math.sin(angle) * 2, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(angle) * 3, cy + Math.sin(angle) * 3, 2.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     } else if (this.type === 'meteor') {
+      this._renderLuminousTrail(ctx, '#ff9800', 11);
+      const pulse = Math.sin(this.phase * 1.6) * 1.5;
       ctx.save();
-      ctx.fillStyle = '#d84315';
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(255, 87, 34, 0.42)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 17 + pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e64a19';
       ctx.beginPath();
       ctx.arc(cx, cy, 13, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#ffca28';
       ctx.beginPath();
-      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 8.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(cx + 2, cy - 2, 4, 0, Math.PI * 2);
+      ctx.arc(cx + 2, cy - 2, 4.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -462,6 +609,8 @@ export class EnemyProjectile {
     this.damage = damage;
     this.life = 2.4;
     this.alive = true;
+    this.phase = Math.random() * Math.PI * 2;
+    this.trail = [];
   }
 
   update(dt, game) {
@@ -470,8 +619,13 @@ export class EnemyProjectile {
       this.alive = false;
       return;
     }
+
+    this.trail.push({ x: this.x + this.w * 0.5, y: this.y + this.h * 0.5 });
+    if (this.trail.length > 3) this.trail.shift();
+
     this.x += this.vx * dt;
     this.y += this.vy * dt;
+    this.phase += dt * 18;
 
     if (!game.camera.isVisible(this.x, this.w)) {
       this.alive = false;
@@ -497,20 +651,64 @@ export class EnemyProjectile {
   render(ctx) {
     const cx = Math.floor(this.x + this.w / 2);
     const cy = Math.floor(this.y + this.h / 2);
+    const pulse = 0.78 + 0.22 * Math.sin(this.phase);
+
     ctx.save();
     if (this.type === 'bubble') {
-      ctx.fillStyle = 'rgba(128, 222, 234, 0.55)';
-      ctx.strokeStyle = '#e0f7fa';
-      ctx.lineWidth = 1.5;
+      // Sillage discret derrière la bulle ennemie
+      for (let i = 0; i < this.trail.length; i++) {
+        const pt = this.trail[i];
+        ctx.fillStyle = `rgba(255, 64, 129, ${((i + 1) / (this.trail.length + 1)) * 0.25})`;
+        ctx.beginPath();
+        ctx.arc(Math.round(pt.x), Math.round(pt.y), 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Lueur de contraste danger magenta + contour sombre fin (lisibilité maximale sur mobile)
+      ctx.fillStyle = `rgba(255, 64, 129, ${(0.38 * pulse).toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#1a0e26';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(128, 222, 234, 0.85)';
+      ctx.strokeStyle = '#ff80ab';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 3.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+
+      // Reflet spéculaire net
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx - 2, cy - 2, 2, 2);
     } else {
-      ctx.fillStyle = '#ff5252';
-      ctx.fillRect(cx - 4, cy - 2, 8, 4);
+      // Laser ennemi ultra-lisible : traînée cramoisie + contour sombre + cœur incandescent
+      const angle = Math.atan2(this.vy, this.vx);
+      if (this.trail.length >= 2) {
+        ctx.strokeStyle = 'rgba(255, 23, 68, 0.45)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(Math.round(this.trail[0].x), Math.round(this.trail[0].y));
+        ctx.lineTo(cx, cy);
+        ctx.stroke();
+      }
+
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.fillStyle = `rgba(255, 23, 68, ${(0.42 * pulse).toFixed(3)})`;
+      ctx.fillRect(-7, -4, 14, 8);
+      ctx.fillStyle = '#1a0a18';
+      ctx.fillRect(-5, -3, 10, 6);
+      ctx.fillStyle = '#ff1744';
+      ctx.fillRect(-4, -2, 8, 4);
       ctx.fillStyle = '#fff59d';
-      ctx.fillRect(cx - 2, cy - 1, 4, 2);
+      ctx.fillRect(-3, -1, 6, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, -1, 2, 2);
     }
     ctx.restore();
   }
