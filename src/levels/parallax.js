@@ -28,10 +28,13 @@ export function renderParallaxBackground(ctx, camera, level, assets) {
   const visW = camera.getVisibleWidth ? camera.getVisibleWidth() : vw;
   const visH = camera.getVisibleHeight ? camera.getVisibleHeight() : vh;
 
-  // Mode Parallax multicouche 5+1 « Elsass Attack » (activable par niveau ou via F6 / ?parallax=5layers)
+  // Mode Parallax multicouche 5+1 « Elsass Attack » (actif par défaut au Niveau 1, basculable via F6 / ?parallax=tab)
   if (level.useParallaxBackground && level.parallaxBg) {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
+    // Remplit le haut du ciel sur mobile portrait (camera.y < 0) sans jamais laisser de bande noire
+    ctx.fillStyle = '#181136';
+    ctx.fillRect(0, 0, vw, vh);
     if (zoom !== 1) ctx.scale(zoom, zoom);
     ctx.translate(0, -Math.round(camera.y + (camera.shakeOffsetY || 0)));
     level.parallaxBg.draw(ctx, camera.x + (camera.shakeOffsetX || 0), Math.ceil(visW), Math.ceil(visH), {
@@ -431,7 +434,10 @@ function renderStyledPlatform(ctx, plat) {
   ctx.restore();
 }
 
-export function renderForegroundParallax(ctx, camera, level, assets) {
+export function renderForegroundParallax(ctx, camera, level, assets, finale = null) {
+  if (finale && finale.isVerticalBackdropActive && finale.isVerticalBackdropActive()) {
+    return;
+  }
   const zoom = camera.zoom || 1;
   const visW = camera.getVisibleWidth ? camera.getVisibleWidth() : VIEW_W;
   const visH = camera.getVisibleHeight ? camera.getVisibleHeight() : VIEW_H;

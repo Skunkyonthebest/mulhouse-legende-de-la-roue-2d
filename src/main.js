@@ -215,7 +215,7 @@ class MulhouseGame {
     }
   }
 
-  toggleParallax5Layers(forceState = null) {
+  toggleParallax5Layers(forceState = null, silent = false) {
     if (!this.level.parallaxBg) {
       this.level.parallaxBg = createMulhouseParallax({
         groundY: this.level.groundY,
@@ -224,7 +224,7 @@ class MulhouseGame {
     }
     this.level.useParallaxBackground =
       forceState === null ? !this.level.useParallaxBackground : Boolean(forceState);
-    if (this.finale) {
+    if (!silent && this.finale) {
       this.finale.showDebugToast(
         this.level.useParallaxBackground
           ? 'PARALLAX 5+1 COUCHES (ELSASS ATTACK)'
@@ -241,17 +241,17 @@ class MulhouseGame {
     this.syncCanvasViewport();
     this.loop.start();
 
-    // Raccourcis debug URL : ?debug=hdv | temple | bob | boss et ?parallax=5layers
+    // Raccourcis debug URL : ?debug=hdv | temple | bob | boss et ?parallax=tab | 5layers
     const params = new URLSearchParams(window.location.search);
-    const use5Layers = params.get('parallax') === '5layers';
+    const parallaxParam = params.get('parallax');
     const dbg = params.get('debug');
     if (dbg === 'hdv' || dbg === 'temple' || dbg === 'bob' || dbg === 'boss') {
       this.startMission(0, false);
-      if (use5Layers) this.toggleParallax5Layers(true);
+      if (parallaxParam === 'tab') this.toggleParallax5Layers(false, true);
       this.finale.warpToStage(dbg, this);
-    } else if (use5Layers) {
+    } else if (parallaxParam === '5layers' || parallaxParam === 'tab') {
       this.startMission(0, false);
-      this.toggleParallax5Layers(true);
+      this.toggleParallax5Layers(parallaxParam !== 'tab', false);
     }
   }
 
@@ -269,6 +269,11 @@ class MulhouseGame {
 
     this.level = createLevel1Reunion();
     this.finale = new FinaleAct1AController(this.level);
+    // Active par défaut le décor Parallax 5+1 couches Mulhouse (basculable vers TAB-xx via touche 6/F6 ou ?parallax=tab)
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('parallax') !== 'tab') {
+      this.toggleParallax5Layers(true, true);
+    }
     this.camera.reset(this.level.width);
     this.player.reset(startCatIndex);
     this.player.y = this.level.groundY - this.player.h;
@@ -610,9 +615,9 @@ class MulhouseGame {
 
     ctx.restore();
 
-    // 3. Parallaxe Plan 3 (premier plan 1.15x, masqué pendant l'ascension verticale & sommet 97 m)
+    // 3. Parallaxe Plan 3 (avant-plan 1.25x, masqué pendant l'ascension verticale & Boss 97 m)
     if (!this.finale || !this.finale.isVerticalBackdropActive || !this.finale.isVerticalBackdropActive()) {
-      renderForegroundParallax(ctx, this.camera, this.level, this.assets);
+      renderForegroundParallax(ctx, this.camera, this.level, this.assets, this.finale);
     }
 
     // 3b. Overlays de la séquence de fin Acte 1A (pause panoramique skippable, ascension Bob, badge debug)
