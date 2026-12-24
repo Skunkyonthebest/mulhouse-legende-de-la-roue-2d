@@ -28,7 +28,8 @@ export class InputManager {
             'ArrowDown',
             'ArrowLeft',
             'ArrowRight',
-            'ShiftLeft',
+            'ControlLeft',
+            'ControlRight',
           ].includes(e.code)
         ) {
           e.preventDefault();
@@ -120,11 +121,11 @@ export class InputManager {
   }
 
   isLeft() {
-    return this.keys.has('KeyA') || this.keys.has('ArrowLeft') || this.touchState.left;
+    return this.keys.has('ArrowLeft') || this.touchState.left;
   }
 
   isRight() {
-    return this.keys.has('KeyD') || this.keys.has('ArrowRight') || this.touchState.right;
+    return this.keys.has('ArrowRight') || this.touchState.right;
   }
 
   /** Déplacement horizontal (-1..1) combinant clavier et touches directionnelles tactiles */
@@ -139,7 +140,7 @@ export class InputManager {
 
   /**
    * Vecteur de visée 8 directions (horizontal, diagonales haut/bas ±45°, haut -90°, bas +90°).
-   * Supporte à la fois le clavier (flèches / ZQSD / WASD / verrouillage C-U) et le glisser au doigt.
+   * Supporte à la fois le clavier (flèches / verrouillage C-U) et le glisser au doigt.
    */
   getAimVector(facing, allowStraightDown = false) {
     const DIAG = Math.SQRT1_2;
@@ -169,7 +170,7 @@ export class InputManager {
       }
     }
 
-    // 2. Clavier (ou verrouillage visée haut)
+    // 2. Clavier (flèches ou verrouillage visée haut)
     const moveDir = (this.isRight() ? 1 : 0) - (this.isLeft() ? 1 : 0);
     const up = this.isAimUp();
     const down = this.isDown();
@@ -194,12 +195,7 @@ export class InputManager {
   }
 
   isUp() {
-    return (
-      this.keys.has('KeyW') ||
-      this.keys.has('KeyZ') ||
-      this.keys.has('ArrowUp') ||
-      this.touchState.up
-    );
+    return this.keys.has('ArrowUp') || this.touchState.up;
   }
 
   isAimUp() {
@@ -207,71 +203,52 @@ export class InputManager {
   }
 
   isDown() {
-    return this.keys.has('KeyS') || this.keys.has('ArrowDown') || this.touchState.down;
+    return this.keys.has('ArrowDown') || this.touchState.down;
   }
 
   isJumpHeld() {
-    return (
-      this.keys.has('Space') ||
-      this.keys.has('KeyW') ||
-      this.keys.has('ArrowUp') ||
-      this.touchState.jump
-    );
+    return this.keys.has('ArrowUp') || this.touchState.jump;
   }
 
   wasJumpPressed() {
-    return (
-      this.justPressed.has('Space') ||
-      this.justPressed.has('KeyW') ||
-      this.justPressed.has('ArrowUp') ||
-      this.touchJustPressed.has('jump')
-    );
+    return this.justPressed.has('ArrowUp') || this.touchJustPressed.has('jump');
   }
 
   isAttackHeld() {
-    return this.keys.has('KeyF') || this.keys.has('KeyJ') || this.touchState.attack;
+    return (
+      this.keys.has('ControlLeft') ||
+      this.keys.has('ControlRight') ||
+      this.touchState.attack
+    );
   }
 
   wasAttackPressed() {
     return (
-      this.justPressed.has('KeyF') ||
-      this.justPressed.has('KeyJ') ||
+      this.justPressed.has('ControlLeft') ||
+      this.justPressed.has('ControlRight') ||
       this.touchJustPressed.has('attack')
     );
   }
 
   wasSuperPressed() {
-    return (
-      this.justPressed.has('ShiftLeft') ||
-      this.justPressed.has('ShiftRight') ||
-      this.justPressed.has('KeyK') ||
-      this.touchJustPressed.has('super')
-    );
+    return this.justPressed.has('Space') || this.touchJustPressed.has('super');
   }
 
   wasConfirmPressed() {
     return (
       this.justPressed.has('Enter') ||
       this.justPressed.has('Space') ||
-      this.justPressed.has('KeyF') ||
-      this.justPressed.has('KeyJ')
+      this.justPressed.has('ControlLeft') ||
+      this.justPressed.has('ControlRight')
     );
   }
 
   wasLeftPressed() {
-    return (
-      this.justPressed.has('KeyA') ||
-      this.justPressed.has('ArrowLeft') ||
-      this.touchJustPressed.has('left')
-    );
+    return this.justPressed.has('ArrowLeft') || this.touchJustPressed.has('left');
   }
 
   wasRightPressed() {
-    return (
-      this.justPressed.has('KeyD') ||
-      this.justPressed.has('ArrowRight') ||
-      this.touchJustPressed.has('right')
-    );
+    return this.justPressed.has('ArrowRight') || this.touchJustPressed.has('right');
   }
 
   wasMutePressed() {

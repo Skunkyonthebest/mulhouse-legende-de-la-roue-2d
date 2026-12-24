@@ -78,10 +78,10 @@ export class MenuUI {
     ctx.fillStyle = '#ffca28';
     ctx.fillText('MULHOUSE : LA LÉGENDE DE LA ROUE', VIEW_W / 2, 24);
 
-    ctx.font = 'bold 9px monospace';
+    ctx.font = 'bold 8px monospace';
     ctx.fillStyle = '#fff59d';
     ctx.fillText(
-      'CHOISIS TON CHAT DE DÉPART (SWITCH LIBRE EN JEU : 1 / 2 / 3 ou E)',
+      'FLÈCHES: BOUGER/SAUT • CTRL: TIRER • ESPACE: SUPER • 1/2/3: CHAT',
       VIEW_W / 2,
       40
     );

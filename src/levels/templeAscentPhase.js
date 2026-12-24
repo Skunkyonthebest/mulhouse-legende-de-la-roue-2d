@@ -659,7 +659,7 @@ export class FinaleAct1AController {
       '#ffca28'
     );
     game.flashInfo.setUrgentMessage(
-      'MODE DRAGON SPIRIT : TIREZ VERS LE HAUT [F] • ATTRAPEZ LES ORBES FEU+ POUR DOUBLE/TRIPLE FEU !'
+      'MODE DRAGON SPIRIT : TIREZ [CTRL] • MÉTÉORE [ESPACE] • ATTRAPEZ LES ORBES FEU+ !'
     );
   }
 

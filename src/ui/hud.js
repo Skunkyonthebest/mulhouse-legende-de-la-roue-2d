@@ -146,7 +146,7 @@ export class ArcadeHUD {
     ctx.strokeRect(gx + 0.5, gy + 0.5, gw - 1, 9);
 
     ctx.font = 'bold 7px monospace';
-    const superText = ready ? 'SUPER PRÊT! [SHIFT]' : `STATIQUE ${Math.floor(player.staticEnergy)}%`;
+    const superText = ready ? 'SUPER PRÊT! [ESPACE]' : `STATIQUE ${Math.floor(player.staticEnergy)}%`;
     ctx.fillStyle = '#000';
     ctx.fillText(superText, gx + 5, gy + 8);
     ctx.fillStyle = ready ? '#ffeb3b' : '#ffffff';

@@ -67,7 +67,7 @@ export class BobMount {
     );
     game.particles.spawnShockwave(this.x + this.w / 2, this.y + this.h / 2, '#ff9800', 55);
     game.flashInfo.setUrgentMessage(
-      'BOB EN VOL ! SOUFFLE DE FEU [F] ET MÉTÉORE [SHIFT] JUSQU’AU BOSS !'
+      'BOB EN VOL ! SOUFFLE DE FEU [CTRL] ET MÉTÉORE [ESPACE] JUSQU’AU BOSS !'
     );
     return true;
   }
