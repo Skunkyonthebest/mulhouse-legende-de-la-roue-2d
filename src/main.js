@@ -665,10 +665,9 @@ class MulhouseGame {
     }
     this.fleeingCrowd.renderIntroBanner(ctx, this.viewW);
 
-    // 4. HUD Arcade & Bandeau FLASH INFO (masqués sur l'écran plein cadre de transition de chapitre)
+    // 4. HUD Arcade (masqué sur l'écran plein cadre de transition de chapitre ; Flash Info supprimé)
     if (!inChapterTransition) {
       this.hud.render(ctx, this);
-      this.flashInfo.render(ctx, this.viewW, this.viewH, this.isMobileView);
     }
 
     // 5. Carnet de Mulhouse (si ouvert)

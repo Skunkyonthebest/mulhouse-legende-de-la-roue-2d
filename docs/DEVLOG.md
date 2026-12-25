@@ -87,3 +87,15 @@
 - **Scène finale Meio (`src/entities/meioEntrance.js`, `public/assets/sprites/meio/`, `src/levels/level1-reunion.js`, `src/main.js`)** : détourage des 3 bandes de sprites Meio et machine à 5 états (`DESCEND` avec grimoire en main + halo/encre → `HOVER` avec Flash Info & réplique sèche de Poe → `GRIMOIRE_OPEN` → `SPELL_CAST` onde d'encre radiale, screen shake et assombrissement des vitrines → `CHAPTER_TRANSITION` directe vers `nextChapter: 'legendes-alsace'` sans aucun `startTravel`), plus raccourcis debug `?debug=dropoff|grandrue|meio` (`U`/`F1`, `I`/`F2`, `O`/`F3`).
 - **Validation** : `npm test` (7/7 dont `scripts/test_mulhouse_finale_meio.mjs`), `npm run build` (`1,75 s`) et validation navigateur complète des 3 raccourcis debug OK (0 erreur console, scrolling fluide, enchaînement complet jusqu'à l'écran « Les Légendes d'Alsace » ; `physics.js`, `catController.js` et `animator.js` intacts).
 
+## Jalon 2.18 — Suppression du bandeau Flash Info pour agrandir l'espace de jeu (2026-12-25)
+- **Suppression visuelle (`src/ui/flashInfo.js`, `src/main.js`)** : retrait du rendu du bandeau « FLASH INFO » sur PC (14 px en bas d'écran) et des alertes mobiles (13 px), tout en conservant l'API `FlashInfoTicker` en no-op pour garantir la compatibilité des scripts de séquence et de tests.
+- **Recalage bas d'écran (`src/ui/hud.js`, `src/levels/templeAscentPhase.js`)** : abaissement de la barre de vie du Boss (`sh - 20`), de la bande panoramique inférieure (`vh - 12`) et du badge `FEU` (`vh - 18`) pour exploiter l'intégralité du cadre 480×270 sans chevauchement avec le toast debug (`vh - 46`).
+- **Validation** : `npm test` (7/7), `npm run build` (`2,63 s`) et validation navigateur sur `?debug=grandrue` et `?debug=boss` OK (0 erreur console, pavés et barre Boss jusqu'au bord inférieur ; fichiers protégés intacts).
+
+## Jalon 2.19 — Transitions continues sans coupure entre Place Guillaume Tell et la Bibliothèque (TAB-12 → TAB-18) (2026-12-25)
+- **Ponts peints & fondu cosinus (`public/assets/sprites/mulhouse/TAB-12..18`)** : création de 6 raccords peints dans la palette crépusculaire mulhousienne (`TAB-12|13`, `13|14`, `14|15`, `15|16`, `16|17`, `17|18`) avec fusion cosinus sur les bordures (piliers en grès aux jonctions clôture bois / grille verte / muret, enchaînement courbe pavée → trottoir droit, canopée et ciel continus), en préservant intégralement le cœur original de chaque lieu et la façade de la Bibliothèque.
+- **Nettoyage Street View (`TAB-13`, `TAB-15`)** : suppression propre des 3 chevrons blancs résiduels sur l'herbe et le trottoir.
+- **Validation** : `npm test` (7/7), `npm run build` (`1,37 s`) et validation navigateur en scrolling continu sur `?debug=grandrue` OK (0 erreur JS, zéro coupure verticale, `floorY` continu et espace bas libéré sans Flash Info ; fichiers protégés intacts).
+
+
+

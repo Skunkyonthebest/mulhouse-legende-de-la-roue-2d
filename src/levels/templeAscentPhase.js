@@ -1254,7 +1254,7 @@ export class FinaleAct1AController {
       ctx.save();
       ctx.fillStyle = 'rgba(12, 8, 24, 0.78)';
       ctx.fillRect(0, 0, vw, 12);
-      ctx.fillRect(0, vh - 26, vw, 12);
+      ctx.fillRect(0, vh - 12, vw, 12);
 
       const boxW = Math.min(vw - 24, 340);
       const boxH = 44;
@@ -1338,7 +1338,7 @@ export class FinaleAct1AController {
       const badgeText =
         fireLv >= 3 ? 'FEU III ★ MAX' : fireLv === 2 ? 'FEU II DOUBLE' : 'FEU I SIMPLE';
       const badgeW = 78;
-      const badgeY = game.isMobileView ? 56 : vh - 32;
+      const badgeY = game.isMobileView ? 56 : vh - 18;
       ctx.fillStyle = 'rgba(20, 12, 32, 0.84)';
       ctx.fillRect(6, badgeY, badgeW, 13);
       ctx.strokeStyle = fireLv >= 3 ? '#ff7043' : '#ffca28';
@@ -1361,7 +1361,7 @@ export class FinaleAct1AController {
       const pad = 6;
       ctx.font = 'bold 7px monospace';
       const tw = Math.ceil(ctx.measureText(this.debugToast.text).width) + pad * 2;
-      const ty = game.isMobileView ? 72 : vh - 48;
+      const ty = game.isMobileView ? 72 : vh - 46;
       ctx.fillStyle = 'rgba(14, 18, 34, 0.88)';
       ctx.fillRect(6, ty, tw, 13);
       ctx.strokeStyle = '#80deea';

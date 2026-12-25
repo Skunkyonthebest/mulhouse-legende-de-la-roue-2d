@@ -261,7 +261,7 @@ export class ArcadeHUD {
     if (game.boss && game.boss.alive && !game.boss.dying) {
       const bw = Math.min(250, Math.floor(sw - 36));
       const bx = Math.floor((sw - bw) / 2);
-      const by = game.isMobileView ? 62 : Math.floor(sh - 36);
+      const by = game.isMobileView ? 62 : Math.floor(sh - 20);
       ctx.fillStyle = 'rgba(12, 10, 24, 0.9)';
       ctx.fillRect(bx - 2, by - 10, bw + 4, 20);
       ctx.strokeStyle = '#ff5252';
