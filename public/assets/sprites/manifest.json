@@ -921,5 +921,44 @@
     "frameW": 72,
     "frameH": 64,
     "frames": 5
+  },
+  "poe_sheet": {
+    "src": "assets/sprites/poe-sheet.png",
+    "w": 192,
+    "h": 176,
+    "frameW": 48,
+    "frameH": 44,
+    "anchor": "bottom-center",
+    "anchorX": 24,
+    "anchorY": 44,
+    "states": {
+      "perch": { "row": 0, "frames": 3 },
+      "flap": { "row": 1, "frames": 4 },
+      "croak": { "row": 2, "frames": 3 },
+      "alert": { "row": 3, "frames": 2 }
+    }
+  },
+  "poe_portrait": {
+    "src": "assets/sprites/poe_portrait.png",
+    "w": 48,
+    "h": 48,
+    "anchor": "bottom-center"
+  },
+  "meio_sheet": {
+    "src": "assets/sprites/meio-sheet.png",
+    "w": 576,
+    "h": 340,
+    "frameW": 72,
+    "frameH": 68,
+    "anchor": "bottom-center",
+    "anchorX": 36,
+    "anchorY": 68,
+    "states": {
+      "walk": { "row": 0, "frames": 6 },
+      "grab_book": { "row": 1, "frames": 6 },
+      "cast_spell": { "row": 2, "frames": 8 },
+      "idle": { "row": 3, "frames": 4 },
+      "hurt": { "row": 4, "frames": 3 }
+    }
   }
 }

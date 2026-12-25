@@ -98,12 +98,17 @@ function createMockGame(level, startCatIndex = 1) {
   const manifest = JSON.parse(
     fs.readFileSync(path.join(ROOT, 'public/assets/sprites/manifest.json'), 'utf8')
   );
-  for (const key of ['meio_hover', 'meio_grimoire_open', 'meio_cast_spell']) {
-    assert.ok(manifest[key], `Sprite Meio "${key}" manquant dans manifest.json`);
-    const p = path.join(ROOT, 'public', manifest[key].src);
-    assert.ok(fs.existsSync(p), `PNG Meio manquant : ${p}`);
-  }
-  console.log('✓ 1. Segments TAB-12..TAB-18 (5280..8640 px, floorY=236) & 3 planches Meio vérifiés');
+  assert.ok(fs.existsSync(path.join(ROOT, 'docs/references/meio-animations.jpg')), 'Référence Meio manquante');
+  assert.ok(manifest.meio_sheet, 'meio_sheet manquant dans manifest.json');
+  assert.equal(manifest.meio_sheet.src, 'assets/sprites/meio-sheet.png');
+  assert.deepEqual(Object.keys(manifest.meio_sheet.states), ['walk', 'grab_book', 'cast_spell', 'idle', 'hurt']);
+  assert.ok(fs.existsSync(path.join(ROOT, 'public/assets/sprites/meio-sheet.png')), 'meio-sheet.png manquant');
+  const cutscene = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'src/data/cutscene-meio.json'), 'utf8')
+  );
+  assert.ok(cutscene.steps.length >= 6, 'cutscene-meio.json doit contenir la scène longue');
+  assert.ok(cutscene.loreStages.length >= 4, 'cutscene-meio.json doit définir une succession de niveaux-légendes');
+  console.log('✓ 1. Segments TAB-12..TAB-18, meio-sheet.png (5 états) & cutscene-meio.json vérifiés');
 }
 
 // ── 2. Boss vaincu -> Dépose par Bob -> CITY_HORIZONTAL & départ propre de Bob ─
@@ -145,7 +150,7 @@ function createMockGame(level, startCatIndex = 1) {
   console.log('✓ 2. Boss vaincu -> Dépose par Bob (floorY, invuln, CITY_HORIZONTAL, départ propre) OK');
 }
 
-// ── 3. Seuil Bibliothèque Grand'Rue -> Meio 5 états -> legendes-alsace ────────
+// ── 3. Scène longue Meio (WALK -> INTRO_IDLE -> GRAB_BOOK -> CAST_SPELL -> BOOK_DIVE -> LORE_STAGE) ─
 {
   const level = createLevel1Reunion();
   const game = createMockGame(level, 2); // Coco actif
@@ -160,31 +165,48 @@ function createMockGame(level, startCatIndex = 1) {
   const blocked = finale.update(0.05, game);
   assert.equal(blocked, true);
   assert.equal(finale.phase, 'meio_finale');
-  assert.equal(finale.meio.state, MEIO_STATES.DESCEND);
+  assert.equal(finale.meio.state, MEIO_STATES.WALK);
 
   const visited = new Set([finale.meio.state]);
-  for (let i = 0; i < 220; i++) {
+  const visitedStepIds = new Set([finale.meio.getCurrentStep()?.id]);
+  for (let i = 0; i < 400; i++) {
     finale.update(0.05, game);
     visited.add(finale.meio.state);
-    if (finale.meio.state === MEIO_STATES.CHAPTER_TRANSITION) break;
+    const st = finale.meio.getCurrentStep();
+    if (st) visitedStepIds.add(st.id);
+    if (finale.meio.state === MEIO_STATES.LORE_STAGE) break;
   }
 
   for (const st of [
-    MEIO_STATES.DESCEND,
-    MEIO_STATES.HOVER,
-    MEIO_STATES.GRIMOIRE_OPEN,
-    MEIO_STATES.SPELL_CAST,
-    MEIO_STATES.CHAPTER_TRANSITION,
+    MEIO_STATES.WALK,
+    MEIO_STATES.INTRO_IDLE,
+    MEIO_STATES.GRAB_BOOK,
+    MEIO_STATES.CAST_SPELL,
+    MEIO_STATES.BOOK_DIVE,
+    MEIO_STATES.LORE_STAGE,
   ]) {
     assert.ok(visited.has(st), `État Meio manquant : ${st}`);
   }
+  for (const sid of ['walk_in', 'meio_intro', 'poe_card_quips', 'grab_book_steal', 'skunk_protest', 'cast_spell_ink']) {
+    assert.ok(visitedStepIds.has(sid), `Étape de scène longue manquante : ${sid}`);
+  }
+  assert.equal(finale.meio.isBlockingGameplay(), false, 'LORE_STAGE doit redonner le contrôle complet au joueur');
   assert.equal(game.chapterTransition?.active, true, 'La transition de chapitre doit être active');
+  assert.equal(game.chapterTransition?.mode, 'LORE_STAGE');
   assert.equal(game.chapterTransition?.nextChapter, 'legendes-alsace', "nextChapter doit valoir 'legendes-alsace'");
   assert.equal(game.startTravelCalled, false, 'Aucune logique de voyage inter-ville (startTravel) ne doit être appelée');
-  console.log("✓ 3. Meio (DESCEND -> HOVER -> GRIMOIRE_OPEN -> SPELL_CAST -> CHAPTER_TRANSITION 'legendes-alsace', zéro startTravel) OK");
+
+  // Enchaînement vers la légende suivante (Légende I -> Légende II)
+  assert.equal(finale.meio.loreStageIndex, 0);
+  finale.meio.advanceLoreStage(game);
+  assert.equal(finale.meio.state, MEIO_STATES.BOOK_DIVE);
+  for (let i = 0; i < 30; i++) finale.update(0.05, game);
+  assert.equal(finale.meio.state, MEIO_STATES.LORE_STAGE);
+  assert.equal(finale.meio.loreStageIndex, 1);
+  console.log('✓ 3. Scène longue Meio (WALK->IDLE->GRAB_BOOK->CAST_SPELL->BOOK_DIVE->LORE_STAGE + succession légendes, zéro startTravel) OK');
 }
 
-// ── 4. Raccourcis debug directs (dropoff / grandrue / meio) ───────────────────
+// ── 4. Skip propre & raccourcis debug directs (dropoff / grandrue / meio / lore) ─
 {
   const level = createLevel1Reunion();
   const game = createMockGame(level, 0);
@@ -200,8 +222,16 @@ function createMockGame(level, startCatIndex = 1) {
 
   assert.equal(finale.warpToStage('meio', game), true);
   assert.equal(finale.phase, 'meio_finale');
-  assert.equal(finale.meio.state, MEIO_STATES.DESCEND);
-  console.log('✓ 4. Raccourcis debug directs (dropoff / grandrue / meio) OK');
+  assert.equal(finale.meio.state, MEIO_STATES.WALK);
+  assert.equal(finale.meio.skipCutscene(game), true, 'Le skip de la scène longue doit fonctionner');
+  assert.equal(finale.meio.state, MEIO_STATES.BOOK_DIVE);
+
+  assert.equal(finale.warpToStage('lore', game), true);
+  assert.equal(finale.phase, 'meio_finale');
+  assert.equal(finale.meio.state, MEIO_STATES.BOOK_DIVE);
+  for (let i = 0; i < 30; i++) finale.update(0.05, game);
+  assert.equal(finale.meio.state, MEIO_STATES.LORE_STAGE);
+  console.log('✓ 4. Skip cinématique & raccourcis debug directs (dropoff / grandrue / meio / lore) OK');
 }
 
-console.log('\n🎉 TOUS LES TESTS FINALE MULHOUSE (BOB DROP-OFF + GRAND’RUE + MEIO) ONT RÉUSSI !');
+console.log('\n🎉 TOUS LES TESTS FINALE MULHOUSE (BOB DROP-OFF + GRAND’RUE + MEIO + LORE_STAGE) ONT RÉUSSI !');

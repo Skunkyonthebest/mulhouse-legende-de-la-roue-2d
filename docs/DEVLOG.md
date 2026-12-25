@@ -97,5 +97,11 @@
 - **Nettoyage Street View (`TAB-13`, `TAB-15`)** : suppression propre des 3 chevrons blancs résiduels sur l'herbe et le trottoir.
 - **Validation** : `npm test` (7/7), `npm run build` (`1,37 s`) et validation navigateur en scrolling continu sur `?debug=grandrue` OK (0 erreur JS, zéro coupure verticale, `floorY` continu et espace bas libéré sans Flash Info ; fichiers protégés intacts).
 
+## Jalon 2.20 — Poe narrateur patrimonial, scène longue de Meio & bascule `BOOK_DIVE` / `LORE_STAGE` (2026-12-25)
+- **Étape 1 — Poe narrateur (`docs/references/poe-*`, `public/assets/sprites/poe-sheet.png`, `poe_portrait.png`, `src/entities/poeGuide.js`, `src/data/patrimoine.json`, `src/ui/carnet.js`)** : découpage `bottom-center` sans halo (`perch`, `flap`, `croak`, `alert`), PNJ strictement non jouable et non monture capable de se poser sur corniche monde ou HUD avec bulle BD non bloquante, ajout de `narrator: "poe"` et de la fiche `bibliotheque_legendes` affichée avec portrait Poe dans le Carnet.
+- **Étape 2 — Scène longue Meio & grimoire (`docs/references/meio-animations.jpg`, `public/assets/sprites/meio-sheet.png`, `src/data/cutscene-meio.json`, `src/entities/meioEntrance.js`, `src/levels/parallax.js`, `src/levels/templeAscentPhase.js`)** : feuille unifiée 5 états (`walk`, `grab_book`, `cast_spell`, `idle`, `hurt`), cinématique skippable (`WALK` → `IDLE` + réplique Poe carte de lecteur/marque-page → `GRAB_BOOK` Musée Galactique + Skunk « Pas touche au livre ! » → `CAST_SPELL` + bandeau `FLASH INFO` bas d'écran), puis transition `BOOK_DIVE` → `LORE_STAGE` jouable enchaînant 4 Légendes d'Alsace sans aucun `startTravel`.
+- **Raccourcis debug & validation** : raccourcis séparés `?debug=poe` (`J`/`F4` + `K` cycle états + `P` Carnet), `?debug=meio` (`O`/`F3`) et `?debug=lore` (`L`/`F5` + `N` légende suivante) ; `npm test` (8/8 dont `test_poe_guide.mjs`), `npm run build` (`1,86 s`) et validation navigateur complète des 3 modes OK (0 erreur JS ; `physics.js`, `catController.js` et `animator.js` intacts).
+
+
 
 

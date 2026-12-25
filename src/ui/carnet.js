@@ -75,7 +75,7 @@ export class CarnetUI {
     }
   }
 
-  render(ctx) {
+  render(ctx, assets = null) {
     if (!this.open) return;
 
     ctx.save();
@@ -115,32 +115,35 @@ export class CarnetUI {
     ctx.fillStyle = '#455a64';
     ctx.fillRect(24, 34, VIEW_W - 48, 1);
 
-    // Liste à gauche
+    // Liste à gauche (compactée dynamiquement pour 6 ou 7+ fiches sans débordement)
     this.itemZones = [];
     const listX = 24;
     const listW = 152;
+    const availH = 200;
+    const rowStep = Math.min(32, Math.floor(availH / Math.max(1, this.entries.length)));
+    const rowH = Math.max(22, rowStep - 3);
     for (let i = 0; i < this.entries.length; i++) {
       const entry = this.entries[i];
       const unlocked = this.unlocked.has(entry.id);
       const selected = i === this.selectedIdx;
-      const iy = 42 + i * 32;
-      this.itemZones.push({ x: listX, y: iy, w: listW, h: 28, index: i });
+      const iy = 40 + i * rowStep;
+      this.itemZones.push({ x: listX, y: iy, w: listW, h: rowH, index: i });
 
       ctx.fillStyle = selected ? '#312859' : '#141128';
-      ctx.fillRect(listX, iy, listW, 28);
+      ctx.fillRect(listX, iy, listW, rowH);
       ctx.strokeStyle = selected ? '#ffca28' : '#37474f';
-      ctx.strokeRect(listX + 0.5, iy + 0.5, listW - 1, 27);
+      ctx.strokeRect(listX + 0.5, iy + 0.5, listW - 1, rowH - 1);
 
       ctx.textAlign = 'left';
-      ctx.font = 'bold 8px monospace';
+      ctx.font = 'bold 7px monospace';
       ctx.fillStyle = unlocked ? '#fff59d' : '#78909c';
-      ctx.fillText(unlocked ? entry.title : '??? VERROUILLÉ', listX + 6, iy + 12);
-      ctx.font = '7px monospace';
+      ctx.fillText(unlocked ? entry.title : '??? VERROUILLÉ', listX + 5, iy + 10);
+      ctx.font = '6px monospace';
       ctx.fillStyle = unlocked ? '#80deea' : '#546e7a';
       ctx.fillText(
-        unlocked ? `Mission ${entry.mission}` : 'Éclate une bulle-otage',
-        listX + 6,
-        iy + 23
+        unlocked ? `Mission ${entry.mission} • Poe` : 'Éclate une bulle-otage',
+        listX + 5,
+        iy + rowH - 4
       );
     }
 
@@ -151,37 +154,56 @@ export class CarnetUI {
     const isUnlocked = this.unlocked.has(current.id);
 
     ctx.fillStyle = '#f5eedc';
-    ctx.fillRect(detailX, 42, detailW, 198);
+    ctx.fillRect(detailX, 40, detailW, 200);
     ctx.strokeStyle = '#8d6e63';
     ctx.lineWidth = 2;
-    ctx.strokeRect(detailX + 1, 43, detailW - 2, 196);
+    ctx.strokeRect(detailX + 1, 41, detailW - 2, 198);
 
     if (isUnlocked) {
       ctx.fillStyle = '#4e342e';
-      ctx.font = 'bold 11px monospace';
-      ctx.fillText(current.title, detailX + 10, 62);
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText(current.title, detailX + 10, 56);
       ctx.fillStyle = '#795548';
       ctx.font = 'bold 7px monospace';
-      ctx.fillText(current.subtitle, detailX + 10, 73);
+      ctx.fillText(current.subtitle, detailX + 10, 67);
+
+      // Bloc narrateur Poe (corniche + réplique courte)
+      const poeImg = assets?.get?.('poe_portrait');
+      ctx.fillStyle = '#ede7f6';
+      ctx.fillRect(detailX + 8, 72, detailW - 16, 36);
+      ctx.strokeStyle = '#5e35b1';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(detailX + 8.5, 72.5, detailW - 17, 35);
+      if (poeImg && poeImg.naturalWidth > 0) {
+        ctx.drawImage(poeImg, detailX + 10, 74, 30, 30);
+      }
+      const noteTextX = poeImg ? detailX + 44 : detailX + 13;
+      const noteMaxW = poeImg ? detailW - 56 : detailW - 26;
+      ctx.fillStyle = '#311b92';
+      ctx.font = 'bold 7px monospace';
+      ctx.fillText('POE (NARRATEUR) :', noteTextX, 82);
+      ctx.fillStyle = '#1a1228';
+      ctx.font = '6px monospace';
+      wrapText(ctx, current.poeLine || current.subtitle, noteTextX, 91, noteMaxW, 8);
 
       // Bloc rapport absurde Schnouki
       ctx.fillStyle = '#e0f2f1';
-      ctx.fillRect(detailX + 8, 82, detailW - 16, 62);
+      ctx.fillRect(detailX + 8, 113, detailW - 16, 52);
       ctx.strokeStyle = '#00897b';
       ctx.lineWidth = 1;
-      ctx.strokeRect(detailX + 8.5, 82.5, detailW - 17, 61);
+      ctx.strokeRect(detailX + 8.5, 113.5, detailW - 17, 51);
       ctx.fillStyle = '#004d40';
       ctx.font = 'bold 7px monospace';
-      ctx.fillText('ARCHIVES DES SCHNOUKIS :', detailX + 14, 94);
-      ctx.font = '7px monospace';
-      wrapText(ctx, current.schnoukiNote, detailX + 14, 106, detailW - 28, 10);
+      ctx.fillText('ARCHIVES DES SCHNOUKIS :', detailX + 13, 124);
+      ctx.font = '6px monospace';
+      wrapText(ctx, current.schnoukiNote, detailX + 13, 134, detailW - 26, 9);
 
       // Bloc vraie histoire
       ctx.fillStyle = '#3e2723';
       ctx.font = 'bold 7px monospace';
-      ctx.fillText('HISTOIRE DE MULHOUSE :', detailX + 10, 160);
-      ctx.font = '7px monospace';
-      wrapText(ctx, current.history, detailX + 10, 173, detailW - 20, 10);
+      ctx.fillText('HISTOIRE DE MULHOUSE :', detailX + 10, 178);
+      ctx.font = '6px monospace';
+      wrapText(ctx, current.history, detailX + 10, 188, detailW - 20, 9);
     } else {
       ctx.textAlign = 'center';
       ctx.fillStyle = '#6d4c41';

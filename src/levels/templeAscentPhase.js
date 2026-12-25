@@ -614,10 +614,14 @@ export class FinaleAct1AController {
       return false;
     }
 
-    // --- TEMPS 7 (CINÉMATIQUE FINALE) : Descente de Meio & Sort d'encre devant la Bibliothèque Grand'Rue ---
+    // --- Mode debug Poe seul (reste libre sur Bibliothèque Grand'Rue sans déclencher le Temple) ---
+    if (this.phase === 'poe_debug') {
+      return false;
+    }
+
+    // --- TEMPS 7 (SCÈNE LONGUE MEIO -> BOOK_DIVE -> LORE_STAGE) ---
     if (this.phase === 'meio_finale') {
-      this.meio.update(dt, game);
-      return true;
+      return this.meio.update(dt, game);
     }
 
     // --- Détection TEMPS 1 : Ancrage Hôtel de Ville & Place de la Réunion (TAB-10, sans le Temple) ---
@@ -1225,7 +1229,40 @@ export class FinaleAct1AController {
       game.camera.lockAt(meioCfg.lockX);
 
       this.meio.start(game);
-      this.showDebugToast("DEBUG [O] BIBLIOTHÈQUE GRAND'RUE — MEIO");
+      this.showDebugToast("DEBUG [O] SCÈNE LONGUE MEIO — BIBLIOTHÈQUE");
+      return true;
+    }
+
+    if (stageId === 'lore' && meioCfg) {
+      for (const arena of this.level.arenas) {
+        arena.started = true;
+        arena.cleared = true;
+      }
+      this.hdvEntered = true;
+      this.templeThresholdCrossed = true;
+      this.panoramaTriggered = true;
+      this.ascentTriggered = true;
+      this.timeBossSpawned = true;
+      this.phase = 'meio_finale';
+      this.cityMode = 'CITY_HORIZONTAL';
+
+      game.bob = null;
+      game.destructibles = [];
+      game.player.x = meioCfg.catStandX || 8262;
+      game.player.y = this.level.groundY - game.player.h;
+      game.player.vx = 0;
+      game.player.vy = 0;
+      game.player.onGround = true;
+      game.player.facing = 1;
+
+      game.camera.levelWidth = this.level.width;
+      game.camera.unlock();
+      game.camera.minX = meioCfg.lockX;
+      game.camera.x = meioCfg.lockX;
+      game.camera.lockAt(meioCfg.lockX);
+
+      this.meio.enterLoreStage(game, 0, { skipDive: false });
+      this.showDebugToast("DEBUG [L] BOOK_DIVE → LORE_STAGE (LÉGENDES D'ALSACE)");
       return true;
     }
 

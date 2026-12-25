@@ -17,6 +17,7 @@ import { Schnouki } from './entities/schnouki.js';
 import { AmiralCiboulo } from './entities/bosses.js';
 import { ParticleSystem } from './entities/particles.js';
 import { FleeingCrowdSystem } from './entities/fleeingCitizens.js';
+import { PoeGuide, POE_STATES } from './entities/poeGuide.js';
 import { ArcadeHUD } from './ui/hud.js';
 import { FlashInfoTicker } from './ui/flashInfo.js';
 import { MenuUI } from './ui/menus.js';
@@ -39,6 +40,8 @@ class MulhouseGame {
     this.audio = new ArcadeAudio();
     this.particles = new ParticleSystem();
     this.fleeingCrowd = new FleeingCrowdSystem();
+    this.poe = new PoeGuide();
+    this.poeDebugIdx = 0;
     this.hud = new ArcadeHUD();
     this.flashInfo = new FlashInfoTicker();
     this.menu = new MenuUI();
@@ -83,12 +86,16 @@ class MulhouseGame {
     window.addEventListener('orientationchange', onResize);
     document.addEventListener('fullscreenchange', onResize);
 
-    // Raccourci debug console / automatisation : window.__debugWarpFinale('hdv' | 'temple' | 'bob')
+    // Raccourcis debug console / automatisation
     window.__debugWarpFinale = (stageId) => {
       if (this.mode !== 'playing') this.startMission(this.player.activeIndex || 0, false);
       this.fleeingCrowd.clear();
+      if (stageId === 'poe') {
+        return this._enterPoeDebugDemo();
+      }
       return this.finale.warpToStage(stageId, this);
     };
+    window.__debugPoe = (action = 'cycle') => this._debugPoeAction(action);
   }
 
   /**
@@ -188,9 +195,9 @@ class MulhouseGame {
         return;
       }
 
-      // Transition finale de chapitre (« Les Légendes d'Alsace ») : tap/clic pour rejouer
-      if (this.mode === 'playing' && this.finale?.meio?.isChapterTransition?.()) {
-        this.returnToSelect();
+      // Scène longue de Meio : un tap/clic passe la cinématique vers BOOK_DIVE -> LORE_STAGE
+      if (this.mode === 'playing' && this.finale?.meio?.isCutsceneActive?.() && this.finale.meio.totalElapsed > 0.35) {
+        this.finale.meio.skipCutscene(this);
         return;
       }
 
@@ -220,8 +227,109 @@ class MulhouseGame {
         this.flashInfo.setUrgentMessage(
           `NOUVELLE FICHE CARNET : ${entry.title.toUpperCase()} ! [P POUR LIRE]`
         );
+        this.poe.commentPatrimoine(id, { mode: 'hud', state: POE_STATES.CROAK, duration: 4.8 });
       }
     }
+  }
+
+  _enterPoeDebugDemo() {
+    this.carnet.open = false;
+    this.chapterTransition = null;
+    this.finale.reset();
+    this.finale.hdvEntered = true;
+    this.finale.templeTriggered = true;
+    this.finale.ascentTriggered = true;
+    this.finale.bossDropOffDone = true;
+    this.finale.meioTriggered = true;
+    this.finale.phase = 'poe_debug';
+
+    this.bob = null;
+    this.boss = null;
+    this.enemies = [];
+    this.projectiles = [];
+    this.enemyProjectiles = [];
+    this.activeArena = null;
+
+    for (const arena of this.level.arenas) {
+      arena.started = true;
+      arena.cleared = true;
+    }
+
+    // Place le joueur libre sur le parvis de la Bibliothèque Grand'Rue (TAB-18) avec Poe perché sur sa corniche
+    this.camera.levelWidth = this.level.width;
+    this.camera.unlock();
+    this.camera.minX = 8160;
+    this.camera.x = 8160;
+    this.camera.lockAt(8160);
+    this.player.x = 8248;
+    this.player.y = this.level.groundY - this.player.h;
+    this.player.vx = 0;
+    this.player.vy = 0;
+    this.player.facing = 1;
+    this.level.title = "TEST POE — BIBLIOTHÈQUE GRAND'RUE";
+
+    // Débloque la fiche patrimoine Bibliothèque / Légendes d'Alsace et place Poe sur sa corniche
+    this.carnet.unlock('bibliotheque_legendes');
+    this.poe.reset();
+    this.poeDebugIdx = 2; // Commence sur CROAK, puis K cycle vers ALERT -> PERCH -> FLAP
+    this.poe.perchAt(8442, 162, {
+      mode: 'world',
+      facing: -1,
+      drawCornice: true,
+      state: POE_STATES.CROAK,
+    });
+    const entry = this.poe.commentPatrimoine('bibliotheque_legendes', {
+      mode: 'world',
+      state: POE_STATES.CROAK,
+      duration: 99,
+    });
+    this.finale.debugToast = {
+      text: 'DEBUG [J] POE : PERCH/FLAP/CROAK/ALERT [K] • FICHE CARNET [P]',
+      timer: 5.0,
+    };
+    return { poe: this.poe.getSnapshot(), entry };
+  }
+
+  _debugPoeAction(action = 'cycle') {
+    if (this.mode !== 'playing') {
+      this.startMission(this.player.activeIndex || 0, false);
+      this.fleeingCrowd.clear();
+      this._enterPoeDebugDemo();
+    }
+    const order = [POE_STATES.PERCH, POE_STATES.FLAP, POE_STATES.CROAK, POE_STATES.ALERT];
+    if (action === 'carnet') {
+      this.carnet.unlock('bibliotheque_legendes');
+      const idx = this.carnet.entries.findIndex((e) => e.id === 'bibliotheque_legendes');
+      if (idx >= 0) this.carnet.selectedIdx = idx;
+      this.carnet.open = true;
+      return { carnetOpen: true, entry: this.carnet.entries[this.carnet.selectedIdx] };
+    }
+    let nextState = action;
+    if (action === 'cycle') {
+      this.poeDebugIdx = (this.poeDebugIdx + 1) % order.length;
+      nextState = order[this.poeDebugIdx];
+    }
+    this.carnet.open = false;
+    this.poe.setState(nextState, { lock: true });
+    const lines = {
+      perch: "Croa... En observation depuis ma corniche sur la Grand'Rue.",
+      flap: "Un coup d'aile pour surveiller le parvis de la Bibliothèque !",
+      croak:
+        "Croa ! Sans carte de lecteur ni marque-page, personne n'emprunte « Les Légendes d'Alsace » !",
+      alert: "Alerte ! Un sorcier encapuchonné rôde près du grimoire des Légendes d'Alsace !",
+    };
+    this.poe.say(lines[nextState] || lines.perch, {
+      duration: 99,
+      state: nextState,
+      speaker: `POE • ${nextState.toUpperCase()}`,
+      entryId: 'bibliotheque_legendes',
+      preserveLock: true,
+    });
+    this.finale.debugToast = {
+      text: `DEBUG POE : ÉTAT ${nextState.toUpperCase()} [K: SUIVANT • P: CARNET]`,
+      timer: 3.5,
+    };
+    return this.poe.getSnapshot();
   }
 
   async init() {
@@ -231,27 +339,34 @@ class MulhouseGame {
     this.syncCanvasViewport();
     this.loop.start();
 
-    // Raccourcis debug URL : ?debug=hdv | temple | bob | boss | dropoff | grandrue | meio
+    // Raccourcis debug URL : ?debug=poe | hdv | temple | bob | boss | dropoff | grandrue | meio | lore
     const params = new URLSearchParams(window.location.search);
     const dbg = params.get('debug');
     if (
+      dbg === 'poe' ||
       dbg === 'hdv' ||
       dbg === 'temple' ||
       dbg === 'bob' ||
       dbg === 'boss' ||
       dbg === 'dropoff' ||
       dbg === 'grandrue' ||
-      dbg === 'meio'
+      dbg === 'meio' ||
+      dbg === 'lore'
     ) {
       this.startMission(0, false);
       this.fleeingCrowd.clear();
-      this.finale.warpToStage(dbg, this);
+      if (dbg === 'poe') {
+        this._enterPoeDebugDemo();
+      } else {
+        this.finale.warpToStage(dbg, this);
+      }
     }
   }
 
   returnToSelect() {
     this.carnet.open = false;
     this.chapterTransition = null;
+    this.poe.reset();
     this.mode = 'select';
     requestAnimationFrame(() => this.syncCanvasViewport());
   }
@@ -279,6 +394,7 @@ class MulhouseGame {
     this.stormZones = [];
     this.collectibles = [];
     this.particles.clear();
+    this.poe.reset();
     this.fleeingCrowd.spawnOpeningPanic(this.level.groundY);
     this.activeArena = null;
     this.carnet.open = false;
@@ -378,6 +494,19 @@ class MulhouseGame {
 
   _handleDebugWarpShortcuts() {
     const jp = this.input.justPressed;
+    if (jp.has('KeyJ') || jp.has('F4')) {
+      if (this.mode !== 'playing') {
+        this.startMission(this.player.activeIndex || 0, false);
+      }
+      this.fleeingCrowd.clear();
+      this._enterPoeDebugDemo();
+      return true;
+    }
+    if (jp.has('KeyK') && this.mode === 'playing' && this.poe.visible) {
+      this._debugPoeAction('cycle');
+      return true;
+    }
+
     let stageId = null;
     if (jp.has('Digit7') || jp.has('F7')) stageId = 'hdv';
     else if (jp.has('Digit8') || jp.has('F8')) stageId = 'temple';
@@ -386,6 +515,7 @@ class MulhouseGame {
     else if (jp.has('KeyU') || jp.has('F1')) stageId = 'dropoff';
     else if (jp.has('KeyI') || jp.has('F2')) stageId = 'grandrue';
     else if (jp.has('KeyO') || jp.has('F3')) stageId = 'meio';
+    else if (jp.has('KeyL') || jp.has('F5')) stageId = 'lore';
     if (!stageId) return false;
 
     if (this.mode !== 'playing') {
@@ -493,9 +623,10 @@ class MulhouseGame {
       return;
     }
 
-    // Séquence de fin Acte 1A (3 temps continus : Ancrage HDV -> Panorama Temple -> Envol Bob)
+    // Séquence de fin Acte 1A (3 temps continus : Ancrage HDV -> Panorama Temple -> Envol Bob -> Meio)
     const finalePaused = this.finale ? this.finale.update(dt, this) : false;
     if (finalePaused) {
+      this.poe.update(dt, null);
       this.particles.update(dt);
       this.hud.update(dt);
       this.flashInfo.update(dt);
@@ -542,6 +673,7 @@ class MulhouseGame {
     this.collectibles = this.collectibles.filter((c) => c.alive);
 
     this.fleeingCrowd.update(dt, this);
+    this.poe.update(dt, this);
     this.particles.update(dt);
     this.hud.update(dt);
     this.flashInfo.update(dt);
@@ -649,11 +781,15 @@ class MulhouseGame {
     if (this.finale?.renderWorldOverlay) {
       this.finale.renderWorldOverlay(ctx, this);
     }
+    this.poe.renderWorld(ctx, this.assets, this.camera);
 
     ctx.restore();
 
-    // 3. Parallaxe Plan 3 (premier plan 1.15x, masqué pendant l'ascension verticale & sommet 97 m)
-    if (!this.finale || !this.finale.isVerticalBackdropActive || !this.finale.isVerticalBackdropActive()) {
+    // 3. Parallaxe Plan 3 (premier plan 1.15x, masqué pendant l'ascension verticale, sommet 97 m & LORE_STAGE)
+    if (
+      (!this.finale || !this.finale.isVerticalBackdropActive || !this.finale.isVerticalBackdropActive()) &&
+      !this.finale?.meio?.isLoreStageActive?.()
+    ) {
       renderForegroundParallax(ctx, this.camera, this.level, this.assets);
     }
 
@@ -665,16 +801,17 @@ class MulhouseGame {
     }
     this.fleeingCrowd.renderIntroBanner(ctx, this.viewW);
 
-    // 4. HUD Arcade (masqué sur l'écran plein cadre de transition de chapitre ; Flash Info supprimé)
+    // 4. HUD Arcade & Poe HUD (masqués sur l'écran plein cadre de transition de chapitre)
     if (!inChapterTransition) {
       this.hud.render(ctx, this);
+      this.poe.renderHud(ctx, this.assets, this.viewW, this.viewH);
     }
 
     // 5. Carnet de Mulhouse (si ouvert)
     if (this.carnet.open) {
       ctx.fillStyle = 'rgba(8, 6, 18, 0.72)';
       ctx.fillRect(0, 0, this.viewW, this.viewH);
-      this._renderUiScaled((c) => this.carnet.render(c));
+      this._renderUiScaled((c) => this.carnet.render(c, this.assets));
     }
 
     if (this.mode === 'victory') {

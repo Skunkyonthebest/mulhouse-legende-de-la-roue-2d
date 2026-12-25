@@ -2,49 +2,71 @@
   {
     "id": "roue_mulhouse",
     "mission": 1,
+    "narrator": "poe",
     "title": "La Roue de Mulhouse",
     "subtitle": "Emblème de la cité depuis le Moyen Âge",
+    "poeLine": "Croa ! Huit aubes rouges, pas une de moins : la Roue de Mulhouse tourne depuis le XIIIe siècle !",
     "schnoukiNote": "Rapport Ciboulo #01 : « Disque rouge à 8 rayons probablement destiné à piloter une soucoupe de compétition. À voler d'urgence pour notre Musée Galactique ! »",
     "history": "La roue rouge à huit aubes symbolise les anciens moulins à eau qui bordaient la ville de Mulhouse dès le XIIIe siècle. Elle figure toujours au centre du blason officiel de la ville et sur la façade de l'Hôtel de Ville."
   },
   {
     "id": "hotel_de_ville",
     "mission": 1,
+    "narrator": "poe",
     "title": "L'Hôtel de Ville (1552)",
     "subtitle": "Joyau Renaissance peint en trompe-l'œil",
+    "poeLine": "Croa ! Ne te fie pas aux balcons peints de 1552 : seuls mes perchoirs en pierre sont bien réels !",
     "schnoukiNote": "Rapport Ciboulo #02 : « Bâtiment rose très suspect recouvert de faux balcons peints. Nos scouts s'y sont cogné le casque quatre fois ce matin. »",
     "history": "Reconstruit en 1552 dans un style Renaissance rhénane, l'Hôtel de Ville de Mulhouse se distingue par son double escalier extérieur, son toit à pignons et ses fresques allégoriques en trompe-l'œil de couleur rose saumon."
   },
   {
     "id": "fontaine_hallebardier",
     "mission": 1,
+    "narrator": "poe",
     "title": "Fontaine du Hallebardier",
     "subtitle": "Gardienne de la Place de la Réunion",
+    "poeLine": "Croa ! Le Hallebardier veille sur la place depuis des siècles... et il n'aime guère les soucoupes.",
     "schnoukiNote": "Rapport Ciboulo #03 : « Un minuscule soldat en pierre garde ce bassin d'eau gazeuse depuis des siècles. Il refuse catégoriquement de rendre son arme. »",
     "history": "Installée sur la Place de la Réunion, la fontaine du Hallebardier rend hommage au soldat municipal chargé jadis de veiller sur l'ordre public et la sécurité de la République indépendante de Mulhouse."
   },
   {
     "id": "temple_saint_etienne",
     "mission": 1,
+    "narrator": "poe",
     "title": "Temple Saint-Étienne",
     "subtitle": "Plus haut clocher protestant de France",
+    "poeLine": "Croa ! 97 mètres jusqu'à la flèche ! Même moi, j'apprécie quand Bob fait l'ascension.",
     "schnoukiNote": "Rapport Ciboulo #04 : « Antenne géante pointant vers notre orbite ! L'Amiral craint qu'elle ne capte notre émission préférée, Galaxie Cuisine. »",
     "history": "Édifié entre 1859 et 1866 en style néogothique, le Temple Saint-Étienne domine la skyline mulhousienne avec sa flèche de 97 mètres. Il abrite de remarquables vitraux médiévaux issus de l'ancien édifice du XIVe siècle."
   },
   {
     "id": "bretzel_alsacien",
     "mission": 1,
+    "narrator": "poe",
     "title": "Le Bretzel Mulhousien",
     "subtitle": "Torsade sacrée & carburant félin",
+    "poeLine": "Croa ! Cinq plats alsaciens d'affilée et vos moustaches crépitent en mode Trop-Plein !",
     "schnoukiNote": "Rapport Ciboulo #05 : « Arme de destruction massive au gros sel ! Un seul rayon de ce four portable transforme nos meilleurs agents en apéritif tiède. »",
     "history": "Symbole gourmand d'Alsace, le bretzel se reconnaît à sa pâte dorée par bain bicarbonaté et ses grains de gros sel. À Mulhouse, il accompagne marchés, fêtes populaires et, selon la légende, redonne des forces aux chats héros."
   },
   {
+    "id": "bibliotheque_legendes",
+    "mission": 1,
+    "narrator": "poe",
+    "title": "Bibliothèque Grand'Rue",
+    "subtitle": "Sanctuaire des Légendes d'Alsace",
+    "poeLine": "Croa ! Sans carte de lecteur ni marque-page, personne n'emprunte « Les Légendes d'Alsace » !",
+    "schnoukiNote": "Rapport Meio #06 : « Grimoire ancien renfermant dragons, sorcières et géants des Vosges. Saisie prioritaire pour le Musée Galactique ! »",
+    "history": "Nichée au cœur de la Grand'Rue de Mulhouse, la bibliothèque conserve récits populaires, chroniques rhénanes et contes des « Légendes d'Alsace ». Selon Poe, chaque page ouverte est une porte vivante sur la mémoire alsacienne."
+  },
+  {
     "id": "tram_jaune",
     "mission": 3,
+    "narrator": "poe",
     "title": "Le Tramway Jaune (Soléa)",
     "subtitle": "Colonne vertébrale de la Porte Jeune",
-    "schnoukiNote": "Rapport Klepto #06 : « Chenille métallique jaune très rapide. Parfaite pour être convertie en mécha volant lance-roquettes ! »",
+    "poeLine": "Croa ! Le tramway jaune file droit vers la Porte Jeune — attention aux caténaires !",
+    "schnoukiNote": "Rapport Klepto #07 : « Chenille métallique jaune très rapide. Parfaite pour être convertie en mécha volant lance-roquettes ! »",
     "history": "Réintroduit en 2006 à Mulhouse, le tramway dessiné avec le plasticien Daniel Buren est immédiatement reconnaissable à sa livrée jaune vif et relie les quartiers historiques de la Porte Jeune à la périphérie."
   }
 ]

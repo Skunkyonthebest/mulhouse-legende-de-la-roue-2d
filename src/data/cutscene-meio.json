@@ -1,0 +1,156 @@
+{
+  "id": "meio-bibliotheque-long",
+  "title": "Bibliothèque Grand'Rue — L'Embuscade de Meio",
+  "skippable": true,
+  "skipLabel": "[ENTRÉE / ESPACE / TAP] PASSER LA SCÈNE",
+  "staging": {
+    "lockX": 8160,
+    "triggerX": 8248,
+    "catStandX": 8262,
+    "meioStartX": 8612,
+    "meioStandX": 8468,
+    "poePerchX": 8382,
+    "poePerchY": 148
+  },
+  "steps": [
+    {
+      "id": "walk_in",
+      "phase": "WALK",
+      "meioAnim": "walk",
+      "poeState": "alert",
+      "duration": 1.7,
+      "speaker": "MEIO",
+      "speakerColor": "#ff80ab",
+      "lines": [
+        "Halte-là, petits chats de Mulhouse…",
+        "La Bibliothèque Grand'Rue est désormais sous mon contrôle !"
+      ]
+    },
+    {
+      "id": "meio_intro",
+      "phase": "IDLE",
+      "meioAnim": "idle",
+      "poeState": "alert",
+      "duration": 2.4,
+      "speaker": "MEIO",
+      "speakerColor": "#ff80ab",
+      "lines": [
+        "Je suis Meio, sorcier des Schnoukis !",
+        "Les secrets de cette ville m'appartiennent !"
+      ]
+    },
+    {
+      "id": "poe_card_quips",
+      "phase": "IDLE",
+      "meioAnim": "idle",
+      "poeState": "croak",
+      "poeBubble": "Croa ! Sans carte de lecteur ni marque-page, tu ne sors pas d'ici !",
+      "duration": 2.7,
+      "speaker": "POE",
+      "speakerColor": "#80deea",
+      "lines": [
+        "Croa ! Minute, sorcier de pacotille !",
+        "Tu n'as ni carte de lecteur, ni marque-page réglementaire !"
+      ]
+    },
+    {
+      "id": "grab_book_steal",
+      "phase": "GRAB_BOOK",
+      "meioAnim": "grab_book",
+      "poeState": "alert",
+      "duration": 2.8,
+      "speaker": "MEIO",
+      "speakerColor": "#ffca28",
+      "lines": [
+        "Trop tard, corbeau ! J'ai volé « Les Légendes d'Alsace »",
+        "pour le grand Musée Galactique des Schnoukis !"
+      ]
+    },
+    {
+      "id": "skunk_protest",
+      "phase": "GRAB_BOOK",
+      "meioAnim": "grab_book",
+      "poeState": "alert",
+      "duration": 2.2,
+      "speaker": "SKUNK",
+      "speakerColor": "#ffcc80",
+      "lines": [
+        "Pas touche au livre !",
+        "Rends-nous « Les Légendes d'Alsace », tout de suite !"
+      ]
+    },
+    {
+      "id": "cast_spell_ink",
+      "phase": "CAST_SPELL",
+      "meioAnim": "cast_spell",
+      "poeState": "flap",
+      "duration": 3.0,
+      "speaker": "MEIO",
+      "speakerColor": "#e040fb",
+      "flashInfo": "FLASH INFO : MEIO LANCE UN SORT D'ENCRE ! SKUNK, COCO ET POPPY PLONGENT DANS LES LÉGENDES D'ALSACE !",
+      "lines": [
+        "Puisque vous aimez tant les histoires…",
+        "Que l'encre des Légendes d'Alsace vous engloutisse !"
+      ]
+    }
+  ],
+  "bookDive": {
+    "duration": 1.45,
+    "title": "PLONGÉE DANS LE GRIMOIRE",
+    "subtitle": "SKUNK, COCO ET POPPY ASPIRÉS DANS « LES LÉGENDES D'ALSACE »"
+  },
+  "loreStages": [
+    {
+      "id": "legende_dragon_doller",
+      "order": 1,
+      "title": "LÉGENDE I — LE DRAGON DE LA DOLLER",
+      "zone": "Vallée de la Doller • Pages 12–28",
+      "skyTop": "#1b1038",
+      "skyMid": "#5b245f",
+      "skyHorizon": "#d96c4c",
+      "groundColor": "#3e3144",
+      "paveHighlight": "#7d6884",
+      "accent": "#ffca28",
+      "poeIntro": "Croa ! Première page du grimoire : la Vallée de la Doller et son dragon ancien !"
+    },
+    {
+      "id": "legende_sorcieres_bollenberg",
+      "order": 2,
+      "title": "LÉGENDE II — LES SORCIÈRES DU BOLLENBERG",
+      "zone": "Colline du Bollenberg • Pages 44–61",
+      "skyTop": "#120c2b",
+      "skyMid": "#3a1f5c",
+      "skyHorizon": "#8e3a73",
+      "groundColor": "#2f273c",
+      "paveHighlight": "#6c5b82",
+      "accent": "#ce93d8",
+      "poeIntro": "Croa ! Sous la lune du Bollenberg, les lanternes dansent toutes seules !"
+    },
+    {
+      "id": "legende_geant_nideck",
+      "order": 3,
+      "title": "LÉGENDE III — LE GÉANT DU NIDECK",
+      "zone": "Cascade & Château du Nideck • Pages 78–95",
+      "skyTop": "#0e1d36",
+      "skyMid": "#254e6b",
+      "skyHorizon": "#73a99c",
+      "groundColor": "#32393d",
+      "paveHighlight": "#677c82",
+      "accent": "#80deea",
+      "poeIntro": "Croa ! Gare aux bottes de sept lieues près de la cascade du Nideck !"
+    },
+    {
+      "id": "legende_dame_hohlandsbourg",
+      "order": 4,
+      "title": "LÉGENDE IV — LE HOHLANDSBOURG",
+      "zone": "Forteresse des Vosges • Pages 112–134",
+      "skyTop": "#1a0b24",
+      "skyMid": "#521b3f",
+      "skyHorizon": "#c75d47",
+      "groundColor": "#3c2b36",
+      "paveHighlight": "#856272",
+      "accent": "#ffab91",
+      "poeIntro": "Croa ! Dernier chapitre du grimoire : reprenez la reliure à Meio au sommet !"
+    }
+  ]
+}

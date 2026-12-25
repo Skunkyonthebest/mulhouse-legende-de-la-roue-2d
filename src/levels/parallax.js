@@ -175,6 +175,8 @@ export function renderPlayableStreet(ctx, camera, level, assets, finale = null) 
     if (finale && finale.isVerticalBackdropActive && finale.isVerticalBackdropActive()) {
       const lockX = finale.cfg?.ascentBobTimeBoss?.lockX ?? 4800;
       renderTempleAscentBackdrop(ctx, lockX, finale, assets);
+    } else if (finale?.meio?.isLoreStageActive?.()) {
+      finale.meio.renderLoreBackdrop(ctx, camera, level, assets);
     } else {
       for (const seg of level.segments) {
         if (excludedIds && excludedIds.includes(seg.id)) continue;
@@ -207,13 +209,15 @@ export function renderPlayableStreet(ctx, camera, level, assets, finale = null) 
     }
 
     // --- COUCHE 3 : Props patrimoniaux (propsSlots) liés à chaque tableau ---
-    for (const seg of level.segments) {
-      if (excludedIds && excludedIds.includes(seg.id)) continue;
-      if (!seg.propsSlots || seg.propsSlots.length === 0) continue;
-      const segRight = seg.worldX + seg.width;
-      if (segRight < viewLeft || seg.worldX > viewRight) continue;
-      for (const slot of seg.propsSlots) {
-        renderPatrimoinePropSlot(ctx, slot, seg.worldX, level.groundY);
+    if (!finale?.meio?.isLoreStageActive?.()) {
+      for (const seg of level.segments) {
+        if (excludedIds && excludedIds.includes(seg.id)) continue;
+        if (!seg.propsSlots || seg.propsSlots.length === 0) continue;
+        const segRight = seg.worldX + seg.width;
+        if (segRight < viewLeft || seg.worldX > viewRight) continue;
+        for (const slot of seg.propsSlots) {
+          renderPatrimoinePropSlot(ctx, slot, seg.worldX, level.groundY);
+        }
       }
     }
   } else {
