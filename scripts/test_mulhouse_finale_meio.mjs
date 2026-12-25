@@ -1,0 +1,207 @@
+#!/usr/bin/env node
+/**
+ * Test automatisé de la séquence finale de Mulhouse (Acte 1A) en 3 temps :
+ * 1. Dépose du chat actif par Bob après la défaite d'Amiral Ciboulo (floorY, invincibilité courte, CITY_HORIZONTAL, départ propre de Bob).
+ * 2. Traversée continue TAB-12 (Place Guillaume Tell) -> TAB-18 (Bibliothèque Grand'Rue) avec floorY aligné et rythme arcade.
+ * 3. Scène finale Meio devant la Bibliothèque : DESCEND -> HOVER -> GRIMOIRE_OPEN -> SPELL_CAST -> CHAPTER_TRANSITION (nextChapter: 'legendes-alsace', zéro startTravel).
+ * 4. Raccourcis debug directs ('dropoff', 'grandrue', 'meio').
+ */
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createLevel1Reunion, FinaleAct1AController, MEIO_STATES } from '../src/levels/level1-reunion.js';
+import { CatController } from '../src/player/catController.js';
+import { Camera2D } from '../src/core/camera2d.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+
+function createMockGame(level, startCatIndex = 1) {
+  const player = new CatController(startCatIndex); // Teste avec Poppy (index 1) pour vérifier la préservation du chat actif !
+  const camera = new Camera2D(level.width);
+  const flashMessages = [];
+
+  return {
+    level,
+    player,
+    bob: level.createBob(),
+    camera,
+    enemies: [],
+    destructibles: [],
+    hostages: [],
+    projectiles: [],
+    enemyProjectiles: [],
+    stormZones: [],
+    collectibles: [],
+    boss: null,
+    activeArena: null,
+    chapterTransition: null,
+    mode: 'playing',
+    score: 1200,
+    carnet: { open: false, getUnlockedCount: () => 4, entries: new Array(6) },
+    flashMessages,
+    startTravelCalled: false,
+    startTravel() {
+      this.startTravelCalled = true;
+    },
+    loop: { triggerHitStop() {} },
+    hud: { triggerGoArrow() {} },
+    flashInfo: {
+      setUrgentMessage(msg) {
+        flashMessages.push(msg);
+      },
+    },
+    unlockPatrimoine() {},
+    audio: {
+      playGo() {},
+      playFatMode() {},
+      playFlame() {},
+      playMeteor() {},
+      playPickup() {},
+      playBossAlert() {},
+      playHit() {},
+      playExplosion() {},
+      playHurt() {},
+      playSwitch() {},
+      playSuper() {},
+    },
+    particles: {
+      spawnShockwave() {},
+      spawnHitSparks() {},
+      spawnBigBanner() {},
+      spawnFloatingText() {},
+      spawnExplosion() {},
+      spawnLandingDust() {},
+      spawnPawDust() {},
+    },
+  };
+}
+
+// ── 1. Manifeste segments TAB-12..TAB-18 & 3 planches Meio présentes ──────────
+{
+  const level = createLevel1Reunion();
+  assert.equal(level.width, 8640, 'Largeur totale attendue 8640 px (TAB-01..TAB-18)');
+  const newIds = ['TAB-12', 'TAB-13', 'TAB-14', 'TAB-15', 'TAB-16', 'TAB-17', 'TAB-18'];
+  newIds.forEach((id, idx) => {
+    const seg = level.segments.find((s) => s.id === id);
+    assert.ok(seg, `Segment ${id} manquant dans mulhouse-segments.json`);
+    assert.equal(seg.worldX, 5280 + idx * 480, `worldX consécutif incorrect sur ${id}`);
+    assert.equal(seg.width, 480);
+    assert.equal(seg.height, 270);
+    assert.equal(seg.floorY, 236);
+    const fullPath = path.join(ROOT, 'public/assets/sprites/mulhouse', seg.file);
+    assert.ok(fs.existsSync(fullPath), `PNG manquant : ${fullPath}`);
+  });
+
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'public/assets/sprites/manifest.json'), 'utf8')
+  );
+  for (const key of ['meio_hover', 'meio_grimoire_open', 'meio_cast_spell']) {
+    assert.ok(manifest[key], `Sprite Meio "${key}" manquant dans manifest.json`);
+    const p = path.join(ROOT, 'public', manifest[key].src);
+    assert.ok(fs.existsSync(p), `PNG Meio manquant : ${p}`);
+  }
+  console.log('✓ 1. Segments TAB-12..TAB-18 (5280..8640 px, floorY=236) & 3 planches Meio vérifiés');
+}
+
+// ── 2. Boss vaincu -> Dépose par Bob -> CITY_HORIZONTAL & départ propre de Bob ─
+{
+  const level = createLevel1Reunion();
+  const game = createMockGame(level, 1); // Poppy actif
+  const finale = new FinaleAct1AController(level);
+  game.finale = finale;
+
+  // Lance le boss au sommet puis le vainc
+  finale.warpToStage('boss', game);
+  assert.ok(game.boss && game.boss.isTimeBoss);
+  game.boss.takeDamage(5000, game);
+  assert.equal(game.boss.dying, true);
+  for (let i = 0; i < 60; i++) {
+    if (game.boss && game.boss.alive) game.boss.update(0.05, game);
+  }
+
+  assert.equal(finale.phase, 'bob_dropoff', 'La victoire sur le Time Boss doit lancer bob_dropoff (et non victory)');
+  assert.equal(game.mode, 'playing', 'Le jeu doit continuer en mode playing après le Boss');
+  assert.equal(game.player.activeIndex, 1, 'Le chat actif (Poppy) doit être conservé sur Bob');
+  assert.equal(game.bob.verticalMode, false, 'Bob repasse en vue horizontale pour la dépose');
+  assert.ok(game.enemies.length >= 6 && game.destructibles.length >= 5, 'Le tronçon Place Guillaume Tell -> Grand’Rue doit être peuplé');
+
+  // Déroule la descente de dépose (~1.15 s)
+  for (let i = 0; i < 30; i++) finale.update(0.05, game);
+  assert.equal(finale.phase, 'grand_rue_crossing', 'Après la dépose, la phase doit passer en grand_rue_crossing jouable');
+  assert.equal(finale.cityMode, 'CITY_HORIZONTAL', 'Le mode horizontal CITY_HORIZONTAL doit être actif');
+  assert.equal(finale.isBlockingGameplay(), false, 'Le joueur doit reprendre immédiatement le contrôle normal');
+  assert.equal(game.bob.mounted, false, 'Bob doit avoir déposé le chat');
+  assert.equal(game.bob.leaving, true, 'Bob doit s’envoler hors de l’écran après la dépose');
+  assert.equal(game.player.y + game.player.h, level.groundY, 'Le chat doit être posé exactement sur floorY');
+  assert.ok(game.player.invulnTimer >= 1.5, 'Le chat doit recevoir une courte invincibilité à la dépose');
+  assert.equal(game.camera.locked, false, 'La caméra doit être déverrouillée sur 5280..8640');
+
+  // Bob quitte proprement l'écran sans jamais ré-embarquer le chat
+  for (let i = 0; i < 80; i++) game.bob.updateParked(0.05, game);
+  assert.equal(game.bob.alive, false, 'Bob doit quitter l’écran proprement');
+  console.log('✓ 2. Boss vaincu -> Dépose par Bob (floorY, invuln, CITY_HORIZONTAL, départ propre) OK');
+}
+
+// ── 3. Seuil Bibliothèque Grand'Rue -> Meio 5 états -> legendes-alsace ────────
+{
+  const level = createLevel1Reunion();
+  const game = createMockGame(level, 2); // Coco actif
+  const finale = new FinaleAct1AController(level);
+  game.finale = finale;
+
+  finale.warpToStage('grandrue', game);
+  assert.equal(finale.phase, 'grand_rue_crossing');
+
+  // Avance jusqu'au seuil de la Bibliothèque Grand'Rue (TAB-18)
+  game.player.x = 8260;
+  const blocked = finale.update(0.05, game);
+  assert.equal(blocked, true);
+  assert.equal(finale.phase, 'meio_finale');
+  assert.equal(finale.meio.state, MEIO_STATES.DESCEND);
+
+  const visited = new Set([finale.meio.state]);
+  for (let i = 0; i < 220; i++) {
+    finale.update(0.05, game);
+    visited.add(finale.meio.state);
+    if (finale.meio.state === MEIO_STATES.CHAPTER_TRANSITION) break;
+  }
+
+  for (const st of [
+    MEIO_STATES.DESCEND,
+    MEIO_STATES.HOVER,
+    MEIO_STATES.GRIMOIRE_OPEN,
+    MEIO_STATES.SPELL_CAST,
+    MEIO_STATES.CHAPTER_TRANSITION,
+  ]) {
+    assert.ok(visited.has(st), `État Meio manquant : ${st}`);
+  }
+  assert.equal(game.chapterTransition?.active, true, 'La transition de chapitre doit être active');
+  assert.equal(game.chapterTransition?.nextChapter, 'legendes-alsace', "nextChapter doit valoir 'legendes-alsace'");
+  assert.equal(game.startTravelCalled, false, 'Aucune logique de voyage inter-ville (startTravel) ne doit être appelée');
+  console.log("✓ 3. Meio (DESCEND -> HOVER -> GRIMOIRE_OPEN -> SPELL_CAST -> CHAPTER_TRANSITION 'legendes-alsace', zéro startTravel) OK");
+}
+
+// ── 4. Raccourcis debug directs (dropoff / grandrue / meio) ───────────────────
+{
+  const level = createLevel1Reunion();
+  const game = createMockGame(level, 0);
+  const finale = new FinaleAct1AController(level);
+  game.finale = finale;
+
+  assert.equal(finale.warpToStage('dropoff', game), true);
+  assert.equal(finale.phase, 'bob_dropoff');
+
+  assert.equal(finale.warpToStage('grandrue', game), true);
+  assert.equal(finale.phase, 'grand_rue_crossing');
+  assert.equal(game.camera.minX, 5280);
+
+  assert.equal(finale.warpToStage('meio', game), true);
+  assert.equal(finale.phase, 'meio_finale');
+  assert.equal(finale.meio.state, MEIO_STATES.DESCEND);
+  console.log('✓ 4. Raccourcis debug directs (dropoff / grandrue / meio) OK');
+}
+
+console.log('\n🎉 TOUS LES TESTS FINALE MULHOUSE (BOB DROP-OFF + GRAND’RUE + MEIO) ONT RÉUSSI !');

@@ -8,6 +8,8 @@
 import { VIEW_W, VIEW_H } from '../core/camera2d.js';
 import { Schnouki } from '../entities/schnouki.js';
 import { AmiralCiboulo } from '../entities/bosses.js';
+import { DestructibleCrate, ExplosiveBarrel } from '../entities/destructible.js';
+import { MeioEntranceController, MEIO_STATES } from '../entities/meioEntrance.js';
 import { BobMount } from '../player/bobMount.js';
 
 /**
@@ -381,8 +383,9 @@ export class FinaleAct1AController {
   }
 
   reset() {
-    // 'street' | 'hdv_anchor' | 'temple_crossing' | 'temple_panorama' | 'bob_takeoff' | 'bob_ascent' | 'time_boss'
+    // 'street' | 'hdv_anchor' | 'temple_crossing' | 'temple_panorama' | 'bob_takeoff' | 'bob_ascent' | 'time_boss' | 'bob_dropoff' | 'grand_rue_crossing' | 'meio_finale'
     this.phase = 'street';
+    this.cityMode = 'CITY_HORIZONTAL';
     this.animTime = 0;
     this.hdvEntered = false;
     this.templeThresholdCrossed = false;
@@ -398,12 +401,21 @@ export class FinaleAct1AController {
     this.spawnedWaves = new Set();
     this.ascentStart = { x: 0, y: 0, camX: 0 };
     this.timeBossSpawned = false;
+    this.dropoffTimer = 0;
+    this.dropoffStart = { x: 5235, y: -38 };
+    this.grandRuePopulated = false;
+    this.meio = new MeioEntranceController(this.cfg?.meioLibraryFinale || {});
     this.debugToast = { text: '', timer: 0 };
   }
 
-  /** Indique si la phase bloque temporairement le contrôle joueur (panorama skippable ou 1 s de décollage) */
+  /** Indique si la phase bloque temporairement le contrôle joueur */
   isBlockingGameplay() {
-    return this.phase === 'temple_panorama' || this.phase === 'bob_takeoff';
+    return (
+      this.phase === 'temple_panorama' ||
+      this.phase === 'bob_takeoff' ||
+      this.phase === 'bob_dropoff' ||
+      this.phase === 'meio_finale'
+    );
   }
 
   isVerticalBackdropActive() {
@@ -420,9 +432,7 @@ export class FinaleAct1AController {
   }
 
   /**
-   * Met à jour les 4 temps continus de la séquence de fin.
-   * Retourne `true` uniquement pendant les courtes transitions bloquantes (`temple_panorama` ou `bob_takeoff`).
-   * Pendant `bob_ascent`, retourne `false` : le joueur pilote librement Bob façon Dragon Spirit !
+   * Met à jour les phases continues de la séquence de fin (Hôtel de Ville -> Temple -> Ascension -> Boss -> Dépose Bob -> Grand'Rue -> Meio).
    */
   update(dt, game) {
     this.animTime += dt;
@@ -434,7 +444,21 @@ export class FinaleAct1AController {
     const hdv = this.cfg.anchorHotelDeVille;
     const temple = this.cfg.transitionTemple;
     const bobCfg = this.cfg.ascentBobTimeBoss;
+    const dropCfg = this.cfg.bobDropOff;
+    const meioCfg = this.cfg.meioLibraryFinale;
     const focus = game.bob && game.bob.mounted ? game.bob : game.player;
+
+    // Avant la victoire sur le Boss, borner la caméra à la fin de TAB-11 (5280) pour ne jamais révéler TAB-12 trop tôt
+    if (
+      this.phase === 'street' ||
+      this.phase === 'hdv_anchor' ||
+      this.phase === 'temple_crossing' ||
+      this.phase === 'temple_panorama'
+    ) {
+      if (game.camera && game.camera.levelWidth > 5280) {
+        game.camera.levelWidth = 5280;
+      }
+    }
 
     // --- TEMPS 2 (actif) : Pause panoramique skippable sur TAB-11 (Fontaine & Manège) ---
     if (this.phase === 'temple_panorama') {
@@ -497,7 +521,7 @@ export class FinaleAct1AController {
       return true;
     }
 
-    // --- TEMPS 3b (ACTIF & JOUABLE, ~18 s) : Ascension verticale Dragon Spirit (0 m -> 97 m) ---
+    // --- TEMPS 3b (ACTIF & JOUABLE) : Ascension verticale Dragon Spirit (0 m -> 97 m) ---
     if (this.phase === 'bob_ascent') {
       const dur = bobCfg.ascentDuration || 18.0;
       const maxAlt = bobCfg.altitudeMaxMeters || 97;
@@ -510,7 +534,6 @@ export class FinaleAct1AController {
         game.camera.lockAt(bobCfg.lockX);
       }
 
-      // Déclenchement des 4 vagues d'OVNI Schnoukis en formation
       const waves = bobCfg.verticalWaves || [];
       for (let i = 0; i < waves.length; i++) {
         const wv = waves[i];
@@ -523,13 +546,78 @@ export class FinaleAct1AController {
       if (this.ascentProgress >= 1) {
         this._arriveAtTimeBoss(game);
       }
-      // Retourne false : Bob, tirs, orbes et ennemis restent 100 % jouables !
       return false;
     }
 
     // --- TEMPS 4 (ACTIF) : Sommet 97 m — Boss Amiral Ciboulo ---
     if (this.phase === 'time_boss') {
       return false;
+    }
+
+    // --- TEMPS 5 (ACTIF, ~1.15 s) : Dépose du chat par Bob sur Place Guillaume Tell (TAB-12) ---
+    if (this.phase === 'bob_dropoff' && dropCfg) {
+      const dur = dropCfg.descendDuration || 1.15;
+      this.dropoffTimer += dt;
+      const raw = Math.min(1, this.dropoffTimer / dur);
+      const eased = 1 - Math.pow(1 - raw, 3);
+
+      const targetBobX = dropCfg.dropTargetX || 5376;
+      const targetBobY = this.level.groundY - (game.bob ? game.bob.h : 46);
+
+      if (game.bob) {
+        game.bob.age += dt;
+        game.bob.verticalMode = false;
+        game.bob.facing = 1;
+        game.bob.x = this.dropoffStart.x + (targetBobX - this.dropoffStart.x) * eased;
+        game.bob.y = this.dropoffStart.y + (targetBobY - this.dropoffStart.y) * eased;
+
+        game.player.x = game.bob.x + game.bob.w / 2 - game.player.w / 2;
+        game.player.y = game.bob.y + 4;
+        game.player.vx = 0;
+        game.player.vy = 0;
+        game.player.facing = 1;
+      }
+
+      if (game.player?.animator?.update) {
+        const cfg = game.player.getActiveConfig?.();
+        game.player.animator.update(
+          dt,
+          { catId: cfg?.id || 'skunk', onGround: false, vx: 0, vy: 0 },
+          game.assets
+        );
+      }
+
+      if (raw >= 1) {
+        this._completeBobDropOff(game);
+      }
+      return true;
+    }
+
+    // --- TEMPS 6 (JOUABLE, CITY_HORIZONTAL) : Place Guillaume Tell -> Rue Alfred Engel -> Grand'Rue -> Bibliothèque ---
+    if (this.phase === 'grand_rue_crossing') {
+      const px = game.player.x;
+      if (px < 5760) {
+        this.level.title = 'PLACE GUILLAUME TELL';
+      } else if (px < 7200) {
+        this.level.title = '9 RUE ALFRED ENGEL — SQUARE';
+      } else if (px < 8160) {
+        this.level.title = "18-19 GRAND'RUE";
+      } else {
+        this.level.title = "BIBLIOTHÈQUE GRAND'RUE";
+      }
+
+      if (meioCfg && px >= meioCfg.triggerX) {
+        this.phase = 'meio_finale';
+        this.meio.start(game);
+        return true;
+      }
+      return false;
+    }
+
+    // --- TEMPS 7 (CINÉMATIQUE FINALE) : Descente de Meio & Sort d'encre devant la Bibliothèque Grand'Rue ---
+    if (this.phase === 'meio_finale') {
+      this.meio.update(dt, game);
+      return true;
     }
 
     // --- Détection TEMPS 1 : Ancrage Hôtel de Ville & Place de la Réunion (TAB-10, sans le Temple) ---
@@ -772,17 +860,162 @@ export class FinaleAct1AController {
   }
 
   /**
-   * Raccourci debug direct vers chaque étape :
-   * - 'hdv'    [7] : Hôtel de Ville & Place de la Réunion (TAB-10)
-   * - 'temple' [8] : Fontaine du Hallebardier & Manège (TAB-11)
-   * - 'bob'    [9] : Ascension verticale Dragon Spirit du Temple (0 m -> 97 m)
-   * - 'boss'   [0] : Sommet 97 m — Boss Amiral Ciboulo (en scrolling vertical)
+   * 1. DÉPOSE DU CHAT PAR BOB (juste après la victoire sur le Boss « au-dessus du temps ») :
+   * Bob descend sur Place Guillaume Tell (TAB-12) et dépose le chat actif sur floorY.
+   */
+  startBobDropOff(game) {
+    const dropCfg = this.cfg?.bobDropOff || {
+      worldX: 5280,
+      minCameraX: 5280,
+      dropTargetX: 5376,
+      catLandX: 5392,
+      descendDuration: 1.15,
+      catInvulnDuration: 1.7,
+      cityMode: 'CITY_HORIZONTAL',
+    };
+
+    this.hdvEntered = true;
+    this.templeThresholdCrossed = true;
+    this.panoramaTriggered = true;
+    this.ascentTriggered = true;
+    this.timeBossSpawned = true;
+    this.phase = 'bob_dropoff';
+    this.cityMode = dropCfg.cityMode || 'CITY_HORIZONTAL';
+    this.dropoffTimer = 0;
+    this.dropoffStart = { x: dropCfg.worldX - 42, y: -38 };
+    this.level.title = 'PLACE GUILLAUME TELL — DÉPOSE PAR BOB';
+
+    // Nettoie le combat aérien du boss
+    game.boss = null;
+    game.activeArena = null;
+    game.enemies = [];
+    game.enemyProjectiles = [];
+    game.projectiles = [];
+    if (game.stormZones) game.stormZones = [];
+
+    // Ouvre la caméra sur le tronçon Place Guillaume Tell -> Bibliothèque Grand'Rue (5280..8640)
+    game.camera.levelWidth = this.level.width;
+    game.camera.unlock();
+    game.camera.minX = dropCfg.minCameraX || 5280;
+    game.camera.x = dropCfg.worldX || 5280;
+    game.camera.lockAt(dropCfg.worldX || 5280);
+
+    // Conserve le chat actif (Skunk | Poppy | Coco) sur Bob pendant la descente latérale
+    if (!game.bob || !game.bob.alive) {
+      game.bob = new BobMount(this.dropoffStart.x, this.dropoffStart.y);
+    }
+    game.bob.alive = true;
+    game.bob.mounted = true;
+    game.bob.leaving = false;
+    game.bob.verticalMode = false;
+    game.bob.facing = 1;
+    game.bob.x = this.dropoffStart.x;
+    game.bob.y = this.dropoffStart.y;
+
+    game.player.x = game.bob.x + game.bob.w / 2 - game.player.w / 2;
+    game.player.y = game.bob.y + 4;
+    game.player.vx = 0;
+    game.player.vy = 0;
+    game.player.facing = 1;
+
+    // Peuple le parcours Place Guillaume Tell -> 19 Grand'Rue (rythme arcade sans mur bloquant)
+    this._populateGrandRueStretch(game);
+
+    game.flashInfo?.setUrgentMessage?.(
+      "FLASH INFO : COMBAT AÉRIEN TERMINÉ ! BOB RAMÈNE L'ÉQUIPE PLACE GUILLAUME TELL !"
+    );
+  }
+
+  _completeBobDropOff(game) {
+    const dropCfg = this.cfg?.bobDropOff || {
+      worldX: 5280,
+      minCameraX: 5280,
+      catLandX: 5392,
+      catInvulnDuration: 1.7,
+    };
+    const groundY = this.level.groundY || 236;
+
+    // Dépose le chat actif sur la ligne de sol pavé (floorY) + invincibilité courte + départ propre de Bob
+    if (game.bob) {
+      game.bob.dismountAndLeave(game.player, groundY, dropCfg.catInvulnDuration || 1.7);
+    }
+    game.player.x = dropCfg.catLandX || 5392;
+    game.player.y = groundY - game.player.h;
+    game.player.vx = 0;
+    game.player.vy = 0;
+    game.player.onGround = true;
+    game.player.facing = 1;
+    game.player.invulnTimer = Math.max(game.player.invulnTimer || 0, dropCfg.catInvulnDuration || 1.7);
+
+    // Retour immédiat en contrôle horizontal (CITY_HORIZONTAL)
+    this.phase = 'grand_rue_crossing';
+    this.cityMode = 'CITY_HORIZONTAL';
+    this.level.title = 'PLACE GUILLAUME TELL';
+
+    game.camera.levelWidth = this.level.width;
+    game.camera.unlock();
+    game.camera.minX = dropCfg.minCameraX || 5280;
+    game.camera.x = dropCfg.worldX || 5280;
+
+    // Poussière, léger screen shake, son GO! et bandeau Flash Info court
+    game.particles?.spawnLandingDust?.(game.player.x + game.player.w / 2, groundY, 9);
+    game.particles?.spawnShockwave?.(game.player.x + game.player.w / 2, groundY - 8, '#ffca28', 46);
+    game.camera?.shake?.(3.0, 0.24);
+    game.audio?.playGo?.();
+    game.hud?.triggerGoArrow?.(3.2);
+    game.flashInfo?.setUrgentMessage?.(
+      "COMBAT AÉRIEN TERMINÉ ! CAP SUR LA BIBLIOTHÈQUE GRAND'RUE !"
+    );
+  }
+
+  _populateGrandRueStretch(game) {
+    const gy = this.level.groundY || 236;
+    this.grandRuePopulated = true;
+
+    // Caisses & barils destructibles (rythme arcade de Place Guillaume Tell à 19 Grand'Rue)
+    game.destructibles = [
+      new DestructibleCrate(5540, gy - 32, 'weapon_bretzel'),
+      new ExplosiveBarrel(5980, gy - 28),
+      new DestructibleCrate(6390, gy - 32, 'kougelhopf'),
+      new DestructibleCrate(6890, gy - 32, 'weapon_laser'),
+      new ExplosiveBarrel(7390, gy - 28),
+      new DestructibleCrate(7510, gy - 32, 'bretzel'),
+      new DestructibleCrate(7860, gy - 32, 'choucroute'),
+    ];
+
+    // Quelques Schnoukis espacés (sans arène verrouillée bloquante)
+    game.enemies = [
+      new Schnouki('soldat', 5660, gy - 32),
+      new Schnouki('kamikaze', 6090, gy - 32),
+      new Schnouki('volant', 6260, gy - 112),
+      new Schnouki('technicien', 6540, gy - 32),
+      new Schnouki('soldat', 6670, gy - 32),
+      new Schnouki('lourd', 7040, gy - 40),
+      new Schnouki('volant', 7290, gy - 108),
+      new Schnouki('kamikaze', 7580, gy - 32),
+      new Schnouki('soldat', 7920, gy - 32),
+      new Schnouki('technicien', 8040, gy - 32),
+    ];
+  }
+
+  /**
+   * Raccourcis debug directs :
+   * - 'hdv'      [7] : Hôtel de Ville & Place de la Réunion (TAB-10)
+   * - 'temple'   [8] : Fontaine du Hallebardier & Manège (TAB-11)
+   * - 'bob'      [9] : Ascension verticale Dragon Spirit du Temple (0 m -> 97 m)
+   * - 'boss'     [0] : Sommet 97 m — Boss Amiral Ciboulo (scrolling vertical)
+   * - 'dropoff'  [U/F1] : (a) Dépose du chat par Bob sur Place Guillaume Tell (TAB-12)
+   * - 'grandrue' [I/F2] : (b) Traversée Place Guillaume Tell -> Rue Alfred Engel -> Grand'Rue
+   * - 'meio'     [O/F3] : (c) Arrivée et Sort d'encre de Meio devant la Bibliothèque Grand'Rue (TAB-18)
    */
   warpToStage(stageId, game) {
     if (!this.cfg) return false;
     const hdv = this.cfg.anchorHotelDeVille;
     const temple = this.cfg.transitionTemple;
     const bobCfg = this.cfg.ascentBobTimeBoss;
+    const dropCfg = this.cfg.bobDropOff;
+    const grCfg = this.cfg.grandRueCrossing;
+    const meioCfg = this.cfg.meioLibraryFinale;
 
     game.enemies = [];
     game.projectiles = [];
@@ -791,6 +1024,7 @@ export class FinaleAct1AController {
     if (game.stormZones) game.stormZones = [];
     game.boss = null;
     game.activeArena = null;
+    game.chapterTransition = null;
     game.carnet.open = false;
     this.reset();
 
@@ -807,6 +1041,7 @@ export class FinaleAct1AController {
           arena.cleared = true;
         }
       }
+      game.camera.levelWidth = 5280;
       game.bob = new BobMount(bobCfg.ascentTriggerX - 15, this.level.groundY - 46);
       game.player.x = hdv.spawnX;
       game.player.y = this.level.groundY - game.player.h;
@@ -840,6 +1075,7 @@ export class FinaleAct1AController {
           arena.cleared = true;
         }
       }
+      game.camera.levelWidth = 5280;
       game.bob = new BobMount(bobCfg.ascentTriggerX - 15, this.level.groundY - 46);
       game.player.x = temple.spawnX;
       game.player.y = this.level.groundY - game.player.h;
@@ -866,6 +1102,7 @@ export class FinaleAct1AController {
           arena.cleared = true;
         }
       }
+      game.camera.levelWidth = 5280;
       game.bob = new BobMount(bobCfg.ascentTriggerX - 15, this.level.groundY - 46);
       game.player.x = bobCfg.ascentTriggerX;
       game.player.y = this.level.groundY - game.player.h;
@@ -892,6 +1129,7 @@ export class FinaleAct1AController {
           arena.cleared = true;
         }
       }
+      game.camera.levelWidth = 5280;
       game.bob = new BobMount(
         bobCfg.spawnX || bobCfg.lockX + 208,
         bobCfg.bobMountY || 182
@@ -915,11 +1153,96 @@ export class FinaleAct1AController {
       return true;
     }
 
+    if (stageId === 'dropoff' && dropCfg) {
+      for (const arena of this.level.arenas) {
+        arena.started = true;
+        arena.cleared = true;
+      }
+      this.startBobDropOff(game);
+      this.showDebugToast('DEBUG [U] DÉPOSE PAR BOB — PLACE GUILLAUME TELL');
+      return true;
+    }
+
+    if (stageId === 'grandrue' && grCfg) {
+      for (const arena of this.level.arenas) {
+        arena.started = true;
+        arena.cleared = true;
+      }
+      this.hdvEntered = true;
+      this.templeThresholdCrossed = true;
+      this.panoramaTriggered = true;
+      this.ascentTriggered = true;
+      this.timeBossSpawned = true;
+      this.phase = 'grand_rue_crossing';
+      this.cityMode = 'CITY_HORIZONTAL';
+      this.level.title = 'PLACE GUILLAUME TELL';
+
+      game.bob = null;
+      game.player.x = grCfg.spawnX || 5350;
+      game.player.y = this.level.groundY - game.player.h;
+      game.player.vx = 0;
+      game.player.vy = 0;
+      game.player.onGround = true;
+      game.player.facing = 1;
+
+      game.camera.levelWidth = this.level.width;
+      game.camera.unlock();
+      game.camera.minX = grCfg.startX || 5280;
+      game.camera.x = grCfg.startX || 5280;
+
+      this._populateGrandRueStretch(game);
+      game.hud?.triggerGoArrow?.(2.6);
+      this.showDebugToast("DEBUG [I] PLACE GUILLAUME TELL → GRAND'RUE");
+      return true;
+    }
+
+    if (stageId === 'meio' && meioCfg) {
+      for (const arena of this.level.arenas) {
+        arena.started = true;
+        arena.cleared = true;
+      }
+      this.hdvEntered = true;
+      this.templeThresholdCrossed = true;
+      this.panoramaTriggered = true;
+      this.ascentTriggered = true;
+      this.timeBossSpawned = true;
+      this.phase = 'meio_finale';
+      this.cityMode = 'CITY_HORIZONTAL';
+
+      game.bob = null;
+      game.destructibles = [];
+      game.player.x = meioCfg.catStandX || 8274;
+      game.player.y = this.level.groundY - game.player.h;
+      game.player.vx = 0;
+      game.player.vy = 0;
+      game.player.onGround = true;
+      game.player.facing = 1;
+
+      game.camera.levelWidth = this.level.width;
+      game.camera.unlock();
+      game.camera.minX = meioCfg.lockX;
+      game.camera.x = meioCfg.lockX;
+      game.camera.lockAt(meioCfg.lockX);
+
+      this.meio.start(game);
+      this.showDebugToast("DEBUG [O] BIBLIOTHÈQUE GRAND'RUE — MEIO");
+      return true;
+    }
+
     return false;
   }
 
   /**
-   * Overlays légers : pause panoramique, jauge d'altitude Dragon Spirit (0 m -> 97 m) + niveau de feu, badge debug.
+   * Rendu monde de Meio (appelé dans l'espace monde 480x270 de main.js après les personnages).
+   */
+  renderWorldOverlay(ctx, game) {
+    if (this.phase === 'meio_finale' && this.meio) {
+      this.meio.renderWorld(ctx, game.assets, this.level.groundY);
+    }
+  }
+
+  /**
+   * Overlays écran : pause panoramique, décollage, altitude, Meio & transition de chapitre, badge debug.
    */
   renderOverlay(ctx, game) {
     const vw = game.viewW || VIEW_W;
@@ -1027,7 +1350,12 @@ export class FinaleAct1AController {
       ctx.restore();
     }
 
-    // 4. Badge debug (7 / 8 / 9 / 0)
+    // 3c. Overlays Meio (dialogue Poe / Meio + transition chapitre Les Légendes d'Alsace)
+    if (this.phase === 'meio_finale' && this.meio) {
+      this.meio.renderOverlay(ctx, game);
+    }
+
+    // 4. Badge debug (7 / 8 / 9 / 0 / U / I / O)
     if (this.debugToast.timer > 0 && this.debugToast.text) {
       ctx.save();
       const pad = 6;

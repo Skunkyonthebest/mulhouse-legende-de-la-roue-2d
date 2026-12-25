@@ -87,14 +87,14 @@ function createInput(overrides = {}) {
   };
 }
 
-// ── 1. Zéro segment horizontal après TAB-11 & 3 nouveaux sprites PNG ──────────
+// ── 1. Segments Mulhouse TAB-01..TAB-18 (8640 px) & 5 étages WebP 1:1 ─────────
 {
   const level = createMission1();
-  assert.equal(level.width, 5280, `level.width doit s'arrêter exactement au bord droit de TAB-11 (5280), reçu ${level.width}`);
+  assert.equal(level.width, 8640, `level.width doit couvrir TAB-01..TAB-18 (8640 px), reçu ${level.width}`);
   assert.equal(
-    level.segments.some((s) => s.worldX >= 5280),
+    level.segments.some((s) => s.aerial),
     false,
-    'Aucun segment horizontal ne doit être placé à droite de TAB-11 (plus de coupure ciel)'
+    'Aucun segment horizontal aérien procédural ne doit couper la rue'
   );
   assert.equal(
     level.platforms.some((p) => p.x >= 3360 && p.x < 3840),

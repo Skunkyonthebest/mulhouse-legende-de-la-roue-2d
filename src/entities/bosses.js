@@ -93,7 +93,11 @@ export class AmiralCiboulo {
       if (this.dyingTimer <= 0) {
         this.alive = false;
         game.audio.playGo();
-        game.mode = 'victory';
+        if (this.isTimeBoss && game.finale && typeof game.finale.startBobDropOff === 'function') {
+          game.finale.startBobDropOff(game);
+        } else {
+          game.mode = 'victory';
+        }
       }
       return;
     }

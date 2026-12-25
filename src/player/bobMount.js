@@ -29,6 +29,8 @@ export class BobMount {
     this.verticalMode = false;
     this.fireLevel = 1; // 1: Feu Simple, 2: Double Feu, 3: Triple Feu en éventail
     this.bankX = 0;
+    // Départ propre hors de l'écran après la dépose du chat (Place Guillaume Tell)
+    this.leaving = false;
   }
 
   upgradeFirePower(game) {
@@ -55,7 +57,7 @@ export class BobMount {
   }
 
   mount(player, game) {
-    if (!this.alive || this.mounted) return false;
+    if (!this.alive || this.mounted || this.leaving) return false;
     this.mounted = true;
     this.facing = player.facing;
     game.audio.playFatMode();
@@ -72,6 +74,24 @@ export class BobMount {
     return true;
   }
 
+  /**
+   * Dépose proprement le chat actif sur le sol pavé puis lance l'envol de départ de Bob hors de l'écran.
+   */
+  dismountAndLeave(player, groundY, invulnDuration = 1.7) {
+    this.mounted = false;
+    this.verticalMode = false;
+    this.leaving = true;
+    this.facing = 1;
+    if (player) {
+      player.y = groundY - player.h;
+      player.vx = 0;
+      player.vy = 0;
+      player.onGround = true;
+      player.facing = 1;
+      player.invulnTimer = Math.max(player.invulnTimer || 0, invulnDuration);
+    }
+  }
+
   takeDamage(amount, game) {
     if (!this.mounted || !this.alive || this.invulnTimer > 0) return;
     this.invulnTimer = 0.7;
@@ -84,6 +104,18 @@ export class BobMount {
   updateParked(dt, game) {
     if (!this.alive || this.mounted) return;
     this.age += dt;
+
+    // Après la dépose Place Guillaume Tell, Bob s'envole proprement hors de l'écran vers le haut-droite
+    if (this.leaving) {
+      this.x += 172 * dt;
+      this.y -= 118 * dt;
+      const rightEdge = (game.camera?.x || 0) + 560;
+      if (this.y < -76 || this.x > rightEdge) {
+        this.alive = false;
+        this.leaving = false;
+      }
+      return;
+    }
 
     const groundTop = game.level.groundY - this.h;
     if (this.y < groundTop) {
@@ -310,13 +342,14 @@ export class BobMount {
 
     // === RENDU LATÉRAL CLASSIQUE ===
     let key = 'bob_idle';
-    if (this.mounted) {
+    if (this.mounted || this.leaving) {
       key = this.fireAnim > 0 ? 'bob_fire' : 'bob_fly';
     }
     const img = assets.get(key);
     if (!img) return;
 
-    const bobHover = this.mounted ? Math.sin(this.age * 7) * 2.5 : Math.sin(this.age * 2.5) * 1;
+    const bobHover =
+      this.mounted || this.leaving ? Math.sin(this.age * 7) * 2.5 : Math.sin(this.age * 2.5) * 1;
     const cx = Math.floor(this.x + this.w / 2);
     const bottomY = Math.floor(this.y + this.h + bobHover);
 
@@ -350,8 +383,8 @@ export class BobMount {
     }
     ctx.restore();
 
-    // Indicateur au-dessus de Bob quand garé
-    if (!this.mounted && Math.floor(this.age * 3) % 2 === 0) {
+    // Indicateur au-dessus de Bob quand garé (masqué pendant son départ)
+    if (!this.mounted && !this.leaving && Math.floor(this.age * 3) % 2 === 0) {
       ctx.save();
       ctx.font = 'bold 8px monospace';
       ctx.textAlign = 'center';

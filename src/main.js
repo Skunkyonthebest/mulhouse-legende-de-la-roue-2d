@@ -188,6 +188,12 @@ class MulhouseGame {
         return;
       }
 
+      // Transition finale de chapitre (« Les Légendes d'Alsace ») : tap/clic pour rejouer
+      if (this.mode === 'playing' && this.finale?.meio?.isChapterTransition?.()) {
+        this.returnToSelect();
+        return;
+      }
+
       // Pause panoramique Temple : un tap/clic passe immédiatement la pause
       if (this.mode === 'playing' && this.finale?.phase === 'temple_panorama') {
         this.finale.panoramaTimer = 0;
@@ -225,10 +231,18 @@ class MulhouseGame {
     this.syncCanvasViewport();
     this.loop.start();
 
-    // Raccourci debug URL : ?debug=hdv | ?debug=temple | ?debug=bob | ?debug=boss
+    // Raccourcis debug URL : ?debug=hdv | temple | bob | boss | dropoff | grandrue | meio
     const params = new URLSearchParams(window.location.search);
     const dbg = params.get('debug');
-    if (dbg === 'hdv' || dbg === 'temple' || dbg === 'bob' || dbg === 'boss') {
+    if (
+      dbg === 'hdv' ||
+      dbg === 'temple' ||
+      dbg === 'bob' ||
+      dbg === 'boss' ||
+      dbg === 'dropoff' ||
+      dbg === 'grandrue' ||
+      dbg === 'meio'
+    ) {
       this.startMission(0, false);
       this.fleeingCrowd.clear();
       this.finale.warpToStage(dbg, this);
@@ -237,6 +251,7 @@ class MulhouseGame {
 
   returnToSelect() {
     this.carnet.open = false;
+    this.chapterTransition = null;
     this.mode = 'select';
     requestAnimationFrame(() => this.syncCanvasViewport());
   }
@@ -249,6 +264,7 @@ class MulhouseGame {
 
     this.level = createLevel1Reunion();
     this.finale = new FinaleAct1AController(this.level);
+    this.chapterTransition = null;
     this.camera.reset(this.level.width);
     this.player.reset(startCatIndex);
     this.player.y = this.level.groundY - this.player.h;
@@ -367,6 +383,9 @@ class MulhouseGame {
     else if (jp.has('Digit8') || jp.has('F8')) stageId = 'temple';
     else if (jp.has('Digit9') || jp.has('F9')) stageId = 'bob';
     else if (jp.has('Digit0') || jp.has('F10')) stageId = 'boss';
+    else if (jp.has('KeyU') || jp.has('F1')) stageId = 'dropoff';
+    else if (jp.has('KeyI') || jp.has('F2')) stageId = 'grandrue';
+    else if (jp.has('KeyO') || jp.has('F3')) stageId = 'meio';
     if (!stageId) return false;
 
     if (this.mode !== 'playing') {
@@ -627,6 +646,9 @@ class MulhouseGame {
     for (const ep of this.enemyProjectiles) ep.render(ctx);
 
     this.particles.render(ctx);
+    if (this.finale?.renderWorldOverlay) {
+      this.finale.renderWorldOverlay(ctx, this);
+    }
 
     ctx.restore();
 
@@ -635,15 +657,19 @@ class MulhouseGame {
       renderForegroundParallax(ctx, this.camera, this.level, this.assets);
     }
 
-    // 3b. Overlays de la séquence de fin Acte 1A (pause panoramique skippable, ascension Bob, badge debug)
+    const inChapterTransition = Boolean(this.finale?.meio?.isChapterTransition?.());
+
+    // 3b. Overlays de la séquence de fin Acte 1A (panorama Temple, ascension Bob, Meio & transition chapitre)
     if (this.finale) {
       this.finale.renderOverlay(ctx, this);
     }
     this.fleeingCrowd.renderIntroBanner(ctx, this.viewW);
 
-    // 4. HUD Arcade & Bandeau FLASH INFO (alerte seule sur mobile)
-    this.hud.render(ctx, this);
-    this.flashInfo.render(ctx, this.viewW, this.viewH, this.isMobileView);
+    // 4. HUD Arcade & Bandeau FLASH INFO (masqués sur l'écran plein cadre de transition de chapitre)
+    if (!inChapterTransition) {
+      this.hud.render(ctx, this);
+      this.flashInfo.render(ctx, this.viewW, this.viewH, this.isMobileView);
+    }
 
     // 5. Carnet de Mulhouse (si ouvert)
     if (this.carnet.open) {

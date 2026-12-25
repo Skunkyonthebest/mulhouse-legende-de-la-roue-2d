@@ -897,5 +897,29 @@
     "frameW": 32,
     "frameH": 24,
     "frames": 2
+  },
+  "meio_hover": {
+    "src": "assets/sprites/meio/meio_hover.png",
+    "w": 128,
+    "h": 64,
+    "frameW": 64,
+    "frameH": 64,
+    "frames": 2
+  },
+  "meio_grimoire_open": {
+    "src": "assets/sprites/meio/meio_grimoire_open.png",
+    "w": 192,
+    "h": 64,
+    "frameW": 64,
+    "frameH": 64,
+    "frames": 3
+  },
+  "meio_cast_spell": {
+    "src": "assets/sprites/meio/meio_cast_spell.png",
+    "w": 360,
+    "h": 64,
+    "frameW": 72,
+    "frameH": 64,
+    "frames": 5
   }
 }

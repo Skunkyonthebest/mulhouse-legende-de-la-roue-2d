@@ -202,6 +202,40 @@
           { "type": "volant", "offsetX": 405, "y": 116 }
         ]
       ]
+    },
+    "bobDropOff": {
+      "id": "dropoff",
+      "segmentId": "TAB-12",
+      "label": "Dépose par Bob — Place Guillaume Tell",
+      "worldX": 5280,
+      "minCameraX": 5280,
+      "dropTargetX": 5376,
+      "catLandX": 5392,
+      "descendDuration": 1.15,
+      "catInvulnDuration": 1.7,
+      "cityMode": "CITY_HORIZONTAL"
+    },
+    "grandRueCrossing": {
+      "id": "grandrue",
+      "startSegmentId": "TAB-12",
+      "endSegmentId": "TAB-17",
+      "label": "Place Guillaume Tell → Rue Alfred Engel → Grand'Rue",
+      "startX": 5280,
+      "spawnX": 5350,
+      "endX": 8160
+    },
+    "meioLibraryFinale": {
+      "id": "meio",
+      "segmentId": "TAB-18",
+      "label": "Bibliothèque Grand'Rue — Sort d'encre de Meio",
+      "triggerX": 8248,
+      "lockX": 8160,
+      "spawnX": 8215,
+      "catStandX": 8274,
+      "meioX": 8506,
+      "meioHoverY": 134,
+      "nextChapter": "legendes-alsace",
+      "nextChapterTitle": "LES LÉGENDES D'ALSACE"
     }
   },
   "segments": [
@@ -353,6 +387,83 @@
         "fountain": { "x": 119, "y": 213, "basinW": 62 },
         "carousel": { "x": 394, "y": 192, "width": 86, "deckY": 216 }
       },
+      "propsSlots": []
+    },
+    {
+      "id": "TAB-12",
+      "file": "TAB-12_place-guillaume-tell.png",
+      "worldX": 5280,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "zone": "place-guillaume-tell",
+      "label": "Place Guillaume Tell",
+      "propsSlots": []
+    },
+    {
+      "id": "TAB-13",
+      "file": "TAB-13_rue-alfred-engel-01.png",
+      "worldX": 5760,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "zone": "rue-alfred-engel",
+      "label": "9 Rue Alfred Engel — Segment 1",
+      "propsSlots": []
+    },
+    {
+      "id": "TAB-14",
+      "file": "TAB-14_rue-alfred-engel-02.png",
+      "worldX": 6240,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "zone": "rue-alfred-engel",
+      "label": "9 Rue Alfred Engel — Segment 2",
+      "propsSlots": []
+    },
+    {
+      "id": "TAB-15",
+      "file": "TAB-15_rue-alfred-engel-square.png",
+      "worldX": 6720,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "zone": "rue-alfred-engel",
+      "label": "9 Rue Alfred Engel — Entrée du Square & Aire de jeux",
+      "propsSlots": []
+    },
+    {
+      "id": "TAB-16",
+      "file": "TAB-16_18-grand-rue-chapelle.png",
+      "worldX": 7200,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "zone": "grand-rue",
+      "label": "18 Grand'Rue — Chapelle",
+      "propsSlots": []
+    },
+    {
+      "id": "TAB-17",
+      "file": "TAB-17_19-grand-rue-cour.png",
+      "worldX": 7680,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "zone": "grand-rue",
+      "label": "19 Grand'Rue — Cour pavée",
+      "propsSlots": []
+    },
+    {
+      "id": "TAB-18",
+      "file": "TAB-18_bibliotheque-grand-rue.png",
+      "worldX": 8160,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "zone": "bibliotheque-grand-rue",
+      "label": "Bibliothèque Grand'Rue",
       "propsSlots": []
     }
   ]

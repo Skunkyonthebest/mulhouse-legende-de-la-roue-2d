@@ -37,14 +37,37 @@ const MULHOUSE_LAMPS = [
   // TAB-11 (4800..5280) — Place de la Réunion, Fontaine & Temple
   { x: 4828, y: 156, r: 46, phase: 1.7 },
   { x: 5248, y: 156, r: 46, phase: 3.4 },
+  // TAB-12 (5280..5760) — Place Guillaume Tell (réverbères du parc)
+  { x: 5280 + 377, y: 157, r: 34, phase: 0.4, subtle: true },
+  { x: 5280 + 404, y: 153, r: 40, phase: 1.8 },
+  // TAB-13 (5760..6240) — 9 Rue Alfred Engel (seg 1)
+  { x: 5760 + 377, y: 157, r: 34, phase: 2.2, subtle: true },
+  { x: 5760 + 404, y: 153, r: 40, phase: 0.7 },
+  // TAB-14 (6240..6720) — 9 Rue Alfred Engel (seg 2)
+  { x: 6240 + 377, y: 157, r: 34, phase: 1.5, subtle: true },
+  // TAB-16 (7200..7680) — 18 Grand'Rue (Chapelle)
+  { x: 7200 + 74, y: 147, r: 38, phase: 2.9 },
+  { x: 7200 + 415, y: 154, r: 34, phase: 1.1, subtle: true },
+  // TAB-17 (7680..8160) — 19 Grand'Rue (Cour)
+  { x: 7680 + 74, y: 146, r: 38, phase: 0.6 },
+  { x: 7680 + 415, y: 154, r: 36, phase: 3.2, subtle: true },
+  // TAB-18 (8160..8640) — Bibliothèque Grand'Rue
+  { x: 8160 + 68, y: 146, r: 42, phase: 1.3 },
 ];
 
-// Arbres réels mesurés sur TAB-02, TAB-03, TAB-04 et TAB-06 (source de feuilles dorées)
+// Arbres réels mesurés sur TAB-02, 03, 04, 06 et le parcours arboré Place Guillaume Tell -> Grand'Rue (TAB-12..18)
 const MULHOUSE_TREES = [
   { xMin: 836, xMax: 944, yTop: 34, yBot: 146, count: 6 },   // TAB-02 grand arbre droit
   { xMin: 1236, xMax: 1340, yTop: 106, yBot: 174, count: 5 }, // TAB-03 arbre central
   { xMin: 1572, xMax: 1652, yTop: 108, yBot: 176, count: 4 }, // TAB-04 arbre gauche
   { xMin: 2408, xMax: 2462, yTop: 130, yBot: 178, count: 3 }, // TAB-06 arbre gauche
+  { xMin: 5410, xMax: 5620, yTop: 40, yBot: 152, count: 6 },  // TAB-12 Place Guillaume Tell
+  { xMin: 5840, xMax: 6160, yTop: 28, yBot: 140, count: 5 },  // TAB-13 Rue Alfred Engel 1
+  { xMin: 6300, xMax: 6660, yTop: 28, yBot: 140, count: 5 },  // TAB-14 Rue Alfred Engel 2
+  { xMin: 6760, xMax: 7020, yTop: 28, yBot: 140, count: 4 },  // TAB-15 Square Alfred Engel
+  { xMin: 7240, xMax: 7480, yTop: 24, yBot: 120, count: 4 },  // TAB-16 18 Grand'Rue
+  { xMin: 7720, xMax: 7980, yTop: 24, yBot: 120, count: 4 },  // TAB-17 19 Grand'Rue
+  { xMin: 8175, xMax: 8265, yTop: 24, yBot: 128, count: 4 },  // TAB-18 Bibliothèque Grand'Rue
 ];
 
 // Fontaine Place des Victoires (TAB-08, worldX = 3360)
