@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { PoeGuide, POE_STATES, POE_SHEET_SPEC } from '../src/entities/poeGuide.js';
+import {
+  PoePatrimoineModal,
+  POE_PATRIMOINE_MODAL,
+  MONDE1_POE_MONUMENTS,
+} from '../src/ui/poePatrimoineModal.js';
 
 const patrimoine = JSON.parse(fs.readFileSync('src/data/patrimoine.json', 'utf8'));
 const manifest = JSON.parse(fs.readFileSync('public/assets/sprites/manifest.json', 'utf8'));
@@ -14,11 +19,13 @@ assert.equal(
 );
 assert.equal(fs.existsSync('public/assets/sprites/poe-sheet.png'), true, 'poe-sheet.png manquant');
 assert.equal(fs.existsSync('public/assets/sprites/poe_portrait.png'), true, 'poe_portrait.png manquant');
+assert.equal(fs.existsSync('public/assets/sprites/poe_modal_portrait.png'), true, 'poe_modal_portrait.png manquant');
 
 assert.equal(manifest.poe_sheet?.src, 'assets/sprites/poe-sheet.png');
 assert.equal(manifest.poe_sheet?.anchor, 'bottom-center');
 assert.deepEqual(Object.keys(manifest.poe_sheet?.states || {}), ['perch', 'flap', 'croak', 'alert']);
 assert.equal(manifest.poe_portrait?.src, 'assets/sprites/poe_portrait.png');
+assert.equal(manifest.poe_modal_portrait?.src, 'assets/sprites/poe_modal_portrait.png');
 
 // 2. patrimoine.json : narrator: "poe" + entrée Bibliothèque / Légendes d'Alsace
 assert.ok(patrimoine.length >= 7, 'patrimoine.json doit inclure la fiche Bibliothèque');
@@ -65,4 +72,53 @@ assert.equal(poe.x, 8400);
 assert.equal(poe.y, 140);
 assert.equal(poe.state, POE_STATES.ALERT);
 
-console.log('✓ Étape 1 PoeGuide, poe-sheet.png (bottom-center) et patrimoine.json validés !');
+// 4. Fenêtre RPG 16-bit patrimoniale POE_PATRIMOINE_MODAL (hotel_de_ville, cathedrale, bibliotheque)
+const modal = new PoePatrimoineModal();
+assert.equal(POE_PATRIMOINE_MODAL, 'POE_PATRIMOINE_MODAL');
+assert.deepEqual(MONDE1_POE_MONUMENTS, ['hotel_de_ville', 'cathedrale', 'bibliotheque']);
+
+for (const id of MONDE1_POE_MONUMENTS) {
+  const entry = modal.getEntry(id);
+  assert.ok(entry && entry.title.length > 5, `Entrée modale manquante : ${id}`);
+  assert.ok(entry.pages.length >= 4, `L'entrée ${id} doit contenir 4 pages courtes`);
+}
+
+let closedCount = 0;
+assert.equal(modal.open('hotel_de_ville', { onClose: () => { closedCount += 1; } }), true);
+assert.equal(modal.getSnapshot().mode, POE_PATRIMOINE_MODAL);
+assert.equal(modal.getSnapshot().pageNumber, 1);
+assert.equal(modal.isPageFullyRevealed(), false);
+
+// Effet machine à écrire progressif
+modal.update(0.2, { justPressed: new Set(), consumeCatSwitch() {} });
+assert.ok(modal.getSnapshot().revealedChars > 5 && !modal.isPageFullyRevealed());
+
+// Touche S : complète immédiatement la page en cours
+modal.update(0.016, { justPressed: new Set(['KeyS']), consumeCatSwitch() {} });
+assert.equal(modal.isPageFullyRevealed(), true);
+assert.equal(modal.isOpen(), true);
+
+// Touche Entrée sur page complète -> page 2/4
+modal.update(0.016, { justPressed: new Set(['Enter']), consumeCatSwitch() {} });
+assert.equal(modal.getSnapshot().pageNumber, 2);
+assert.equal(modal.isPageFullyRevealed(), false);
+
+// Clic sur bouton « Aller plus vite » 2 fois : complète page 2, puis saute la fin du dialogue et reprend le jeu
+const fb = modal.fastBtnZone;
+modal.handleClick(fb.x + 10, fb.y + 5);
+assert.equal(modal.isPageFullyRevealed(), true);
+modal.handleClick(fb.x + 10, fb.y + 5);
+assert.equal(modal.isOpen(), false);
+assert.equal(closedCount, 1);
+
+// Une seconde ouverture sans force est ignorée (1 seule fois par monument en partie)
+assert.equal(modal.open('hotel_de_ville'), false);
+
+// Touche Tab sur cathedrale -> complète puis ferme proprement
+assert.equal(modal.open('cathedrale'), true);
+modal.update(0.016, { justPressed: new Set(['Tab']), consumeCatSwitch() {} });
+assert.equal(modal.isPageFullyRevealed(), true);
+modal.update(0.016, { justPressed: new Set(['Tab']), consumeCatSwitch() {} });
+assert.equal(modal.isOpen(), false);
+
+console.log('✓ PoeGuide, poe-sheet.png (bottom-center), patrimoine.json et POE_PATRIMOINE_MODAL RPG 16-bit validés !');

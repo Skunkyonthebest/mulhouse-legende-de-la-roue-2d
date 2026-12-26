@@ -115,6 +115,11 @@
 - **Formations multi-chats (`src/player/bobMount.js`, `src/main.js`)** : ajout de `getDragonSpiritRiders(player)` reliant visuellement le niveau de tir de Bob au nombre de chats sur son dos en mode vertical (`Feu I` : chat actif centré ; `Feu II Double tir` : 2 chats distincts accrochés côte à côte ; `Feu III Triple tir` : les 3 chats Skunk, Poppy et Coco en formation V avec léger balancement d'ailes), plus bannières de montée en puissance et paramètre debug `?fire=1|2|3`.
 - **Validation** : `npm test` (8/8 dont nouvelles assertions dans `scripts/test_temple_ascent.mjs`), `npm run build` et validation navigateur des formations 2 chats (`?debug=boss`) et 3 chats (`?debug=boss&fire=3`) OK (0 erreur JS).
 
+## Jalon 2.24 — Fenêtre de dialogue patrimoniale RPG 16-bit de Poe (`POE_PATRIMOINE_MODAL`) (2026-12-26)
+- **Boîte RPG 16-bit (`src/ui/poePatrimoineModal.js`, `src/data/poe-patrimoine-dialogues.json`, `public/assets/sprites/poe_modal_portrait.png`)** : fenêtre plein cadre `480×270` mettant le jeu en pause complète (`POE_PATRIMOINE_MODAL`) tout en gardant le décor mulhousien visible, avec cadre haut noir opaque `#09090b` à bordure dorée/émeraude ornementée, titre + compteur `[Page X/4]`, effet machine à écrire, flèche clignotante `▼` (`Entrée`/`Espace`/clic), bouton « Aller plus vite » / « Passer » (`S`/`Tab`/clic) et portraits bas de Poe (à droite) et du chat actif (à gauche).
+- **3 interventions Monde 1 (`src/levels/templeAscentPhase.js`, `src/main.js`, `src/core/input.js`, `src/entities/poeGuide.js`)** : déclenchement unique devant `hotel_de_ville` (`TAB-10`), `cathedrale` / Temple Saint-Étienne (`TAB-11`, enchaînant sans double pause vers Bob) et `bibliotheque` (`TAB-18`, juste avant Meio), avec raccourcis debug `?debug=modal-hdv`, `?debug=modal-cathedrale` et `?debug=modal-bibliotheque`.
+- **Validation** : `npm test` (8/8 dont nouvelle section `POE_PATRIMOINE_MODAL` dans `scripts/test_poe_guide.mjs`), `npm run build` (`3,56 s`) et validation navigateur complète des 3 monuments + machine à écrire / `S` / `Entrée` / `Tab` / reprise de jeu OK (0 erreur JS ; `src/core/physics.js`, `src/player/catController.js` et `src/core/animator.js` intacts).
+
 
 
 

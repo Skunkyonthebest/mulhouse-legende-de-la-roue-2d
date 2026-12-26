@@ -1,0 +1,38 @@
+{
+  "hotel_de_ville": {
+    "id": "hotel_de_ville",
+    "carnetId": "hotel_de_ville",
+    "title": "Hôtel de Ville de Mulhouse (1431 - 1552)",
+    "zone": "Place de la Réunion",
+    "pages": [
+      "Une première mairie est attestée ici dès 1431, détruite par un incendie en 1551. Reconstruit en 1552, ce chef-d'œuvre de la Renaissance rhénane reçoit ses célèbres peintures en trompe-l'œil en 1698, avant d'être classé monument historique en 1961.",
+      "Pendant plus de deux siècles, Mulhouse fut une République indépendante alliée aux cantons suisses ! Son Grand Conseil se réunissait ici, avant le vote historique de la réunion à la France en 1798.",
+      "Regarde le flanc gauche de la façade : on y suspendait jadis le Klapperstein, la « pierre des bavards », une lourde pierre sculptée de 12 kg que les médisants devaient porter à travers la ville !",
+      "Aujourd'hui, le bâtiment abrite le Musée Historique de Mulhouse et veille sur la Place de la Réunion… Croa ! Ne laisse pas les Schnoukis voler ses fresques ni la Roue du blason !"
+    ]
+  },
+  "cathedrale": {
+    "id": "cathedrale",
+    "carnetId": "temple_saint_etienne",
+    "title": "Temple Saint-Étienne (1859 - 1866)",
+    "zone": "Place de la Réunion",
+    "pages": [
+      "Souvent surnommé la « cathédrale » de Mulhouse, le Temple Saint-Étienne a été bâti entre 1859 et 1866 par l'architecte Jean-Baptiste Schacre en grès des Vosges, dans un style néogothique monumental.",
+      "Avec sa flèche ajourée culminant à 97 mètres, c'est tout simplement le plus haut édifice protestant de France ! On l'aperçoit depuis presque tous les quartiers de la ville et la plaine d'Alsace.",
+      "À l'intérieur se cachent de véritables trésors : de splendides vitraux médiévaux du XIVe siècle, soigneusement sauvés de l'ancienne église gothique avant sa démolition, ainsi qu'un orgue historique Walcker.",
+      "Croa ! Les soucoupes de l'Amiral Ciboulo encerclent la flèche tout là-haut ! Rejoins Bob sur la place : seule une ascension vertigineuse permettra de libérer le ciel de Mulhouse !"
+    ]
+  },
+  "bibliotheque": {
+    "id": "bibliotheque",
+    "carnetId": "bibliotheque_legendes",
+    "title": "Bibliothèque Grand'Rue de Mulhouse",
+    "zone": "Grand'Rue • Quartier historique",
+    "pages": [
+      "Au cœur de la Grand'Rue, la Bibliothèque de Mulhouse est le gardien de la mémoire écrite de la cité : archives anciennes, chroniques rhénanes, gravures et récits populaires y sont précieux.",
+      "Ses rayons conservent aussi les contes transmis de génération en génération : dragons des vallées vosgiennes, sorcières du Bollenberg, géants du Nideck et chevaliers des châteaux d'Alsace.",
+      "C'est ici que repose le grimoire illustré « Les Légendes d'Alsace », un recueil si vivant que, dit-on, ses pages s'animent dès qu'une magie imprudente tente de les arracher à leur rayonnage.",
+      "Croa ! Garde l'œil ouvert : j'ai vu une silhouette encapuchonnée rôder devant la porte vitrée sans carte de lecteur ni marque-page… Prépare-toi à défendre le grimoire !"
+    ]
+  }
+}

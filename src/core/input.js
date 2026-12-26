@@ -30,6 +30,7 @@ export class InputManager {
             'ArrowRight',
             'ControlLeft',
             'ControlRight',
+            'Tab',
           ].includes(e.code)
         ) {
           e.preventDefault();

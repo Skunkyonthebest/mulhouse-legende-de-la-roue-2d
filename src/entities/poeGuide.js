@@ -199,31 +199,11 @@ export class PoeGuide {
   }
 
   /**
-   * Déclenche ponctuellement des apparitions de guide patrimonial sur les corniches de Mulhouse
-   * sans bloquer le gameplay.
+   * Les 3 présentations patrimoniales du Monde 1 (Hôtel de Ville, Temple/Cathédrale, Bibliothèque)
+   * sont désormais gérées par la fenêtre RPG 16-bit POE_PATRIMOINE_MODAL.
    */
-  updateStoryPerches(game) {
-    if (!game || !game.player || this.lockedState) return;
-    if (game.finale?.meio?.isActive?.()) return;
-    if (game.finale?.isVerticalBackdropActive?.()) return;
-
-    const px = game.player.x;
-    // Perchoir 1 : entrée Place de la Réunion / Hôtel de Ville
-    if (px >= 4340 && px < 4760 && !this.perchesTriggered.has('hdv')) {
-      this.perchesTriggered.add('hdv');
-      this.perchAt(4580, 148, { mode: 'world', facing: -1, drawCornice: true, state: POE_STATES.ALERT });
-      this.commentPatrimoine('hotel_de_ville', { mode: 'world', state: POE_STATES.CROAK, duration: 4.5 });
-    }
-    // Perchoir 2 : approche Bibliothèque Grand'Rue (TAB-17/18)
-    if (px >= 7760 && px < 8240 && !this.perchesTriggered.has('biblio_approach')) {
-      this.perchesTriggered.add('biblio_approach');
-      this.perchAt(8115, 168, { mode: 'world', facing: -1, drawCornice: true, state: POE_STATES.ALERT });
-      this.commentPatrimoine('bibliotheque_legendes', {
-        mode: 'world',
-        state: POE_STATES.ALERT,
-        duration: 4.8,
-      });
-    }
+  updateStoryPerches(_game) {
+    // Aucun chevauchement avec la fenêtre modale patrimoniale
   }
 
   update(dt, game = null) {

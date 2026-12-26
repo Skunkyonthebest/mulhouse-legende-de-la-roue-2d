@@ -944,6 +944,12 @@
     "h": 48,
     "anchor": "bottom-center"
   },
+  "poe_modal_portrait": {
+    "src": "assets/sprites/poe_modal_portrait.png",
+    "w": 84,
+    "h": 84,
+    "anchor": "bottom-center"
+  },
   "meio_sheet": {
     "src": "assets/sprites/meio-sheet.png",
     "w": 576,

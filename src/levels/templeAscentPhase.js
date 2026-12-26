@@ -404,6 +404,7 @@ export class FinaleAct1AController {
     this.dropoffTimer = 0;
     this.dropoffStart = { x: 5235, y: -38 };
     this.grandRuePopulated = false;
+    this.bibliothequeModalShown = false;
     this.meio = new MeioEntranceController(this.cfg?.meioLibraryFinale || {});
     this.debugToast = { text: '', timer: 0 };
   }
@@ -606,6 +607,13 @@ export class FinaleAct1AController {
         this.level.title = "BIBLIOTHÈQUE GRAND'RUE";
       }
 
+      if (px >= 8188 && !this.bibliothequeModalShown) {
+        this.bibliothequeModalShown = true;
+        if (game.openPoePatrimoineModal?.('bibliotheque')) {
+          return true;
+        }
+      }
+
       if (meioCfg && px >= meioCfg.triggerX) {
         this.phase = 'meio_finale';
         this.meio.start(game);
@@ -631,6 +639,7 @@ export class FinaleAct1AController {
       this.level.title = 'PLACE DE LA RÉUNION — HÔTEL DE VILLE';
       game.unlockPatrimoine('hotel_de_ville');
       game.flashInfo.setUrgentMessage("PLACE DE LA RÉUNION : PROTÉGEZ L'HÔTEL DE VILLE !");
+      game.openPoePatrimoineModal?.('hotel_de_ville');
     }
 
     // --- Détection TEMPS 2a : Franchissement vers TAB-11 (Fontaine & Manège) ---
@@ -680,6 +689,14 @@ export class FinaleAct1AController {
     game.flashInfo.setUrgentMessage(
       'TEMPLE SAINT-ÉTIENNE EN VUE ! REJOIGNEZ BOB POUR L’ASCENSION DE LA FLÈCHE (97 M) !'
     );
+    // Intervention patrimoniale RPG 16-bit de Poe devant la Cathédrale / Temple Saint-Étienne
+    game.openPoePatrimoineModal?.('cathedrale', {
+      onClose: () => {
+        if (this.phase === 'temple_panorama') {
+          this._finishTemplePanorama(game);
+        }
+      },
+    });
   }
 
   _finishTemplePanorama(game) {

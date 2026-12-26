@@ -22,6 +22,7 @@ import { ArcadeHUD } from './ui/hud.js';
 import { FlashInfoTicker } from './ui/flashInfo.js';
 import { MenuUI } from './ui/menus.js';
 import { CarnetUI } from './ui/carnet.js';
+import { PoePatrimoineModal, POE_PATRIMOINE_MODAL } from './ui/poePatrimoineModal.js';
 import { TouchControlsUI } from './ui/touchControls.js';
 
 class MulhouseGame {
@@ -46,9 +47,11 @@ class MulhouseGame {
     this.flashInfo = new FlashInfoTicker();
     this.menu = new MenuUI();
     this.carnet = new CarnetUI();
+    this.poeModal = new PoePatrimoineModal();
+    this.preModalMode = 'playing';
     this.touchUI = new TouchControlsUI(this.input, this.audio);
 
-    this.mode = 'loading'; // 'loading' | 'select' | 'playing' | 'victory'
+    this.mode = 'loading'; // 'loading' | 'select' | 'playing' | 'victory' | 'POE_PATRIMOINE_MODAL'
     this.score = 0;
 
     this.level = createLevel1Reunion();
@@ -96,6 +99,8 @@ class MulhouseGame {
       return this.finale.warpToStage(stageId, this);
     };
     window.__debugPoe = (action = 'cycle') => this._debugPoeAction(action);
+    window.__debugPoeModal = (monumentId = 'hotel_de_ville') =>
+      this._enterPoeModalDebug(monumentId);
     window.__debugSetBobFire = (lv) => {
       if (this.bob) this.bob.fireLevel = Math.max(1, Math.min(3, Number(lv) || 1));
       return this.bob ? this.bob.fireLevel : 0;
@@ -181,6 +186,12 @@ class MulhouseGame {
       const ui = this.getUiTransform();
       const ux = (cx - ui.offsetX) / ui.scale;
       const uy = (cy - ui.offsetY) / ui.scale;
+
+      // Si la fenêtre RPG 16-bit patrimoniale de Poe est ouverte (pause complète), elle gère le clic
+      if (this.mode === POE_PATRIMOINE_MODAL && this.poeModal.isOpen()) {
+        this.poeModal.handleClick(ux, uy, this.audio);
+        return;
+      }
 
       // Si le Carnet de Mulhouse est ouvert, il gère le clic
       if (this.carnet.open) {
@@ -336,6 +347,55 @@ class MulhouseGame {
     return this.poe.getSnapshot();
   }
 
+  openPoePatrimoineModal(monumentId, { force = false, onClose = null } = {}) {
+    const entry = this.poeModal.getEntry(monumentId);
+    if (!entry) return false;
+    const prevMode = this.mode === POE_PATRIMOINE_MODAL ? this.preModalMode || 'playing' : this.mode;
+    const opened = this.poeModal.open(monumentId, {
+      force,
+      onClose: () => {
+        this.mode = this.preModalMode || 'playing';
+        if (typeof onClose === 'function') onClose();
+      },
+    });
+    if (!opened) return false;
+
+    this.preModalMode = prevMode;
+    this.mode = POE_PATRIMOINE_MODAL;
+    this.carnet.open = false;
+    if (entry.carnetId) {
+      this.carnet.unlock(entry.carnetId);
+    }
+    this.poe.clearBubble();
+    this.audio.playGo();
+    return true;
+  }
+
+  _enterPoeModalDebug(monumentId = 'hotel_de_ville') {
+    if (this.mode !== 'playing' && this.mode !== POE_PATRIMOINE_MODAL) {
+      this.startMission(this.player.activeIndex || 0, false);
+    }
+    this.fleeingCrowd.clear();
+    this.poeModal.close(false);
+    this.mode = 'playing';
+
+    if (monumentId === 'hotel_de_ville') {
+      this.finale.warpToStage('hdv', this);
+      this.enemies = [];
+    } else if (monumentId === 'cathedrale') {
+      this.finale.warpToStage('temple', this);
+      this.enemies = [];
+    } else {
+      // Bibliothèque Grand'Rue (TAB-18) bien visible en arrière-plan
+      this._enterPoeDebugDemo();
+      this.poe.visible = false;
+      this.poe.clearBubble();
+      this.level.title = "BIBLIOTHÈQUE GRAND'RUE";
+    }
+    this.openPoePatrimoineModal(monumentId, { force: true });
+    return this.poeModal.getSnapshot();
+  }
+
   async init() {
     this.render();
     await this.assets.loadAll();
@@ -343,10 +403,23 @@ class MulhouseGame {
     this.syncCanvasViewport();
     this.loop.start();
 
-    // Raccourcis debug URL : ?debug=poe | hdv | temple | bob | boss | dropoff | grandrue | meio | lore
+    // Raccourcis debug URL : ?debug=poe | hdv | temple | bob | boss | dropoff | grandrue | meio | lore | modal-hdv | modal-cathedrale | modal-bibliotheque
     const params = new URLSearchParams(window.location.search);
     const dbg = params.get('debug');
     if (
+      dbg === 'modal-hdv' ||
+      dbg === 'modal-cathedrale' ||
+      dbg === 'modal-bibliotheque'
+    ) {
+      const map = {
+        'modal-hdv': 'hotel_de_ville',
+        'modal-cathedrale': 'cathedrale',
+        'modal-bibliotheque': 'bibliotheque',
+      };
+      this.startMission(0, false);
+      this.fleeingCrowd.clear();
+      this._enterPoeModalDebug(map[dbg]);
+    } else if (
       dbg === 'poe' ||
       dbg === 'hdv' ||
       dbg === 'temple' ||
@@ -373,6 +446,7 @@ class MulhouseGame {
 
   returnToSelect() {
     this.carnet.open = false;
+    this.poeModal.close(false);
     this.chapterTransition = null;
     this.poe.reset();
     this.mode = 'select';
@@ -403,6 +477,7 @@ class MulhouseGame {
     this.collectibles = [];
     this.particles.clear();
     this.poe.reset();
+    this.poeModal.resetSession();
     this.fleeingCrowd.spawnOpeningPanic(this.level.groundY);
     this.activeArena = null;
     this.carnet.open = false;
@@ -571,6 +646,14 @@ class MulhouseGame {
         this.returnToSelect();
       }
       this.touchUI.updateVisualState(this.mode, this.player);
+      this.input.endFrame();
+      return;
+    }
+
+    // Pause complète pendant la fenêtre RPG 16-bit patrimoniale de Poe (décor visible derrière)
+    if (this.mode === POE_PATRIMOINE_MODAL && this.poeModal.isOpen()) {
+      this.poeModal.update(dt, this.input, this.audio);
+      this.touchUI.updateVisualState('paused', this.player);
       this.input.endFrame();
       return;
     }
@@ -802,17 +885,27 @@ class MulhouseGame {
     }
 
     const inChapterTransition = Boolean(this.finale?.meio?.isChapterTransition?.());
+    const inPoeModal = this.mode === POE_PATRIMOINE_MODAL && this.poeModal.isOpen();
 
-    // 3b. Overlays de la séquence de fin Acte 1A (panorama Temple, ascension Bob, Meio & transition chapitre)
-    if (this.finale) {
+    // 3b. Overlays de la séquence de fin Acte 1A (masqués quand la modale RPG Poe est ouverte)
+    if (this.finale && !inPoeModal) {
       this.finale.renderOverlay(ctx, this);
     }
-    this.fleeingCrowd.renderIntroBanner(ctx, this.viewW);
+    if (!inPoeModal) {
+      this.fleeingCrowd.renderIntroBanner(ctx, this.viewW);
+    }
 
-    // 4. HUD Arcade & Poe HUD (masqués sur l'écran plein cadre de transition de chapitre)
-    if (!inChapterTransition) {
+    // 4. HUD Arcade & Poe HUD (masqués sur transition chapitre et pendant POE_PATRIMOINE_MODAL)
+    if (!inChapterTransition && !inPoeModal) {
       this.hud.render(ctx, this);
       this.poe.renderHud(ctx, this.assets, this.viewW, this.viewH);
+    }
+
+    // 4b. Fenêtre patrimoniale RPG 16-bit de Poe (pause complète, décor visible derrière)
+    if (inPoeModal) {
+      this._renderUiScaled((c) =>
+        this.poeModal.render(c, this.assets, this.player.getActiveConfig())
+      );
     }
 
     // 5. Carnet de Mulhouse (si ouvert)
