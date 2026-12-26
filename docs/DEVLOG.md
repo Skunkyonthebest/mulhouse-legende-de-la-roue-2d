@@ -135,6 +135,11 @@
 - **Point d'apparition unique** : en partie, Poe n'apparaît désormais exclusivement que dans `POE_PATRIMOINE_MODAL` sur `hotel_de_ville`, `cathedrale` et `bibliotheque`.
 - **Validation** : `npm test` (8/8 dont assertions strictes `game.poe.visible === false` dans `scripts/test_mulhouse_finale_meio.mjs`), `npm run build` (`2,07 s`) et validation navigateur sur `?debug=meio`, `LORE_STAGE` et `?debug=modal-cathedrale` OK (0 erreur JS ; fichiers protégés intacts).
 
+## Jalon 2.28 — Fondus d'apparition et de fermeture sur les fenêtres de texte (2026-12-26)
+- **Fenêtre RPG patrimoniale (`src/ui/poePatrimoineModal.js`, `src/main.js`)** : ajout d'un fondu entrant fluide (`0,42 s`, ease-out cubique) combiné à un léger glissement pixel-perfect (`-8 px` pour la boîte supérieure, `+10 px` pour les portraits bas et voile progressif), d'un micro-fondu (`0,18 s`) à chaque changement de page, et d'un fondu sortant doux (`0,28 s`, `updateClosingFade` / `renderClosingFade`) superposé à la reprise immédiate du jeu.
+- **Cinématique Meio (`src/entities/meioEntrance.js`)** : ajout d'un fondu entrant doux (`0,35 s`, glissement `-6 px`) sur la boîte de dialogue de Meio et d'un léger fondu texte (`0,22 s`) entre les répliques.
+- **Validation** : `npm test` (8/8 dont nouvelles assertions fade-in/fade-out dans `scripts/test_poe_guide.mjs`), `npm run build` (`2,04 s`) et validation navigateur sur `?debug=modal-hdv` OK (0 erreur JS ; fichiers protégés intacts).
+
 
 
 

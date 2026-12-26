@@ -656,6 +656,11 @@ class MulhouseGame {
       return;
     }
 
+    // Fondu sortant doux de la fenêtre Poe après reprise immédiate du jeu
+    if (this.poeModal.isFadingOut()) {
+      this.poeModal.updateClosingFade(dt);
+    }
+
     if (this.mode !== 'playing') {
       this.input.endFrame();
       return;
@@ -905,11 +910,13 @@ class MulhouseGame {
       }
     }
 
-    // 4b. Fenêtre patrimoniale RPG 16-bit de Poe (pause complète, décor visible derrière)
+    // 4b. Fenêtre patrimoniale RPG 16-bit de Poe (pause complète, décor visible derrière + fondu entrant/sortant)
     if (inPoeModal) {
       this._renderUiScaled((c) =>
         this.poeModal.render(c, this.assets, this.player.getActiveConfig())
       );
+    } else if (this.poeModal.isFadingOut()) {
+      this._renderUiScaled((c) => this.poeModal.renderClosingFade(c, this.assets));
     }
 
     // 5. Carnet de Mulhouse (si ouvert)

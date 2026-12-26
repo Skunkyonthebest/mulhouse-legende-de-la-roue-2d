@@ -9,12 +9,20 @@ export const POE_PATRIMOINE_MODAL = 'POE_PATRIMOINE_MODAL';
 export const MONDE1_POE_MONUMENTS = ['hotel_de_ville', 'cathedrale', 'bibliotheque'];
 
 const CHARS_PER_SEC = 58;
+const FADE_IN_DURATION = 0.42;
+const FADE_OUT_DURATION = 0.28;
+const PAGE_FADE_DURATION = 0.18;
 
 // Layout fixe en espace logique 480x270 (fidèle à la maquette RPG 16-bit)
 const BOX = { x: 6, y: 6, w: 468, h: 112 };
 const FAST_BTN = { x: 342, y: 123, w: 128, h: 17 };
 const LEFT_PORTRAIT = { x: 44, y: 178, w: 86, h: 92 };
 const RIGHT_PORTRAIT = { x: 350, y: 178, w: 86, h: 92 };
+
+function easeOutCubic(t) {
+  const clamped = Math.max(0, Math.min(1, t));
+  return 1 - Math.pow(1 - clamped, 3);
+}
 
 function wrapTextLines(ctx, text, maxW) {
   if (!text) return [];
@@ -44,6 +52,11 @@ export class PoePatrimoineModal {
     this.pageIndex = 0;
     this.revealedChars = 0;
     this.elapsed = 0;
+    this.fadeElapsed = 0;
+    this.fadeAlpha = 0;
+    this.pageElapsed = 0;
+    this.closingFade = null;
+    this.lastActiveCatCfg = null;
     this.onCloseCallback = null;
     this.fastBtnZone = { ...FAST_BTN };
     this.boxZone = { ...BOX };
@@ -58,6 +71,10 @@ export class PoePatrimoineModal {
     return this.active;
   }
 
+  isFadingOut() {
+    return Boolean(this.closingFade);
+  }
+
   hasSeen(monumentId) {
     return this.seenMonuments.has(monumentId);
   }
@@ -67,7 +84,7 @@ export class PoePatrimoineModal {
   }
 
   /**
-   * Ouvre la fenêtre patrimoniale 16-bit pour un monument du Monde 1.
+   * Ouvre la fenêtre patrimoniale 16-bit avec fondu d'apparition doux (0,42 s).
    * Retourne true si ouverte, false si inconnue ou déjà vue (sauf force: true).
    */
   open(monumentId, { force = false, onClose = null } = {}) {
@@ -82,21 +99,51 @@ export class PoePatrimoineModal {
     this.pageIndex = 0;
     this.revealedChars = 0;
     this.elapsed = 0;
+    this.fadeElapsed = 0;
+    this.fadeAlpha = 0;
+    this.pageElapsed = 0;
+    this.closingFade = null;
     this.onCloseCallback = onClose;
     return true;
   }
 
   close(triggerCallback = true) {
     const cb = this.onCloseCallback;
+    if (triggerCallback && this.active && this.entry) {
+      this.closingFade = {
+        entry: this.entry,
+        pageIndex: this.pageIndex,
+        revealedChars: this.revealedChars,
+        activeCatCfg: this.lastActiveCatCfg,
+        startAlpha: Math.max(0.25, this.fadeAlpha || 1),
+        elapsed: 0,
+        duration: FADE_OUT_DURATION,
+      };
+    } else {
+      this.closingFade = null;
+    }
     this.active = false;
     this.monumentId = null;
     this.entry = null;
     this.pageIndex = 0;
     this.revealedChars = 0;
+    this.fadeElapsed = 0;
+    this.fadeAlpha = 0;
+    this.pageElapsed = 0;
     this.onCloseCallback = null;
     if (triggerCallback && typeof cb === 'function') {
       cb();
     }
+  }
+
+  updateClosingFade(dt) {
+    if (!this.closingFade) return false;
+    this.closingFade.elapsed += dt;
+    if (this.closingFade.elapsed >= this.closingFade.duration) {
+      this.closingFade = null;
+      return false;
+    }
+    return true;
   }
 
   getCurrentPageText() {
@@ -130,6 +177,7 @@ export class PoePatrimoineModal {
     if (this.pageIndex + 1 < this.entry.pages.length) {
       this.pageIndex += 1;
       this.revealedChars = 0;
+      this.pageElapsed = 0;
       audio?.playSwitch?.();
       return true;
     }
@@ -164,6 +212,9 @@ export class PoePatrimoineModal {
   update(dt, input, audio = null) {
     if (!this.active || !this.entry) return false;
     this.elapsed += dt;
+    this.fadeElapsed += dt;
+    this.pageElapsed += dt;
+    this.fadeAlpha = easeOutCubic(this.fadeElapsed / FADE_IN_DURATION);
 
     const fullText = this.getCurrentPageText();
     if (this.revealedChars < fullText.length) {
@@ -214,6 +265,8 @@ export class PoePatrimoineModal {
       totalPages: this.getTotalPages(),
       revealedChars: Math.floor(this.revealedChars),
       pageFullyRevealed: this.isPageFullyRevealed(),
+      fadeAlpha: Number(this.fadeAlpha.toFixed(3)),
+      fadingOut: this.isFadingOut(),
       seenMonuments: Array.from(this.seenMonuments),
     };
   }
@@ -384,28 +437,33 @@ export class PoePatrimoineModal {
   }
 
   /**
-   * Rendu complet dans l'espace 480x270 (appelé via _renderUiScaled pour un pixel art parfait).
+   * Rendu interne partagé entre l'ouverture (fondu entrant) et la fermeture (fondu sortant).
    */
-  render(ctx, assets, activeCatCfg = null) {
-    if (!this.active || !this.entry) return;
+  _renderFrame(ctx, assets, activeCatCfg, state) {
+    const { entry, pageIndex, revealedChars, alpha, boxSlideY, portraitSlideY, pageAlpha, isClosing } = state;
+    if (!entry || alpha <= 0.01) return;
 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
 
-    // 1. Léger voile d'assombrissement qui laisse le monument parfaitement visible au centre
-    ctx.fillStyle = 'rgba(8, 6, 16, 0.34)';
+    // 1. Léger voile d'assombrissement progressif qui laisse le monument parfaitement visible au centre
+    ctx.fillStyle = `rgba(8, 6, 16, ${(0.34 * alpha).toFixed(3)})`;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
-    // 2. Grande boîte de texte RPG 16-bit en haut de l'écran
-    const { x, y, w, h } = this.boxZone;
+    // 2. Grande boîte de texte RPG 16-bit en haut de l'écran (fondu + léger glissement vertical pixel-perfect)
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const { x, w, h } = this.boxZone;
+    const y = this.boxZone.y + boxSlideY;
     this._drawOrnateBox(ctx, x, y, w, h);
 
     // Titre du monument (doré) + compteur de page [Page 1/4]
-    const pageLabel = `[Page ${this.pageIndex + 1}/${this.getTotalPages()}]`;
+    const totalPages = entry.pages.length;
+    const pageLabel = `[Page ${pageIndex + 1}/${totalPages}]`;
     ctx.font = 'bold 9px monospace';
     ctx.fillStyle = '#ffd54f';
     ctx.textAlign = 'left';
-    ctx.fillText(this.entry.title, x + 14, y + 22);
+    ctx.fillText(entry.title, x + 14, y + 22);
     ctx.textAlign = 'right';
     ctx.fillText(pageLabel, x + w - 14, y + 22);
 
@@ -413,12 +471,14 @@ export class PoePatrimoineModal {
     ctx.fillStyle = 'rgba(255, 202, 40, 0.28)';
     ctx.fillRect(x + 14, y + 26, w - 28, 1);
 
-    // Texte informatif avec effet machine à écrire (pré-wrappé pour éviter tout saut de mot)
-    const fullText = this.getCurrentPageText();
+    // Texte informatif avec effet machine à écrire + micro-fondu de page
+    const fullText = entry.pages[pageIndex] || '';
+    ctx.save();
+    ctx.globalAlpha = alpha * pageAlpha;
     ctx.textAlign = 'left';
     ctx.font = 'bold 8px monospace';
     const wrapped = wrapTextLines(ctx, fullText, w - 42);
-    let remaining = Math.floor(this.revealedChars);
+    let remaining = Math.floor(revealedChars);
     ctx.fillStyle = '#ffffff';
     for (let i = 0; i < wrapped.length && i < 5; i++) {
       if (remaining <= 0) break;
@@ -427,39 +487,96 @@ export class PoePatrimoineModal {
       ctx.fillText(slice, x + 14, y + 41 + i * 14);
       remaining -= lineStr.length + 1;
     }
+    ctx.restore();
 
     // Flèche clignotante ▼ en bas à droite de la boîte
-    const pageReady = this.isPageFullyRevealed();
-    this._drawBlinkingChevron(ctx, x + w - 20, y + h - 22, pageReady);
+    const pageReady = revealedChars >= fullText.length;
+    if (!isClosing) {
+      this._drawBlinkingChevron(ctx, x + w - 20, y + h - 22, pageReady);
+    }
 
-    // 3. Bouton cliquable « [S] Aller plus vite » juste sous le coin inférieur droit
+    // 3. Bouton cliquable « [S/TAB] Aller plus vite » juste sous le coin inférieur droit
     const fb = this.fastBtnZone;
+    const fby = fb.y + boxSlideY;
     ctx.fillStyle = 'rgba(9, 9, 11, 0.88)';
-    ctx.fillRect(fb.x, fb.y, fb.w, fb.h);
+    ctx.fillRect(fb.x, fby, fb.w, fb.h);
     ctx.strokeStyle = '#ffca28';
     ctx.lineWidth = 1;
-    ctx.strokeRect(fb.x + 0.5, fb.y + 0.5, fb.w - 1, fb.h - 1);
+    ctx.strokeRect(fb.x + 0.5, fby + 0.5, fb.w - 1, fb.h - 1);
     ctx.fillStyle = '#09090b';
     ctx.font = 'bold 8px monospace';
     ctx.textAlign = 'center';
     const fastLabel = pageReady ? '[S/TAB] Passer »»' : '[S/TAB] Aller plus vite »';
-    ctx.fillText(fastLabel, fb.x + fb.w / 2 + 1, fb.y + 12);
+    ctx.fillText(fastLabel, fb.x + fb.w / 2 + 1, fby + 12);
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(fastLabel, fb.x + fb.w / 2, fb.y + 11);
+    ctx.fillText(fastLabel, fb.x + fb.w / 2, fby + 11);
+    ctx.restore();
 
-    // 4. Portraits en bas de l'écran : Chat actif à gauche + Poe à droite
+    // 4. Portraits en bas de l'écran : Chat actif à gauche + Poe à droite (fondu + montée douce)
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const leftRect = { ...LEFT_PORTRAIT, y: LEFT_PORTRAIT.y + portraitSlideY };
+    const rightRect = { ...RIGHT_PORTRAIT, y: RIGHT_PORTRAIT.y + portraitSlideY };
     const catName = (activeCatCfg?.name || 'SKUNK').toUpperCase();
     const catPortraitKey = activeCatCfg?.sprites?.portrait || 'portrait_skunk';
     const catImg = assets?.get?.(catPortraitKey);
-    this._drawPortraitCard(ctx, LEFT_PORTRAIT, catImg, catName, { flipX: false, talkingBob: 0 });
+    this._drawPortraitCard(ctx, leftRect, catImg, catName, { flipX: false, talkingBob: 0 });
 
     const poeImg = assets?.get?.('poe_modal_portrait') || assets?.get?.('poe_portrait');
-    const speakingBob = !pageReady ? (Math.floor(this.elapsed * 10) % 2 === 0 ? -1 : 0) : 0;
-    this._drawPortraitCard(ctx, RIGHT_PORTRAIT, poeImg, 'POE', {
+    const speakingBob =
+      !isClosing && !pageReady ? (Math.floor(this.elapsed * 10) % 2 === 0 ? -1 : 0) : 0;
+    this._drawPortraitCard(ctx, rightRect, poeImg, 'POE', {
       flipX: true,
       talkingBob: speakingBob,
     });
+    ctx.restore();
 
     ctx.restore();
+  }
+
+  /**
+   * Rendu complet dans l'espace 480x270 (appelé via _renderUiScaled pour un pixel art parfait).
+   */
+  render(ctx, assets, activeCatCfg = null) {
+    if (!this.active || !this.entry) return;
+    if (activeCatCfg) {
+      this.lastActiveCatCfg = activeCatCfg;
+    }
+
+    const alpha = easeOutCubic(this.fadeElapsed / FADE_IN_DURATION);
+    const pageAlpha = easeOutCubic(this.pageElapsed / PAGE_FADE_DURATION);
+    this._renderFrame(ctx, assets, activeCatCfg, {
+      entry: this.entry,
+      pageIndex: this.pageIndex,
+      revealedChars: this.revealedChars,
+      alpha,
+      boxSlideY: Math.round((1 - alpha) * -8),
+      portraitSlideY: Math.round((1 - alpha) * 10),
+      pageAlpha,
+      isClosing: false,
+    });
+  }
+
+  /**
+   * Fondu sortant doux (0,28 s) affiché par-dessus la reprise immédiate du jeu.
+   */
+  renderClosingFade(ctx, assets) {
+    if (!this.closingFade) return;
+    const cf = this.closingFade;
+    const p = Math.min(1, cf.elapsed / Math.max(0.01, cf.duration));
+    const easedOut = 1 - easeOutCubic(p);
+    const alpha = cf.startAlpha * easedOut;
+    if (alpha <= 0.01) return;
+
+    this._renderFrame(ctx, assets, cf.activeCatCfg, {
+      entry: cf.entry,
+      pageIndex: cf.pageIndex,
+      revealedChars: cf.revealedChars,
+      alpha,
+      boxSlideY: Math.round(p * -6),
+      portraitSlideY: Math.round(p * 8),
+      pageAlpha: 1,
+      isClosing: true,
+    });
   }
 }

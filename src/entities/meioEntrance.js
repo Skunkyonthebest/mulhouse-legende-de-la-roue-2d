@@ -853,9 +853,17 @@ export class MeioEntranceController {
     const boxW = Math.min(vw - 20, 360);
     const boxH = 50;
     const bx = Math.floor((vw - boxW) / 2);
-    const by = Math.floor(vh * 0.17);
+
+    // Fondu d'apparition doux à l'entrée de la scène (0,35 s) + léger fondu texte à chaque changement de réplique (0,22 s)
+    const introP = Math.min(1, this.totalElapsed / 0.35);
+    const boxAlpha = 1 - Math.pow(1 - introP, 3);
+    const slideY = Math.round((1 - boxAlpha) * -6);
+    const by = Math.floor(vh * 0.17) + slideY;
+    const textP = Math.min(1, this.stepTimer / 0.22);
+    const textAlpha = boxAlpha * (1 - Math.pow(1 - textP, 2));
 
     ctx.save();
+    ctx.globalAlpha = boxAlpha;
     ctx.fillStyle = 'rgba(14, 8, 28, 0.92)';
     ctx.fillRect(bx, by, boxW, boxH);
     ctx.strokeStyle = accent;
@@ -871,7 +879,8 @@ export class MeioEntranceController {
     ctx.fillStyle = '#120820';
     ctx.fillText(speaker, bx + 8 + tagW / 2, by + 1);
 
-    // Lignes françaises
+    // Lignes françaises (fondu doux au changement de réplique)
+    ctx.globalAlpha = textAlpha;
     ctx.textAlign = 'left';
     ctx.font = 'bold 8px monospace';
     ctx.fillStyle = '#ffffff';
@@ -880,6 +889,7 @@ export class MeioEntranceController {
     ctx.fillText(line2, bx + 10, by + 31);
 
     // Indication skip discrète en bas à droite
+    ctx.globalAlpha = boxAlpha;
     ctx.textAlign = 'right';
     ctx.font = 'bold 6px monospace';
     ctx.fillStyle = '#80deea';

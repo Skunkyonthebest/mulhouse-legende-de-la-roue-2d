@@ -104,11 +104,17 @@ let closedCount = 0;
 assert.equal(modal.open('hotel_de_ville', { onClose: () => { closedCount += 1; } }), true);
 assert.equal(modal.getSnapshot().mode, POE_PATRIMOINE_MODAL);
 assert.equal(modal.getSnapshot().pageNumber, 1);
+assert.equal(modal.getSnapshot().fadeAlpha, 0, 'La fenêtre doit démarrer à alpha 0 (fondu entrant)');
 assert.equal(modal.isPageFullyRevealed(), false);
 
-// Effet machine à écrire progressif
+// Effet machine à écrire progressif + fondu d'apparition doux
 modal.update(0.2, { justPressed: new Set(), consumeCatSwitch() {} });
+assert.ok(modal.getSnapshot().fadeAlpha > 0.3 && modal.getSnapshot().fadeAlpha < 1, 'Le fondu entrant doit être progressif à 0.2 s');
 assert.ok(modal.getSnapshot().revealedChars > 5 && !modal.isPageFullyRevealed());
+
+// Fondu entrant complet après ~0.42 s
+modal.update(0.25, { justPressed: new Set(), consumeCatSwitch() {} });
+assert.equal(modal.getSnapshot().fadeAlpha, 1, 'Le fondu entrant doit atteindre 1.0');
 
 // Touche S : complète immédiatement la page en cours
 modal.update(0.016, { justPressed: new Set(['KeyS']), consumeCatSwitch() {} });
@@ -120,13 +126,16 @@ modal.update(0.016, { justPressed: new Set(['Enter']), consumeCatSwitch() {} });
 assert.equal(modal.getSnapshot().pageNumber, 2);
 assert.equal(modal.isPageFullyRevealed(), false);
 
-// Clic sur bouton « Aller plus vite » 2 fois : complète page 2, puis saute la fin du dialogue et reprend le jeu
+// Clic sur bouton « Aller plus vite » 2 fois : complète page 2, puis saute la fin du dialogue avec fondu sortant
 const fb = modal.fastBtnZone;
 modal.handleClick(fb.x + 10, fb.y + 5);
 assert.equal(modal.isPageFullyRevealed(), true);
 modal.handleClick(fb.x + 10, fb.y + 5);
 assert.equal(modal.isOpen(), false);
 assert.equal(closedCount, 1);
+assert.equal(modal.isFadingOut(), true, 'Un fondu sortant doux doit jouer à la fermeture');
+modal.updateClosingFade(0.35);
+assert.equal(modal.isFadingOut(), false, 'Le fondu sortant doit se terminer proprement');
 
 // Une seconde ouverture sans force est ignorée (1 seule fois par monument en partie)
 assert.equal(modal.open('hotel_de_ville'), false);
