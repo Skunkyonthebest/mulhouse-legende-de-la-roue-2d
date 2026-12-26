@@ -135,22 +135,42 @@ function createMockGame(level, startCatIndex = 1) {
   assert.equal(game.bob.verticalMode, false, 'Bob repasse en vue horizontale pour la dépose');
   assert.ok(game.enemies.length >= 6 && game.destructibles.length >= 5, 'Le tronçon Place Guillaume Tell -> Grand’Rue doit être peuplé');
 
-  // Déroule la descente planée et la dépose délicate (~4.55 s)
-  for (let i = 0; i < 30; i++) finale.update(0.05, game); // 1.50 s : approche planée en cours
-  assert.equal(finale.phase, 'bob_dropoff', 'La scène de dépose doit prendre son temps (encore en approche à 1.5 s)');
-  assert.equal(game.bob.mounted, true, 'Le chat doit encore être sur Bob pendant la descente planée');
+  // Déroule la redescente continue des 5 étages de la cathédrale -> TAB-11 -> TAB-12 -> dépose délicate (~9.0 s)
+  assert.equal(finale.isVerticalBackdropActive(), true, 'La redescente doit démarrer en décor vertical cathédrale (zéro coupure)');
+  assert.equal(game.camera.x, 4800, 'La caméra doit démarrer au sommet du Temple (x = 4800)');
+  assert.equal(finale.ascentProgress, 1);
 
-  for (let i = 0; i < 36; i++) finale.update(0.05, game); // 3.30 s : Bob posé, chat en cours de dépose délicate
+  for (let i = 0; i < 40; i++) finale.update(0.05, game); // 2.00 s : descente le long des 5 étages
   assert.equal(finale.phase, 'bob_dropoff');
+  assert.equal(finale.dropoffSubPhase, 'tower_descent');
+  assert.equal(finale.isVerticalBackdropActive(), true);
+  assert.ok(finale.ascentProgress > 0.1 && finale.ascentProgress < 0.9, 'La tour doit redescendre progressivement');
+  assert.equal(game.bob.mounted, true);
+
+  for (let i = 0; i < 44; i++) finale.update(0.05, game); // 4.20 s : fondu vers le parvis TAB-11
+  assert.equal(finale.dropoffSubPhase, 'parvis_blend');
+  assert.ok(finale.dropoffParvisBlend > 0.2);
+
+  for (let i = 0; i < 28; i++) finale.update(0.05, game); // 5.60 s : traversée latérale TAB-11 -> TAB-12 + brume
+  assert.equal(finale.dropoffSubPhase, 'horizontal_glide');
+  assert.equal(finale.isVerticalBackdropActive(), false);
+  assert.ok(game.camera.x > 4820 && game.camera.x < 5260, 'La caméra doit glisser en douceur de 4800 vers 5280');
+  assert.ok(finale.dropoffSeamMistAlpha > 0.3, 'La brume crépusculaire doit adoucir le raccord TAB-11 -> TAB-12');
+
+  for (let i = 0; i < 42; i++) finale.update(0.05, game); // 7.70 s : Bob posé sur Place Guillaume Tell, chat en dépose délicate
+  assert.equal(finale.phase, 'bob_dropoff');
+  assert.equal(finale.dropoffSubPhase, 'step_off');
+  assert.equal(game.camera.x, 5280);
   assert.equal(game.bob.mounted, false, 'Bob doit avoir commencé la dépose délicate du chat');
   assert.equal(game.bob.droppingOff, true, 'Bob doit rester calme au sol pendant que le chat descend');
 
-  for (let i = 0; i < 16; i++) finale.update(0.05, game); // 4.10 s : chat posé, Bob entame son envol gracieux
+  for (let i = 0; i < 18; i++) finale.update(0.05, game); // 8.60 s : chat posé, Bob entame son envol gracieux
   assert.equal(finale.phase, 'bob_dropoff');
+  assert.equal(finale.dropoffSubPhase, 'takeoff');
   assert.equal(game.player.y + game.player.h, level.groundY, 'Le chat doit être posé sur floorY avant l’envol de Bob');
   assert.equal(game.bob.leaving, true, 'Bob doit amorcer son envol d’au revoir en douceur');
 
-  for (let i = 0; i < 12; i++) finale.update(0.05, game); // 4.70 s : fin de séquence, reprise contrôle joueur
+  for (let i = 0; i < 12; i++) finale.update(0.05, game); // 9.20 s : fin de séquence, reprise contrôle joueur
   assert.equal(finale.phase, 'grand_rue_crossing', 'Après la dépose, la phase doit passer en grand_rue_crossing jouable');
   assert.equal(finale.cityMode, 'CITY_HORIZONTAL', 'Le mode horizontal CITY_HORIZONTAL doit être actif');
   assert.equal(finale.isBlockingGameplay(), false, 'Le joueur doit reprendre immédiatement le contrôle normal');
@@ -163,7 +183,7 @@ function createMockGame(level, startCatIndex = 1) {
   // Bob quitte proprement l'écran sans jamais ré-embarquer le chat
   for (let i = 0; i < 80; i++) game.bob.updateParked(0.05, game);
   assert.equal(game.bob.alive, false, 'Bob doit quitter l’écran proprement');
-  console.log('✓ 2. Boss vaincu -> Dépose délicate par Bob (~4.55 s, floorY, invuln, CITY_HORIZONTAL, départ gracieux) OK');
+  console.log('✓ 2. Boss vaincu -> Redescente cathédrale 5 étages -> TAB-11 -> TAB-12 -> Dépose délicate (~9.0 s) OK');
 }
 
 // ── 3. Scène longue Meio (WALK -> INTRO_IDLE -> GRAB_BOOK -> CAST_SPELL -> BOOK_DIVE -> LORE_STAGE) ─
@@ -240,6 +260,13 @@ function createMockGame(level, startCatIndex = 1) {
 
   assert.equal(finale.warpToStage('dropoff', game), true);
   assert.equal(finale.phase, 'bob_dropoff');
+  assert.equal(finale.skipBobDropOff(game), false, 'Le délai de grâce doit bloquer un skip involontaire');
+  for (let i = 0; i < 8; i++) finale.update(0.05, game); // 0.40 s
+  assert.equal(finale.skipBobDropOff(game), true, 'Le skip de la redescente cathédrale doit fonctionner');
+  assert.equal(finale.phase, 'grand_rue_crossing');
+  assert.equal(finale.isVerticalBackdropActive(), false);
+  assert.equal(game.camera.x, 5280);
+  assert.equal(game.player.y + game.player.h, level.groundY);
 
   assert.equal(finale.warpToStage('grandrue', game), true);
   assert.equal(finale.phase, 'grand_rue_crossing');

@@ -222,8 +222,8 @@ export class ArcadeHUD {
     ctx.fillText(scoreStr, scoreRight, scoreY);
     ctx.textAlign = 'left';
 
-    // --- INDICATEUR MONTURE DRAGON BOB (permanent jusqu'à la fin de la mission) ---
-    if (game.bob && game.bob.mounted) {
+    // --- INDICATEUR MONTURE DRAGON BOB (masqué pendant la cinématique calme de redescente bob_dropoff) ---
+    if (game.bob && game.bob.mounted && game.finale?.phase !== 'bob_dropoff') {
       const bx = 6;
       const by = 55;
       const bw = 138;

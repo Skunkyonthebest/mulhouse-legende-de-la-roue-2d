@@ -206,12 +206,15 @@
     "bobDropOff": {
       "id": "dropoff",
       "segmentId": "TAB-12",
-      "label": "Dépose par Bob — Place Guillaume Tell",
+      "label": "Redescente du Temple & dépose par Bob — Place Guillaume Tell",
+      "templeX": 4800,
       "worldX": 5280,
       "minCameraX": 5280,
       "dropTargetX": 5366,
       "catLandX": 5414,
-      "descendDuration": 4.55,
+      "towerDescentDuration": 4.6,
+      "horizontalGlideDuration": 2.0,
+      "descendDuration": 9.0,
       "catInvulnDuration": 1.7,
       "cityMode": "CITY_HORIZONTAL"
     },
@@ -369,8 +372,8 @@
       "propsSlots": [
         {
           "type": "klapperstein",
-          "offsetX": 374,
-          "offsetY": -18,
+          "offsetX": 186,
+          "offsetY": -6,
           "label": "Klapperstein"
         }
       ]

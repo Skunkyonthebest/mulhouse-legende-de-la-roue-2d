@@ -140,6 +140,16 @@
 - **Cinématique Meio (`src/entities/meioEntrance.js`)** : ajout d'un fondu entrant doux (`0,35 s`, glissement `-6 px`) sur la boîte de dialogue de Meio et d'un léger fondu texte (`0,22 s`) entre les répliques.
 - **Validation** : `npm test` (8/8 dont nouvelles assertions fade-in/fade-out dans `scripts/test_poe_guide.mjs`), `npm run build` (`2,04 s`) et validation navigateur sur `?debug=modal-hdv` OK (0 erreur JS ; fichiers protégés intacts).
 
+## Jalon 2.29 — Klapperstein agrandi, sculpté et mis en valeur sur l'Hôtel de Ville (2026-12-26)
+- **Emplacement & lisibilité (`src/levels/mulhouse-segments.json`)** : déplacement du Klapperstein sur le pan de mur rose gauche de la façade de l'Hôtel de Ville (`TAB-10`, `offsetX: 186, offsetY: -6`), en accord avec le texte de Poe et parfaitement dégagé aussi bien en jeu qu'entre les portraits de `POE_PATRIMOINE_MODAL`.
+- **Pixel art 16-bit détaillé (`src/levels/parallax.js`)** : remplacement de l'ancien carré `10×9` par une tête en grès sculptée `22×23 px` avec potence et chaîne en fer forgé, léger balancement animé (`animTime`), halo doré discret, ombre portée murale, yeux écarquillés, grande langue rouge tirée et plaque patrimoniale en laiton `KLAPPERSTEIN`.
+- **Validation** : `npm test` (8/8), `npm run build` (`1,56 s`) et inspection visuelle navigateur sur `?debug=modal-hdv` (modale ouverte puis jeu actif) OK (0 erreur JS ; zéro chevauchement avec la corniche ni les portraits ; fichiers protégés intacts).
+
+## Jalon 2.30 — Redescente continue de la cathédrale par Bob jusqu'à la dépose délicate (~9,0 s) (2026-12-26)
+- **Descente continue en 4 temps (`src/levels/templeAscentPhase.js`, `src/levels/mulhouse-segments.json`)** : après la victoire sur Amiral Ciboulo, zéro coupure de caméra : (1) redescente verticale des 5 étages 1:1 du Temple Saint-Étienne (`0 → 4,6 s`, `ascentProgress: 1 → 0` + fondu inverse sans saut vers le parvis `TAB-11` avec fontaine/manège, Bob en vol plané latéral en courbes gauche ↔ droite), (2) glissade caméra & vol fluide `TAB-11 (4800) → TAB-12 (5280)` (`4,6 → 6,6 s`) adouci par une brume crépusculaire dorée au raccord, (3) poser amorti & dépose délicate du chat sur Place Guillaume Tell (`6,6 → 8,3 s`, `MERCI BOB !`), (4) envol gracieux d'au revoir (`8,3 → 9,0 s`) avant reprise du jeu (`CITY_HORIZONTAL`, `GO! ->`).
+- **Habillage cinématique & skip (`src/ui/hud.js`, `src/main.js`, `src/levels/templeAscentPhase.js`)** : barre de combat `BOB EN VOL` masquée pendant `bob_dropoff`, bannière de victoire en fondu (`VICTOIRE ! AMIRAL CIBOULO VAINCU !`), étincelles dorées, pastille discrète `[ENTRÉE / ESPACE / TAP] PASSER` et méthode `skipBobDropOff()` (clavier + tap) après délai de grâce `0,35 s`.
+- **Validation** : `npm test` (8/8 dont assertions complètes multi-étapes et skip dans `scripts/test_mulhouse_finale_meio.mjs`), `npm run build` (`1,07 s`) et validation navigateur chronométrée sur `?debug=dropoff` (`1,18 s`, `3,42 s`, `5,75 s`, `8,17 s`, `9,95 s`) OK (0 erreur JS ; `physics.js`, `catController.js` et `animator.js` intacts).
+
 
 
 

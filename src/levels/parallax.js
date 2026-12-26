@@ -68,14 +68,16 @@ export function renderParallaxBackground(ctx, camera, level, assets) {
 /**
  * Saynètes pixel-art discrètes liées aux emplacements patrimoniaux (`propsSlots`) des tableaux Mulhouse.
  */
-function renderPatrimoinePropSlot(ctx, slot, worldX, groundY) {
+function renderPatrimoinePropSlot(ctx, slot, worldX, groundY, animTime = 0) {
   const x = Math.floor(worldX + (slot.offsetX || 0));
   const y = Math.floor(groundY + (slot.offsetY || 0));
 
   ctx.save();
-  // Petite ombre au sol
-  ctx.fillStyle = 'rgba(18, 12, 24, 0.35)';
-  ctx.fillRect(x - 7, y - 1, 14, 3);
+  // Petite ombre au sol (uniquement pour les objets posés au sol, pas pour le Klapperstein suspendu au mur)
+  if (slot.type !== 'klapperstein') {
+    ctx.fillStyle = 'rgba(18, 12, 24, 0.35)';
+    ctx.fillRect(x - 7, y - 1, 14, 3);
+  }
 
   switch (slot.type) {
     case 'kougelhopf':
@@ -126,21 +128,122 @@ function renderPatrimoinePropSlot(ctx, slot, worldX, groundY) {
       ctx.fillRect(x - 2, y - 12, 2, 2);
       break;
 
-    case 'klapperstein':
-      // Pierre des bavards suspendue par sa chaîne près de l'Hôtel de Ville
-      ctx.fillStyle = '#37474f';
-      ctx.fillRect(x - 1, y - 22, 2, 10);
-      ctx.fillStyle = '#90a4ae';
-      ctx.fillRect(x - 5, y - 12, 10, 9);
+    case 'klapperstein': {
+      // Klapperstein — célèbre « pierre des bavards » sculptée, suspendue par sa chaîne en fer forgé sur la façade de l'Hôtel de Ville
+      const sway = Math.round(Math.sin(animTime * 1.7) * 1);
+      const hx = x + sway;
+      const topY = y - 42;
+      const headTop = y - 31;
+
+      // Halo doré discret pour attirer l'œil sur le monument patrimonial
+      ctx.fillStyle = 'rgba(255, 224, 130, 0.22)';
+      ctx.fillRect(hx - 13, headTop - 2, 26, 26);
+
+      // Potence / applique murale en fer forgé
+      ctx.fillStyle = '#1b1622';
+      ctx.fillRect(x - 6, topY, 12, 5);
+      ctx.fillStyle = '#546e7a';
+      ctx.fillRect(x - 5, topY + 1, 10, 3);
+      ctx.fillStyle = '#b0bec5';
+      ctx.fillRect(x - 4, topY + 1, 8, 1);
+
+      // Chaîne en fer forgé (3 maillons épais + anneau de suspension)
+      ctx.fillStyle = '#1b1622';
+      ctx.fillRect(x - 2, topY + 4, 4, 8);
+      ctx.fillStyle = '#78909c';
+      ctx.fillRect(x - 1, topY + 5, 2, 2);
+      ctx.fillRect(hx - 1, topY + 8, 2, 2);
       ctx.fillStyle = '#cfd8dc';
-      ctx.fillRect(x - 4, y - 11, 8, 2);
-      // Visage tirant la langue
-      ctx.fillStyle = '#263238';
-      ctx.fillRect(x - 3, y - 9, 2, 2);
-      ctx.fillRect(x + 1, y - 9, 2, 2);
-      ctx.fillStyle = '#ef5350';
-      ctx.fillRect(x - 1, y - 6, 2, 3);
+      ctx.fillRect(x - 1, topY + 5, 1, 1);
+      ctx.fillRect(hx - 1, topY + 8, 1, 1);
+
+      // Ombre portée marquée de la pierre sur la façade rose
+      ctx.fillStyle = 'rgba(18, 10, 26, 0.56)';
+      ctx.fillRect(hx - 9, headTop + 3, 21, 19);
+      ctx.fillRect(hx - 7, headTop + 1, 17, 23);
+
+      // Silhouette ovale sculptée (contour sombre 16-bit)
+      ctx.fillStyle = '#1e1726';
+      ctx.fillRect(hx - 8, headTop - 1, 16, 23);
+      ctx.fillRect(hx - 10, headTop + 1, 20, 19);
+      ctx.fillRect(hx - 11, headTop + 4, 22, 13);
+
+      // Corps de la pierre en grès gris-ocre sculpté
+      ctx.fillStyle = '#9aa8b2';
+      ctx.fillRect(hx - 7, headTop, 14, 21);
+      ctx.fillRect(hx - 9, headTop + 2, 18, 17);
+      ctx.fillRect(hx - 10, headTop + 5, 20, 11);
+
+      // Ombrage pierre (bas & joue droite)
+      ctx.fillStyle = '#6c7a84';
+      ctx.fillRect(hx - 8, headTop + 16, 16, 4);
+      ctx.fillRect(hx - 6, headTop + 19, 12, 2);
+      ctx.fillRect(hx + 6, headTop + 4, 4, 12);
+
+      // Reliefs éclairés (front, pommettes & reflet crépusculaire)
+      ctx.fillStyle = '#d4dee3';
+      ctx.fillRect(hx - 7, headTop + 1, 12, 3);
+      ctx.fillRect(hx - 9, headTop + 4, 3, 7);
+      ctx.fillRect(hx - 8, headTop + 11, 3, 3);
+      ctx.fillRect(hx + 4, headTop + 11, 3, 3);
+      ctx.fillStyle = '#f5ebd6';
+      ctx.fillRect(hx - 6, headTop + 1, 8, 1);
+
+      // Sourcils froncés sculptés
+      ctx.fillStyle = '#2d2636';
+      ctx.fillRect(hx - 7, headTop + 5, 5, 2);
+      ctx.fillRect(hx + 2, headTop + 5, 5, 2);
+
+      // Grands yeux écarquillés très lisibles
+      ctx.fillStyle = '#1b1422';
+      ctx.fillRect(hx - 7, headTop + 7, 5, 4);
+      ctx.fillRect(hx + 2, headTop + 7, 5, 4);
+      ctx.fillStyle = '#f5f5f5';
+      ctx.fillRect(hx - 6, headTop + 8, 3, 2);
+      ctx.fillRect(hx + 3, headTop + 8, 3, 2);
+      ctx.fillStyle = '#141018';
+      ctx.fillRect(hx - 5, headTop + 8, 2, 2);
+      ctx.fillRect(hx + 3, headTop + 8, 2, 2);
+
+      // Nez sculpté
+      ctx.fillStyle = '#cfd8dc';
+      ctx.fillRect(hx - 1, headTop + 8, 2, 4);
+      ctx.fillStyle = '#455059';
+      ctx.fillRect(hx - 2, headTop + 11, 4, 1);
+
+      // Bouche grimaçante grande ouverte
+      ctx.fillStyle = '#1a0e1b';
+      ctx.fillRect(hx - 6, headTop + 13, 12, 5);
+      ctx.fillStyle = '#eceff1';
+      ctx.fillRect(hx - 5, headTop + 13, 10, 1);
+
+      // Grosse langue rouge-corail tirée (symbole emblématique du Klapperstein)
+      ctx.fillStyle = '#7f1218';
+      ctx.fillRect(hx - 4, headTop + 15, 8, 8);
+      ctx.fillRect(hx - 3, headTop + 22, 6, 2);
+      ctx.fillStyle = '#e53935';
+      ctx.fillRect(hx - 3, headTop + 15, 6, 7);
+      ctx.fillRect(hx - 2, headTop + 21, 4, 2);
+      ctx.fillStyle = '#ff8a80';
+      ctx.fillRect(hx - 2, headTop + 16, 2, 4);
+      ctx.fillStyle = '#b71c1c';
+      ctx.fillRect(hx, headTop + 16, 1, 5);
+
+      // Petite plaque patrimoniale en laiton sous la pierre
+      const pw = 50;
+      const px = x - Math.floor(pw / 2);
+      const py = y - 6;
+      ctx.fillStyle = 'rgba(18, 12, 22, 0.92)';
+      ctx.fillRect(px, py, pw, 9);
+      ctx.strokeStyle = '#ffca28';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px + 0.5, py + 0.5, pw - 1, 8);
+      ctx.fillStyle = '#ffe082';
+      ctx.font = 'bold 6px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('KLAPPERSTEIN', x, py + 7);
       break;
+    }
 
     default:
       break;
@@ -216,7 +319,7 @@ export function renderPlayableStreet(ctx, camera, level, assets, finale = null) 
         const segRight = seg.worldX + seg.width;
         if (segRight < viewLeft || seg.worldX > viewRight) continue;
         for (const slot of seg.propsSlots) {
-          renderPatrimoinePropSlot(ctx, slot, seg.worldX, level.groundY);
+          renderPatrimoinePropSlot(ctx, slot, seg.worldX, level.groundY, animTime);
         }
       }
     }

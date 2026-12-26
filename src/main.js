@@ -216,6 +216,12 @@ class MulhouseGame {
         return;
       }
 
+      // Redescente de la cathédrale & dépose par Bob : un tap/clic passe directement à la fin de la dépose
+      if (this.mode === 'playing' && this.finale?.phase === 'bob_dropoff') {
+        this.finale.skipBobDropOff(this);
+        return;
+      }
+
       // Pause panoramique Temple : un tap/clic passe immédiatement la pause
       if (this.mode === 'playing' && this.finale?.phase === 'temple_panorama') {
         this.finale.panoramaTimer = 0;

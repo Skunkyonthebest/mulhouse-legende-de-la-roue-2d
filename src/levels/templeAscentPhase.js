@@ -258,8 +258,15 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
     return;
   }
 
-  // 2. Ascension verticale 1:1 Dragon Spirit (0 m -> 97 m sur 90 s) & Sommet 97 m (Boss Amiral Ciboulo)
-  const prog = finale.phase === 'time_boss' ? 1 : Math.max(0, Math.min(1, finale.ascentProgress || 0));
+  // 2. Ascension verticale 1:1 Dragon Spirit (0 m -> 97 m), Sommet (Boss) & Redescente continue de la cathédrale (97 m -> 0 m)
+  const isDescent = finale.phase === 'bob_dropoff';
+  const parvisBlend = isDescent ? Math.max(0, Math.min(1, finale.dropoffParvisBlend || 0)) : 0;
+  const prog =
+    finale.phase === 'time_boss'
+      ? 1
+      : isDescent && parvisBlend > 0
+      ? 0
+      : Math.max(0, Math.min(1, finale.ascentProgress || 0));
   const startTowerY = h - totalTowerH; // -2920 : parvis & triple portail en bas
   // Dans l'Étage 5 (0..638), la croix culmine à y=330 : summitTowerY = -200 place la croix à y=130 (plein ciel au-dessus !)
   const summitTowerY = totalTowerH >= 2000 ? -200 : 112;
@@ -276,10 +283,27 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
   // Tour verticale modulaire 1:1 (5 étages cullés, 0 % d'étirement)
   drawTower1to1(towerY);
 
+  // Fin de redescente : fondu inverse exact du décollage vers le parvis TAB-11 (fontaine & manège animés) calé sur y = 0
+  if (isDescent && parvisBlend > 0.005) {
+    const ease = parvisBlend < 0.5
+      ? 2 * parvisBlend * parvisBlend
+      : 1 - Math.pow(-2 * parvisBlend + 2, 2) / 2;
+    const shiftY = Math.floor((1 - ease) * 26);
+    ctx.save();
+    ctx.globalAlpha = ease;
+    if (tab11Img) {
+      ctx.drawImage(tab11Img, x0, shiftY, w, h);
+    }
+    if (tab11Seg?.animatedBackdrop) {
+      renderTempleAnimatedBackdrop(ctx, tab11Seg, t, shiftY);
+    }
+    ctx.restore();
+  }
+
   // Lueur chaude respirante sur la Grande Rosace (située vers y=2190 de la tour complète)
   const roseScreenY = towerY + 2190;
-  if (roseScreenY > -70 && roseScreenY < h + 70) {
-    const glow = 0.11 + Math.sin(t * 2.6) * 0.04;
+  if (roseScreenY > -70 && roseScreenY < h + 70 && parvisBlend < 0.85) {
+    const glow = (0.11 + Math.sin(t * 2.6) * 0.04) * (1 - parvisBlend);
     const rg = ctx.createRadialGradient(x0 + 240, roseScreenY, 8, x0 + 240, roseScreenY, 64);
     rg.addColorStop(0, `rgba(255, 224, 130, ${(glow * 1.4).toFixed(3)})`);
     rg.addColorStop(0.55, `rgba(255, 167, 38, ${glow.toFixed(3)})`);
@@ -294,7 +318,7 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
     renderCelestialTimeWheel(ctx, x0, t, wheelAlpha);
   }
 
-  // Étoiles scintillantes douces qui défilent légèrement vers le bas dans le ciel du sommet
+  // Étoiles scintillantes douces qui défilent légèrement dans le ciel du sommet
   const starAlpha = Math.max(0, Math.min(1, (prog - 0.82) / 0.14));
   if (starAlpha > 0) {
     ctx.save();
@@ -311,48 +335,55 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
     ctx.restore();
   }
 
-  // Parallaxe atmosphérique : bancs de nuages crépusculaires en scrolling vertical continu (ascension ET Boss)
-  const isVerticalScroll = finale.phase === 'bob_ascent' || finale.phase === 'time_boss';
-  const cloudAlpha = Math.max(0, Math.min(1, (prog - 0.34) / 0.28));
-  if (cloudAlpha > 0) {
+  // Parallaxe atmosphérique : bancs de nuages crépusculaires en scrolling vertical continu (ascension, Boss ET redescente)
+  const isVerticalScroll = finale.phase === 'bob_ascent' || finale.phase === 'time_boss' || (isDescent && parvisBlend < 0.7);
+  const cloudAlpha = Math.max(0, Math.min(1, (prog - 0.28) / 0.28)) * (1 - parvisBlend);
+  if (cloudAlpha > 0.01) {
     ctx.save();
-    const cloudSpeed = finale.phase === 'time_boss' ? 62 : 48;
-    const cloudScrollY = isVerticalScroll ? Math.floor(t * cloudSpeed) % (h + 90) : 0;
+    const cloudSpeed = finale.phase === 'time_boss' ? 62 : isDescent ? 76 : 48;
+    const spanY = h + 60;
+    const rawCloudY = isVerticalScroll ? Math.floor(t * cloudSpeed) % spanY : 0;
+    const cloudScrollY = isDescent ? (spanY - rawCloudY) % spanY : rawCloudY;
     const drift1 = Math.floor(t * 14) % w;
     ctx.globalAlpha = cloudAlpha * 0.24;
     ctx.fillStyle = prog > 0.72 ? '#f7b292' : '#ffd0a6';
     for (let rep = -1; rep <= 1; rep++) {
       const ox = x0 + rep * w - drift1;
-      const cyA = isVerticalScroll ? ((cloudScrollY + 40) % (h + 60)) - 30 : 182;
-      const cyB = isVerticalScroll ? ((cloudScrollY + 175) % (h + 60)) - 30 : 216;
+      const cyA = isVerticalScroll ? ((cloudScrollY + 40) % spanY) - 30 : 182;
+      const cyB = isVerticalScroll ? ((cloudScrollY + 175) % spanY) - 30 : 216;
       ctx.fillRect(ox + 10, cyA, 112, 7);
       ctx.fillRect(ox + 28, cyA - 4, 66, 4);
       ctx.fillRect(ox + 328, cyB, 126, 8);
       ctx.fillRect(ox + 354, cyB - 5, 72, 5);
     }
     if (prog > 0.72) {
-      const fastCloudY = isVerticalScroll ? Math.floor(t * 92) % (h + 70) : 0;
-      ctx.globalAlpha = Math.min(1, (prog - 0.72) / 0.24) * 0.20;
+      const rawFast = isVerticalScroll ? Math.floor(t * 92) % spanY : 0;
+      const fastCloudY = isDescent ? (spanY - rawFast) % spanY : rawFast;
+      ctx.globalAlpha = Math.min(1, (prog - 0.72) / 0.24) * 0.20 * (1 - parvisBlend);
       ctx.fillStyle = '#ffe0b2';
-      const cyC = isVerticalScroll ? ((fastCloudY + 10) % (h + 60)) - 30 : 242;
-      const cyD = isVerticalScroll ? ((fastCloudY + 145) % (h + 60)) - 30 : 246;
+      const cyC = isVerticalScroll ? ((fastCloudY + 10) % spanY) - 30 : 242;
+      const cyD = isVerticalScroll ? ((fastCloudY + 145) % spanY) - 30 : 246;
       ctx.fillRect(x0 + 8, cyC, 118, 8);
       ctx.fillRect(x0 + 354, cyD, 118, 9);
     }
     ctx.restore();
   }
 
-  // Filets d'air verticaux continus sur les bords pendant la montée ET le combat du Boss
+  // Filets d'air verticaux continus sur les bords (vers le bas en montée/Boss, vers le haut en redescente douce)
   if (isVerticalScroll) {
     ctx.strokeStyle =
       finale.phase === 'time_boss'
         ? 'rgba(255, 236, 179, 0.28)'
+        : isDescent
+        ? `rgba(255, 236, 179, ${(0.20 * (1 - parvisBlend)).toFixed(3)})`
         : 'rgba(255, 236, 179, 0.24)';
     ctx.lineWidth = 1;
-    const windSpeed = finale.phase === 'time_boss' ? 245 : 220;
+    const windSpeed = finale.phase === 'time_boss' ? 245 : isDescent ? 165 : 220;
+    const windSpan = h + 40;
     for (let i = 0; i < 12; i++) {
       const side = i % 2 === 0 ? 10 + (i * 11) % 52 : w - 64 + (i * 13) % 52;
-      const ly = Math.floor((t * windSpeed + i * 53) % (h + 40)) - 20;
+      const rawY = Math.floor((t * windSpeed + i * 53) % windSpan);
+      const ly = (isDescent ? windSpan - rawY : rawY) - 20;
       ctx.beginPath();
       ctx.moveTo(x0 + side, ly);
       ctx.lineTo(x0 + side, ly + 16);
@@ -402,7 +433,12 @@ export class FinaleAct1AController {
     this.ascentStart = { x: 0, y: 0, camX: 0 };
     this.timeBossSpawned = false;
     this.dropoffTimer = 0;
-    this.dropoffStart = { x: 5224, y: -46 };
+    this.dropoffStart = { x: 4915, y: 72 };
+    this.dropoffSubPhase = 'idle';
+    this.dropoffVerticalActive = false;
+    this.dropoffParvisBlend = 0;
+    this.dropoffSeamMistAlpha = 0;
+    this.dropoffGrace = 0;
     this.dropoffTouchdownDone = false;
     this.dropoffCatLanded = false;
     this.dropoffTakeoffStarted = false;
@@ -427,7 +463,8 @@ export class FinaleAct1AController {
     return (
       this.phase === 'bob_takeoff' ||
       this.phase === 'bob_ascent' ||
-      this.phase === 'time_boss'
+      this.phase === 'time_boss' ||
+      (this.phase === 'bob_dropoff' && this.dropoffVerticalActive)
     );
   }
 
@@ -559,13 +596,24 @@ export class FinaleAct1AController {
       return false;
     }
 
-    // --- TEMPS 5 (ACTIF, ~4.55 s) : Descente planée et dépose délicate du chat par Bob sur Place Guillaume Tell (TAB-12) ---
+    // --- TEMPS 5 (ACTIF, ~9.0 s, skippable) : Redescente continue des 5 étages de la cathédrale -> TAB-11 -> TAB-12 -> dépose délicate ---
     if (this.phase === 'bob_dropoff' && dropCfg) {
-      const dur = dropCfg.descendDuration || 4.55;
       this.dropoffTimer += dt;
       this.dropoffSparkTimer += dt;
+      if (this.dropoffGrace > 0) {
+        this.dropoffGrace = Math.max(0, this.dropoffGrace - dt);
+      }
+
+      // Skip clavier propre (Entrée / Espace) après un court délai de grâce
+      const jp = game.input?.justPressed;
+      if (this.dropoffGrace <= 0 && jp && (jp.has('Enter') || jp.has('Space'))) {
+        this.skipBobDropOff(game);
+        return true;
+      }
 
       const t = this.dropoffTimer;
+      const templeX = dropCfg.templeX ?? (bobCfg?.lockX || 4800);
+      const worldX = dropCfg.worldX ?? 5280;
       const groundY = this.level.groundY || 236;
       const bobH = game.bob ? game.bob.h : 46;
       const targetBobX = dropCfg.dropTargetX || 5366;
@@ -575,20 +623,118 @@ export class FinaleAct1AController {
       const catLandX = dropCfg.catLandX || 5414;
       const catGroundY = groundY - game.player.h;
 
-      // Découpage proportionnel en 4 temps doux (calibré sur 4.55 s par défaut)
-      const tApproachEnd = dur * 0.40; // 0.00 -> 1.82 s : approche planée depuis le ciel
-      const tTouchdownEnd = dur * 0.66; // 1.82 -> 3.00 s : descente ralentie & poser doux sur les pavés
-      const tStepOffEnd = dur * 0.84; // 3.00 -> 3.82 s : dépose délicate du chat (petit bond doux + regard)
-      const tCatTouch = dur * 0.79; // ~3.59 s : contact doux des pattes du chat au sol
+      const tTowerEnd = dropCfg.towerDescentDuration || 4.6;
+      const tParvisStart = Math.max(0.5, tTowerEnd - 0.75);
+      const tGlideEnd = tTowerEnd + (dropCfg.horizontalGlideDuration || 2.0);
+      const tTouchdownEnd = tGlideEnd + 0.85;
+      const tCatTouch = tTouchdownEnd + 0.60;
+      const tStepOffEnd = tTouchdownEnd + 0.85;
+      const dur = Math.max(tStepOffEnd + 0.70, dropCfg.descendDuration || 9.0);
+
+      const smoothstep = (v) => {
+        const c = Math.max(0, Math.min(1, v));
+        return c * c * (3 - 2 * c);
+      };
+
+      const parvisExitX = templeX + 290;
+      const parvisExitY = 128;
 
       let catOnGround = false;
       let catVy = 0;
 
-      if (t < tApproachEnd) {
-        // 1. Approche planée douce en courbe depuis le ciel crépusculaire
-        const p = Math.min(1, t / tApproachEnd);
-        const eased = 1 - Math.pow(1 - p, 3);
-        const glideArc = Math.sin(p * Math.PI) * 14;
+      if (t < tTowerEnd) {
+        // 1. Redescente verticale continue des 5 étages de la cathédrale (97 m -> parvis TAB-11)
+        this.dropoffVerticalActive = true;
+        this.dropoffSeamMistAlpha = 0;
+        this.level.title = 'DESCENTE DU TEMPLE SAINT-ÉTIENNE';
+
+        if (t < tParvisStart) {
+          this.dropoffSubPhase = 'tower_descent';
+          const towerP = smoothstep(t / tParvisStart);
+          this.ascentProgress = Math.max(0, 1 - towerP);
+          this.altitudeMeters = Math.round(this.ascentProgress * 97);
+          this.dropoffParvisBlend = 0;
+        } else {
+          this.dropoffSubPhase = 'parvis_blend';
+          this.ascentProgress = 0;
+          this.altitudeMeters = 0;
+          this.dropoffParvisBlend = Math.min(1, (t - tParvisStart) / Math.max(0.01, tTowerEnd - tParvisStart));
+        }
+
+        game.camera.levelWidth = this.level.width;
+        game.camera.minX = templeX;
+        game.camera.x = templeX;
+        game.camera.lockAt(templeX);
+
+        // Vol plané latéral en courbes douces gauche <-> droite devant la cathédrale
+        const seg1End = tTowerEnd * 0.32;
+        const seg2End = tTowerEnd * 0.65;
+        let bx = templeX + 115;
+        let by = 72;
+        let facing = 1;
+        if (t < seg1End) {
+          const p = smoothstep(t / seg1End);
+          bx = templeX + 115 + (320 - 115) * p;
+          by = 72 + (96 - 72) * p + Math.sin(p * Math.PI) * 7;
+          facing = 1;
+        } else if (t < seg2End) {
+          const p = smoothstep((t - seg1End) / (seg2End - seg1End));
+          bx = templeX + 320 + (110 - 320) * p;
+          by = 96 + (116 - 96) * p + Math.sin(p * Math.PI) * 8;
+          facing = -1;
+        } else {
+          const p = smoothstep((t - seg2End) / (tTowerEnd - seg2End));
+          bx = templeX + 110 + (290 - 110) * p;
+          by = 116 + (parvisExitY - 116) * p + Math.sin(p * Math.PI) * 6;
+          facing = 1;
+        }
+
+        if (game.bob) {
+          game.bob.age += dt;
+          game.bob.mounted = true;
+          game.bob.droppingOff = false;
+          game.bob.leaving = false;
+          game.bob.verticalMode = false;
+          game.bob.hoverScale = 1;
+          game.bob.facing = facing;
+          game.bob.x = bx;
+          game.bob.y = by;
+
+          game.player.x = game.bob.x + game.bob.w / 2 - game.player.w / 2;
+          game.player.y = game.bob.y + 4;
+          game.player.vx = 0;
+          game.player.vy = 0;
+          game.player.facing = facing;
+
+          if (this.dropoffSparkTimer >= 0.14) {
+            this.dropoffSparkTimer = 0;
+            const tailX = facing >= 0 ? game.bob.x + 8 : game.bob.x + game.bob.w - 8;
+            game.particles?.spawnHitSparks?.(tailX, game.bob.y + 22, '#ffe082', 2);
+          }
+        }
+      } else if (t < tGlideEnd) {
+        // 2. Vol latéral continu de TAB-11 (parvis du Temple) vers TAB-12 (Place Guillaume Tell) + brume crépusculaire au raccord
+        this.dropoffSubPhase = 'horizontal_glide';
+        this.dropoffVerticalActive = false;
+        this.dropoffParvisBlend = 1;
+        this.ascentProgress = 0;
+        this.altitudeMeters = 0;
+
+        const p = Math.min(1, (t - tTowerEnd) / Math.max(0.01, tGlideEnd - tTowerEnd));
+        const ease = smoothstep(p);
+        this.dropoffSeamMistAlpha = Math.sin(p * Math.PI);
+
+        const camX = Math.floor(templeX + (worldX - templeX) * ease);
+        game.camera.levelWidth = this.level.width;
+        game.camera.minX = camX;
+        game.camera.x = camX;
+        game.camera.lockAt(camX);
+
+        this.level.title =
+          p < 0.48
+            ? 'PLACE DE LA RÉUNION — VOL VERS LA VILLE'
+            : 'PLACE GUILLAUME TELL — DÉPOSE PAR BOB';
+
         if (game.bob) {
           game.bob.age += dt;
           game.bob.mounted = true;
@@ -597,8 +743,8 @@ export class FinaleAct1AController {
           game.bob.verticalMode = false;
           game.bob.hoverScale = 1;
           game.bob.facing = 1;
-          game.bob.x = this.dropoffStart.x + (hoverX - this.dropoffStart.x) * eased;
-          game.bob.y = this.dropoffStart.y + (hoverY - this.dropoffStart.y) * eased + glideArc;
+          game.bob.x = parvisExitX + (hoverX - parvisExitX) * ease;
+          game.bob.y = parvisExitY + (hoverY - parvisExitY) * ease - Math.sin(p * Math.PI) * 12;
 
           game.player.x = game.bob.x + game.bob.w / 2 - game.player.w / 2;
           game.player.y = game.bob.y + 4;
@@ -606,16 +752,25 @@ export class FinaleAct1AController {
           game.player.vy = 0;
           game.player.facing = 1;
 
-          // Fines étincelles dorées dans le sillage des ailes
-          if (this.dropoffSparkTimer >= 0.16) {
+          if (this.dropoffSparkTimer >= 0.14) {
             this.dropoffSparkTimer = 0;
-            game.particles?.spawnHitSparks?.(game.bob.x + 10, game.bob.y + 22, '#ffe082', 2);
+            game.particles?.spawnHitSparks?.(game.bob.x + 8, game.bob.y + 22, '#ffe082', 2);
           }
         }
       } else if (t < tTouchdownEnd) {
-        // 2. Descente ralentie & poser tout en douceur sur Place Guillaume Tell
-        const p = Math.min(1, (t - tApproachEnd) / Math.max(0.01, tTouchdownEnd - tApproachEnd));
-        const smooth = p * p * (3 - 2 * p);
+        // 3a. Descente ralentie & poser tout en douceur sur Place Guillaume Tell (TAB-12)
+        this.dropoffSubPhase = 'touchdown';
+        this.dropoffVerticalActive = false;
+        this.dropoffSeamMistAlpha = 0;
+        this.level.title = 'PLACE GUILLAUME TELL — DÉPOSE PAR BOB';
+
+        game.camera.levelWidth = this.level.width;
+        game.camera.minX = worldX;
+        game.camera.x = worldX;
+        game.camera.lockAt(worldX);
+
+        const p = Math.min(1, (t - tGlideEnd) / Math.max(0.01, tTouchdownEnd - tGlideEnd));
+        const smooth = smoothstep(p);
         if (game.bob) {
           game.bob.age += dt;
           game.bob.mounted = true;
@@ -634,7 +789,11 @@ export class FinaleAct1AController {
           game.player.facing = 1;
         }
       } else if (t < tStepOffEnd) {
-        // 3. Bob se pose calmement et le chat descend délicatement en petit arc jusqu'au sol pavé
+        // 3b. Bob se pose calmement et le chat descend délicatement en petit arc jusqu'au sol pavé
+        this.dropoffSubPhase = 'step_off';
+        this.dropoffVerticalActive = false;
+        this.dropoffSeamMistAlpha = 0;
+
         if (!this.dropoffTouchdownDone) {
           this.dropoffTouchdownDone = true;
           game.particles?.spawnLandingDust?.(targetBobX + (game.bob ? game.bob.w / 2 : 34), groundY, 5);
@@ -655,7 +814,7 @@ export class FinaleAct1AController {
         const catStartY = targetBobY + 4;
         if (t < tCatTouch) {
           const hopP = Math.min(1, (t - tTouchdownEnd) / Math.max(0.01, tCatTouch - tTouchdownEnd));
-          const easeX = hopP * hopP * (3 - 2 * hopP);
+          const easeX = smoothstep(hopP);
           const hopArc = -Math.sin(hopP * Math.PI) * 11;
           game.player.x = catStartX + (catLandX - catStartX) * easeX;
           game.player.y = catStartY + (catGroundY - catStartY) * hopP + hopArc;
@@ -682,12 +841,14 @@ export class FinaleAct1AController {
           game.player.vx = 0;
           game.player.vy = 0;
           game.player.onGround = true;
-          // Regarde un instant Bob avec gratitude avant son envol
           game.player.facing = -1;
           catOnGround = true;
         }
       } else {
         // 4. Bob redéploie ses ailes et s'envole gracieusement vers le ciel crépusculaire
+        this.dropoffSubPhase = 'takeoff';
+        this.dropoffVerticalActive = false;
+        this.dropoffSeamMistAlpha = 0;
         if (!this.dropoffCatLanded) {
           this.dropoffCatLanded = true;
         }
@@ -714,8 +875,7 @@ export class FinaleAct1AController {
         game.player.vx = 0;
         game.player.vy = 0;
         game.player.onGround = true;
-        // Le chat suit Bob des yeux puis se tourne vers la Grand'Rue
-        game.player.facing = t < dur * 0.94 ? -1 : 1;
+        game.player.facing = t < dur - 0.25 ? -1 : 1;
         catOnGround = true;
       }
 
@@ -1021,19 +1181,23 @@ export class FinaleAct1AController {
   }
 
   /**
-   * 1. DÉPOSE DU CHAT PAR BOB (juste après la victoire sur le Boss « au-dessus du temps ») :
-   * Bob descend sur Place Guillaume Tell (TAB-12) et dépose le chat actif sur floorY.
+   * 1. REDESCENTE DE LA CATHÉDRALE & DÉPOSE DU CHAT PAR BOB (juste après la victoire sur Amiral Ciboulo) :
+   * Bob redescend en continu les 5 étages du Temple (4800), traverse vers Place Guillaume Tell (5280) et dépose le chat sur floorY.
    */
   startBobDropOff(game) {
     const dropCfg = this.cfg?.bobDropOff || {
+      templeX: 4800,
       worldX: 5280,
       minCameraX: 5280,
       dropTargetX: 5366,
       catLandX: 5414,
-      descendDuration: 4.55,
+      towerDescentDuration: 4.6,
+      horizontalGlideDuration: 2.0,
+      descendDuration: 9.0,
       catInvulnDuration: 1.7,
       cityMode: 'CITY_HORIZONTAL',
     };
+    const templeX = dropCfg.templeX ?? (this.cfg?.ascentBobTimeBoss?.lockX || 4800);
 
     this.hdvEntered = true;
     this.templeThresholdCrossed = true;
@@ -1042,13 +1206,20 @@ export class FinaleAct1AController {
     this.timeBossSpawned = true;
     this.phase = 'bob_dropoff';
     this.cityMode = dropCfg.cityMode || 'CITY_HORIZONTAL';
+    this.ascentProgress = 1;
+    this.altitudeMeters = 97;
     this.dropoffTimer = 0;
-    this.dropoffStart = { x: dropCfg.worldX - 56, y: -46 };
+    this.dropoffStart = { x: templeX + 115, y: 72 };
+    this.dropoffSubPhase = 'tower_descent';
+    this.dropoffVerticalActive = true;
+    this.dropoffParvisBlend = 0;
+    this.dropoffSeamMistAlpha = 0;
+    this.dropoffGrace = 0.35;
     this.dropoffTouchdownDone = false;
     this.dropoffCatLanded = false;
     this.dropoffTakeoffStarted = false;
     this.dropoffSparkTimer = 0;
-    this.level.title = 'PLACE GUILLAUME TELL — DÉPOSE PAR BOB';
+    this.level.title = 'DESCENTE DU TEMPLE SAINT-ÉTIENNE';
 
     // Nettoie le combat aérien du boss
     game.boss = null;
@@ -1058,14 +1229,14 @@ export class FinaleAct1AController {
     game.projectiles = [];
     if (game.stormZones) game.stormZones = [];
 
-    // Ouvre la caméra sur le tronçon Place Guillaume Tell -> Bibliothèque Grand'Rue (5280..8640)
+    // Démarre la caméra au sommet de la tour du Temple (x = 4800, zéro coupure après le boss !)
     game.camera.levelWidth = this.level.width;
     game.camera.unlock();
-    game.camera.minX = dropCfg.minCameraX || 5280;
-    game.camera.x = dropCfg.worldX || 5280;
-    game.camera.lockAt(dropCfg.worldX || 5280);
+    game.camera.minX = templeX;
+    game.camera.x = templeX;
+    game.camera.lockAt(templeX);
 
-    // Conserve le chat actif (Skunk | Poppy | Coco) sur Bob pendant la descente planée
+    // Conserve le chat actif (Skunk | Poppy | Coco) sur Bob pendant la redescente planée latérale
     if (!game.bob || !game.bob.alive) {
       game.bob = new BobMount(this.dropoffStart.x, this.dropoffStart.y);
     }
@@ -1090,8 +1261,33 @@ export class FinaleAct1AController {
     this._populateGrandRueStretch(game);
 
     game.flashInfo?.setUrgentMessage?.(
-      "FLASH INFO : COMBAT AÉRIEN TERMINÉ ! BOB RAMÈNE L'ÉQUIPE PLACE GUILLAUME TELL !"
+      "FLASH INFO : VICTOIRE ! BOB REDESCEND DE LA CATHÉDRALE VERS PLACE GUILLAUME TELL !"
     );
+  }
+
+  /**
+   * Permet au joueur de passer proprement la cinématique de redescente (Entrée / Espace / tap).
+   */
+  skipBobDropOff(game) {
+    if (this.phase !== 'bob_dropoff' || this.dropoffGrace > 0) return false;
+    const dropCfg = this.cfg?.bobDropOff || {
+      worldX: 5280,
+      minCameraX: 5280,
+      dropTargetX: 5366,
+      catLandX: 5414,
+      catInvulnDuration: 1.7,
+    };
+    const groundY = this.level.groundY || 236;
+    if (game.bob) {
+      game.bob.x = dropCfg.dropTargetX || 5366;
+      game.bob.y = groundY - game.bob.h - 14;
+      game.bob.droppingOff = false;
+      game.bob.mounted = false;
+      game.bob.leaving = true;
+      game.bob.leaveElapsed = 0;
+    }
+    this._completeBobDropOff(game);
+    return true;
   }
 
   _completeBobDropOff(game) {
@@ -1102,6 +1298,13 @@ export class FinaleAct1AController {
       catInvulnDuration: 1.7,
     };
     const groundY = this.level.groundY || 236;
+
+    this.dropoffVerticalActive = false;
+    this.dropoffParvisBlend = 1;
+    this.dropoffSeamMistAlpha = 0;
+    this.dropoffSubPhase = 'done';
+    this.ascentProgress = 0;
+    this.altitudeMeters = 0;
 
     // Assure que Bob poursuit son envol gracieux et que le chat est posé proprement sur floorY
     if (game.bob) {
@@ -1431,16 +1634,31 @@ export class FinaleAct1AController {
   }
 
   /**
-   * Rendu monde de Meio (appelé dans l'espace monde 480x270 de main.js après les personnages).
+   * Rendu monde de Meio et brume crépusculaire dorée au raccord TAB-11 -> TAB-12 pendant la redescente de Bob.
    */
   renderWorldOverlay(ctx, game) {
+    if (this.phase === 'bob_dropoff' && this.dropoffSeamMistAlpha > 0.01) {
+      const seamX = this.cfg?.bobDropOff?.worldX ?? 5280;
+      const a = this.dropoffSeamMistAlpha;
+      const mistW = 148;
+      ctx.save();
+      const grad = ctx.createLinearGradient(seamX - mistW / 2, 0, seamX + mistW / 2, 0);
+      grad.addColorStop(0, 'rgba(255, 198, 128, 0)');
+      grad.addColorStop(0.32, `rgba(255, 198, 128, ${(0.24 * a).toFixed(3)})`);
+      grad.addColorStop(0.5, `rgba(255, 224, 155, ${(0.44 * a).toFixed(3)})`);
+      grad.addColorStop(0.68, `rgba(196, 124, 156, ${(0.24 * a).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(196, 124, 156, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(Math.floor(seamX - mistW / 2), 0, mistW, VIEW_H);
+      ctx.restore();
+    }
     if (this.phase === 'meio_finale' && this.meio) {
       this.meio.renderWorld(ctx, game.assets, this.level.groundY);
     }
   }
 
   /**
-   * Overlays écran : pause panoramique, décollage, altitude, Meio & transition de chapitre, badge debug.
+   * Overlays écran : pause panoramique, décollage, redescente victorieuse, Meio & transition de chapitre, badge debug.
    */
   renderOverlay(ctx, game) {
     const vw = game.viewW || VIEW_W;
@@ -1495,6 +1713,66 @@ export class FinaleAct1AController {
       ctx.fillStyle = '#fff59d';
       ctx.fillText('ASCENSION DU TEMPLE SAINT-ÉTIENNE !', Math.floor(vw / 2), bannerY + 14);
       ctx.restore();
+    }
+
+    // 2b. Habillage cinématique de la redescente victorieuse (bannière de victoire + lueur raccord + skip discret)
+    if (this.phase === 'bob_dropoff') {
+      const t = this.dropoffTimer;
+
+      // Léger voile lumineux doré lors de la traversée TAB-11 -> TAB-12
+      if (this.dropoffSeamMistAlpha > 0.01) {
+        ctx.save();
+        ctx.fillStyle = `rgba(255, 214, 150, ${(this.dropoffSeamMistAlpha * 0.14).toFixed(3)})`;
+        ctx.fillRect(0, 0, vw, vh);
+        ctx.restore();
+      }
+
+      // Court message de victoire en fondu au début de la redescente (0.15 s -> 2.85 s)
+      if (t >= 0.12 && t <= 2.9) {
+        const fadeIn = Math.min(1, (t - 0.12) / 0.35);
+        const fadeOut = Math.min(1, (2.9 - t) / 0.45);
+        const alpha = Math.max(0, Math.min(fadeIn, fadeOut));
+        if (alpha > 0.02) {
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          const boxW = Math.min(vw - 24, 300);
+          const boxH = 30;
+          const bx = Math.floor((vw - boxW) / 2);
+          const by = Math.floor(vh * 0.18) + Math.round((1 - fadeIn) * -5);
+          ctx.fillStyle = 'rgba(14, 10, 26, 0.86)';
+          ctx.fillRect(bx, by, boxW, boxH);
+          ctx.strokeStyle = '#ffca28';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx + 0.5, by + 0.5, boxW - 1, boxH - 1);
+          ctx.textAlign = 'center';
+          ctx.font = 'bold 8px monospace';
+          ctx.fillStyle = '#ffca28';
+          ctx.fillText('VICTOIRE ! AMIRAL CIBOULO VAINCU !', Math.floor(vw / 2), by + 12);
+          ctx.font = 'bold 7px monospace';
+          ctx.fillStyle = '#fff3e0';
+          ctx.fillText('Bob redescend doucement vers Mulhouse…', Math.floor(vw / 2), by + 23);
+          ctx.restore();
+        }
+      }
+
+      // Indication discrète [ENTRÉE / ESPACE / TAP] PASSER en bas de l'écran
+      if (t >= 0.4 && this.dropoffSubPhase !== 'takeoff') {
+        const label = '[ENTRÉE / ESPACE / TAP] PASSER';
+        ctx.save();
+        ctx.font = 'bold 6px monospace';
+        const pillW = Math.ceil(ctx.measureText(label).width) + 14;
+        const pillX = Math.floor((vw - pillW) / 2);
+        const pillY = vh - 16;
+        ctx.fillStyle = 'rgba(12, 10, 22, 0.72)';
+        ctx.fillRect(pillX, pillY, pillW, 11);
+        ctx.strokeStyle = 'rgba(255, 202, 40, 0.55)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(pillX + 0.5, pillY + 0.5, pillW - 1, 10);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = Math.floor(this.animTime * 3.5) % 2 === 0 ? '#80deea' : '#e0f7fa';
+        ctx.fillText(label, Math.floor(vw / 2), pillY + 8);
+        ctx.restore();
+      }
     }
 
     // (Jauge d'altitude en mètres retirée pour garder le couloir d'ascension entièrement dégagé)
