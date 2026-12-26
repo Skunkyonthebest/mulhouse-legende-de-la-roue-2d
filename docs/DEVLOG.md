@@ -102,6 +102,22 @@
 - **Étape 2 — Scène longue Meio & grimoire (`docs/references/meio-animations.jpg`, `public/assets/sprites/meio-sheet.png`, `src/data/cutscene-meio.json`, `src/entities/meioEntrance.js`, `src/levels/parallax.js`, `src/levels/templeAscentPhase.js`)** : feuille unifiée 5 états (`walk`, `grab_book`, `cast_spell`, `idle`, `hurt`), cinématique skippable (`WALK` → `IDLE` + réplique Poe carte de lecteur/marque-page → `GRAB_BOOK` Musée Galactique + Skunk « Pas touche au livre ! » → `CAST_SPELL` + bandeau `FLASH INFO` bas d'écran), puis transition `BOOK_DIVE` → `LORE_STAGE` jouable enchaînant 4 Légendes d'Alsace sans aucun `startTravel`.
 - **Raccourcis debug & validation** : raccourcis séparés `?debug=poe` (`J`/`F4` + `K` cycle états + `P` Carnet), `?debug=meio` (`O`/`F3`) et `?debug=lore` (`L`/`F5` + `N` légende suivante) ; `npm test` (8/8 dont `test_poe_guide.mjs`), `npm run build` (`1,86 s`) et validation navigateur complète des 3 modes OK (0 erreur JS ; `physics.js`, `catController.js` et `animator.js` intacts).
 
+## Jalon 2.21 — Suppression du compteur de mètres lors de l'ascension du Temple (2026-12-26)
+- **Suppression visuelle (`src/levels/templeAscentPhase.js`)** : retrait complet de la jauge verticale d'altitude en mètres (`97M` / `${altitudeMeters}M`) à droite de l'écran pendant l'ascension et retrait des mentions `97 M` sur les titres, bannières de décollage et bannières du Boss (en conservant la progression interne `ascentProgress` intacte).
+- **Validation** : `npm test` (8/8), `npm run build` (`1,84 s`) et validation navigateur sur `?debug=bob` et `?debug=boss` OK (0 erreur JS, couloir d'ascension entièrement dégagé ; fichiers protégés intacts).
+
+## Jalon 2.22 — Posture de protection (Bas maintenu sans bouger au sol) (2026-12-26)
+- **Mécanique de garde (`src/player/catController.js`)** : ajout de `guarding` / `isProtecting()` actif uniquement lorsque le joueur maintient Bas au sol sans bouger (`|moveAxis| <= 0.15`), bloquant 100 % des dégâts (projectiles et contacts) avec recul amorti, étincelles cyan-or, son de parade, texte `PROTÉGÉ !`, conservation de la série de plats et dôme d'énergie protecteur rendu autour du chat ; la protection se désactive instantanément dès qu'on bouge, saute ou relâche Bas (hurtbox accroupie et tir interdit accroupi intacts).
+- **HUD & tests (`src/ui/hud.js`, `scripts/test_mobile_crouch_and_lock.mjs`)** : badge `PROTECTION` dans le HUD et nouveaux tests couvrant les 3 chats (Bas immobile = protégé, Bas + mouvement = vulnérable).
+- **Validation** : `npm test` (8/8), `npm run build` (`1,31 s`) et validation navigateur sur `?debug=grandrue` OK (dôme + badge actifs en `ArrowDown` immobile, coupés immédiatement en `ArrowDown + ArrowRight`, 0 erreur JS).
+
+## Jalon 2.23 — Chats progressifs accrochés sur Bob en mode Dragon Spirit (Feu I / II / III) (2026-12-26)
+- **Formations multi-chats (`src/player/bobMount.js`, `src/main.js`)** : ajout de `getDragonSpiritRiders(player)` reliant visuellement le niveau de tir de Bob au nombre de chats sur son dos en mode vertical (`Feu I` : chat actif centré ; `Feu II Double tir` : 2 chats distincts accrochés côte à côte ; `Feu III Triple tir` : les 3 chats Skunk, Poppy et Coco en formation V avec léger balancement d'ailes), plus bannières de montée en puissance et paramètre debug `?fire=1|2|3`.
+- **Validation** : `npm test` (8/8 dont nouvelles assertions dans `scripts/test_temple_ascent.mjs`), `npm run build` et validation navigateur des formations 2 chats (`?debug=boss`) et 3 chats (`?debug=boss&fire=3`) OK (0 erreur JS).
+
+
+
+
 
 
 

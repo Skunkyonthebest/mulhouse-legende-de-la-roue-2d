@@ -488,4 +488,50 @@ for (let i = 0; i < CATS_CONFIG.length; i++) {
   }
 }
 
-console.log('OK: tous les tests mobile Bas, accroupi 2 frames + esquive, tir interdit accroupi et pogo aérien sont validés !');
+// 7. Protection active quand Bas est maintenu SANS bouger (et désactivée dès qu'on bouge)
+{
+  for (let i = 0; i < CATS_CONFIG.length; i++) {
+    const cfg = CATS_CONFIG[i];
+    const player = new CatController(i);
+    const game = createMockGame(player);
+    player.x = 100;
+    player.y = GROUND_Y - player.h;
+    player.onGround = true;
+    player.bretzelStreak = 3;
+
+    // 7a. Bas maintenu sans bouger -> en protection (0 dégât, streak préservé)
+    dom.dirBtns.down.dispatch('pointerdown', { pointerId: 40 + i, clientX: 69, clientY: 294 });
+    player.update(1 / 60, input, game);
+    assert.equal(player.isProtecting(), true, `${cfg.id} doit être en protection (Bas + immobile)`);
+
+    const hpProtected = player.getActiveState().hp;
+    player.takeDamage(25, -140, game);
+    assert.equal(
+      player.getActiveState().hp,
+      hpProtected,
+      `${cfg.id} en protection ne doit subir aucun dégât`
+    );
+    assert.equal(player.bretzelStreak, 3, 'La protection doit préserver la série de plats');
+    window.dispatch('pointerup', { pointerId: 40 + i });
+
+    // 7b. Bas + mouvement latéral (down-right) -> plus en protection (subit des dégâts)
+    dom.dirBtns['down-right'].dispatch('pointerdown', { pointerId: 50 + i, clientX: 109, clientY: 294 });
+    player.update(1 / 60, input, game);
+    assert.equal(player.crouching, true);
+    assert.equal(
+      player.isProtecting(),
+      false,
+      `${cfg.id} ne doit PAS être en protection lorsqu'il se déplace`
+    );
+    const hpMoving = player.getActiveState().hp;
+    player.invulnTimer = 0;
+    player.takeDamage(20, -120, game);
+    assert.ok(
+      player.getActiveState().hp < hpMoving,
+      `${cfg.id} en déplacement (Bas + Droite) doit subir des dégâts`
+    );
+    window.dispatch('pointerup', { pointerId: 50 + i });
+  }
+}
+
+console.log('OK: tous les tests mobile Bas, accroupi 2 frames + protection immobile, tir interdit accroupi et pogo aérien sont validés !');

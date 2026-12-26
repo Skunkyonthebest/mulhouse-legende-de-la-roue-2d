@@ -147,26 +147,37 @@ function createInput(overrides = {}) {
   assert.equal(game.bob.verticalMode, true, 'Bob doit basculer en mode vertical Dragon Spirit');
   assert.equal(game.bob.fireLevel, 1, 'Bob démarre l’ascension au niveau de Feu 1');
 
-  // Tir vertical Niveau 1 (Simple)
+  // Tir vertical Niveau 1 (Simple -> 1 chat sur Bob)
+  assert.equal(game.bob.getDragonSpiritRiders(game.player).length, 1, 'Feu niveau 1 doit afficher 1 chat sur Bob');
   game.projectiles = [];
   game.bob.fireTimer = 0;
   game.bob.updateMounted(0.05, createInput({ attack: true }), game.player, game);
   assert.equal(game.projectiles.length, 1, 'Feu niveau 1 doit tirer 1 flamme verticale');
   assert.ok(game.projectiles[0].vy < -300, 'La flamme Dragon Spirit doit monter verticalement');
 
-  // Ramassage 1re orbe fire_orb -> Niveau 2 (Double Feu)
+  // Ramassage 1re orbe fire_orb -> Niveau 2 (Double Feu -> 2 chats accrochés à Bob)
   const orb1 = new Collectible(game.bob.x + 16, game.bob.y + 12, 'fire_orb');
   orb1.update(0.02, game);
   assert.equal(game.bob.fireLevel, 2, 'La 1re orbe fire_orb doit passer Bob en Double Feu (lv 2)');
+  const riders2 = game.bob.getDragonSpiritRiders(game.player);
+  assert.equal(riders2.length, 2, 'Double tir doit accrocher un 2e chat à Bob');
+  assert.equal(new Set(riders2.map((r) => r.cfg.id)).size, 2, 'Les 2 chats sur Bob doivent être distincts');
   game.projectiles = [];
   game.bob.fireTimer = 0;
   game.bob.updateMounted(0.05, createInput({ attack: true }), game.player, game);
   assert.equal(game.projectiles.length, 2, 'Feu niveau 2 doit tirer 2 flammes verticales');
 
-  // Ramassage 2e orbe fire_orb -> Niveau 3 (Triple Feu en éventail)
+  // Ramassage 2e orbe fire_orb -> Niveau 3 (Triple Feu en éventail -> les 3 chats sur Bob)
   const orb2 = new Collectible(game.bob.x + 16, game.bob.y + 12, 'fire_orb');
   orb2.update(0.02, game);
   assert.equal(game.bob.fireLevel, 3, 'La 2e orbe fire_orb doit passer Bob en Triple Feu Max (lv 3)');
+  const riders3 = game.bob.getDragonSpiritRiders(game.player);
+  assert.equal(riders3.length, 3, 'Triple tir doit placer les 3 chats sur le dos de Bob');
+  assert.deepEqual(
+    new Set(riders3.map((r) => r.cfg.id)),
+    new Set(['skunk', 'poppy', 'coco']),
+    'Skunk, Poppy et Coco doivent tous être sur le dos de Bob en Triple tir'
+  );
   game.projectiles = [];
   game.bob.fireTimer = 0;
   game.bob.updateMounted(0.05, createInput({ attack: true }), game.player, game);

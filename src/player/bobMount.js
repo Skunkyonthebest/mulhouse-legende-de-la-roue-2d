@@ -6,6 +6,7 @@
 import { aabbOverlap } from '../core/physics.js';
 import { PlayerProjectile } from '../entities/projectile.js';
 import { BOB_ATTACKS } from './combatBalance.js';
+import { CATS_CONFIG } from './catsConfig.js';
 
 const METEOR_COOLDOWN = BOB_ATTACKS.meteor.cooldown;
 
@@ -27,10 +28,40 @@ export class BobMount {
     this.age = 0;
     // Mode Ascension verticale façon Dragon Spirit (PC Engine)
     this.verticalMode = false;
-    this.fireLevel = 1; // 1: Feu Simple, 2: Double Feu, 3: Triple Feu en éventail
+    this.fireLevel = 1; // 1: Feu Simple (1 chat), 2: Double Feu (2 chats), 3: Triple Feu (3 chats)
     this.bankX = 0;
     // Départ propre hors de l'écran après la dépose du chat (Place Guillaume Tell)
     this.leaving = false;
+  }
+
+  /**
+   * Retourne les chats visibles sur le dos de Bob en mode Dragon Spirit selon le niveau de tir :
+   * - fireLevel 1 : chat actif seul au centre
+   * - fireLevel 2 (Double tir) : 2 chats accrochés côte à côte
+   * - fireLevel 3 (Triple tir) : les 3 chats en formation V sur le dos de Bob !
+   */
+  getDragonSpiritRiders(player) {
+    const activeIdx = player ? player.activeIndex || 0 : 0;
+    const total = CATS_CONFIG.length;
+    const c0 = CATS_CONFIG[activeIdx % total];
+    const c1 = CATS_CONFIG[(activeIdx + 1) % total];
+    const c2 = CATS_CONFIG[(activeIdx + 2) % total];
+
+    if (this.fireLevel >= 3) {
+      // Ordre de dessin : flanc gauche, flanc droit, puis chat actif au centre devant
+      return [
+        { cfg: c1, ox: -13, oy: 3, scale: 0.74, tilt: -0.14, flank: true },
+        { cfg: c2, ox: 13, oy: 3, scale: 0.74, tilt: 0.14, flank: true },
+        { cfg: c0, ox: 0, oy: -5, scale: 0.80, tilt: 0, flank: false },
+      ];
+    }
+    if (this.fireLevel === 2) {
+      return [
+        { cfg: c1, ox: 8, oy: 1, scale: 0.78, tilt: 0.08, flank: true },
+        { cfg: c0, ox: -8, oy: 0, scale: 0.78, tilt: -0.08, flank: false },
+      ];
+    }
+    return [{ cfg: c0, ox: 0, oy: 1, scale: 0.82, tilt: 0, flank: false }];
   }
 
   upgradeFirePower(game) {
@@ -45,11 +76,11 @@ export class BobMount {
     game.particles?.spawnHitSparks?.(cx, cy, '#fff59d', 10);
 
     if (this.fireLevel === 2 && prev < 2) {
-      game.particles?.spawnBigBanner?.(cx, this.y - 12, 'DOUBLE FEU !', '#ffca28');
-      game.flashInfo?.setUrgentMessage?.('POWER-UP DRAGON SPIRIT : DOUBLE SOUFFLE DE FEU !');
+      game.particles?.spawnBigBanner?.(cx, this.y - 12, 'DOUBLE FEU • 2 CHATS !', '#ffca28');
+      game.flashInfo?.setUrgentMessage?.('POWER-UP DRAGON SPIRIT : DOUBLE TIR — 2E CHAT ACCROCHÉ À BOB !');
     } else if (this.fireLevel === 3 && prev < 3) {
-      game.particles?.spawnBigBanner?.(cx, this.y - 12, 'TRIPLE FEU MAX !', '#ff7043');
-      game.flashInfo?.setUrgentMessage?.('PUISSANCE MAX : TRIPLE SOUFFLE EN ÉVENTAIL !');
+      game.particles?.spawnBigBanner?.(cx, this.y - 12, 'TRIPLE FEU • LES 3 CHATS !', '#ff7043');
+      game.flashInfo?.setUrgentMessage?.('PUISSANCE MAX : TRIPLE TIR — LES 3 CHATS SUR LE DOS DE BOB !');
     } else {
       game.score += 150;
       game.particles?.spawnFloatingText?.(cx, this.y - 10, 'FEU MAX +400 !', '#fff59d');
@@ -323,17 +354,24 @@ export class BobMount {
         ctx.fill();
       }
 
-      // Chat actif vu de dos installé bien centré sur la selle de Bob !
+      // 1 chat (Feu I), 2 chats accrochés (Double tir), ou les 3 chats sur le dos de Bob (Triple tir) !
       if (player) {
-        const catCfg = player.getActiveConfig();
-        const catImg = assets.get(catCfg.sprites.back || catCfg.sprites.idleUp || catCfg.sprites.idle);
-        if (catImg) {
-          const isBack = Boolean(catCfg.sprites.back && assets.get(catCfg.sprites.back));
-          const scale = isBack ? 0.82 : 0.44;
+        const riders = this.getDragonSpiritRiders(player);
+        const wingBob = Math.round(Math.sin(this.age * 15) * 1);
+        for (const r of riders) {
+          const catImg = assets.get(r.cfg.sprites.back || r.cfg.sprites.idleUp || r.cfg.sprites.idle);
+          if (!catImg) continue;
+          const isBack = Boolean(r.cfg.sprites.back && assets.get(r.cfg.sprites.back));
+          const scale = isBack ? r.scale : r.scale * 0.54;
           const cw = Math.floor(catImg.width * scale);
           const ch = Math.floor(catImg.height * scale);
-          const dy = isBack ? Math.floor(-ch / 2 + 1) : Math.floor(-ch / 2 - 4);
-          ctx.drawImage(catImg, Math.floor(-cw / 2), dy, cw, ch);
+          const dy = isBack ? Math.floor(-ch / 2 + r.oy + (r.flank ? wingBob : 0)) : Math.floor(-ch / 2 - 4 + r.oy);
+
+          ctx.save();
+          ctx.translate(Math.floor(r.ox), dy + Math.floor(ch / 2));
+          if (r.tilt) ctx.rotate(r.tilt);
+          ctx.drawImage(catImg, Math.floor(-cw / 2), Math.floor(-ch / 2), cw, ch);
+          ctx.restore();
         }
       }
       ctx.restore();

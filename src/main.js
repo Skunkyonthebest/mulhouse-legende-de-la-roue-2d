@@ -96,6 +96,10 @@ class MulhouseGame {
       return this.finale.warpToStage(stageId, this);
     };
     window.__debugPoe = (action = 'cycle') => this._debugPoeAction(action);
+    window.__debugSetBobFire = (lv) => {
+      if (this.bob) this.bob.fireLevel = Math.max(1, Math.min(3, Number(lv) || 1));
+      return this.bob ? this.bob.fireLevel : 0;
+    };
   }
 
   /**
@@ -359,6 +363,10 @@ class MulhouseGame {
         this._enterPoeDebugDemo();
       } else {
         this.finale.warpToStage(dbg, this);
+        const fireParam = Number(params.get('fire'));
+        if (this.bob && fireParam >= 1 && fireParam <= 3) {
+          this.bob.fireLevel = fireParam;
+        }
       }
     }
   }

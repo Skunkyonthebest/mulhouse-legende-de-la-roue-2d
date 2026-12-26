@@ -40,6 +40,9 @@ export class CatController {
     this.onGround = false;
     this.wasOnGround = false;
     this.crouching = false;
+    this.guarding = false;
+    this.guardFlashTimer = 0;
+    this.guardBlockCooldown = 0;
     this.prevVy = 0;
     this.touchingWall = 0;
 
@@ -140,6 +143,7 @@ export class CatController {
   setCrouching(active) {
     const cfg = this.getActiveConfig();
     const next = Boolean(active);
+    if (!next) this.guarding = false;
     const targetH = next ? cfg.crouchHitboxH : cfg.hitboxH;
     const wasCrouching = this.crouching;
     if (this.crouching !== next || this.h !== targetH) {
@@ -161,7 +165,15 @@ export class CatController {
       h: this.h,
       bottom: this.y + this.h,
       crouching: this.crouching,
+      guarding: this.guarding,
     };
+  }
+
+  /**
+   * Vrai lorsque le joueur maintient Bas au sol sans bouger (posture de protection active).
+   */
+  isProtecting() {
+    return Boolean(this.guarding && this.crouching && this.onGround && !this.hyperBall);
   }
 
   addEnergy(amount) {
@@ -338,6 +350,30 @@ export class CatController {
       game?.particles?.spawnFloatingText?.(this.x + this.w / 2, this.y - 10, 'ARMURE !', '#ffca28');
       return;
     }
+    // Posture de protection (Bas maintenu sans bouger au sol) : bloque 100 % des dégâts !
+    if (this.isProtecting()) {
+      this.guardFlashTimer = 0.24;
+      this.vx = knockX * 0.2;
+      if (this.guardBlockCooldown <= 0) {
+        this.guardBlockCooldown = 0.26;
+        if (game?.audio?.playShieldHit) game.audio.playShieldHit();
+        else game?.audio?.playHit?.();
+        game?.camera?.shake?.(1.6, 0.08);
+        game?.particles?.spawnHitSparks?.(
+          this.x + this.w / 2,
+          this.y + this.h * 0.35,
+          '#80deea',
+          7
+        );
+        game?.particles?.spawnFloatingText?.(
+          this.x + this.w / 2,
+          this.y - 12,
+          'PROTÉGÉ !',
+          '#80deea'
+        );
+      }
+      return;
+    }
     if (this.invulnTimer > 0 || this.hyperBall) return;
     const state = this.getActiveState();
 
@@ -403,6 +439,10 @@ export class CatController {
     if (this.invulnTimer > 0) this.invulnTimer -= dt;
     if (this.hitFlashTimer > 0) this.hitFlashTimer -= dt;
     if (this.switchFlashTimer > 0) this.switchFlashTimer -= dt;
+    if (this.guardFlashTimer > 0) this.guardFlashTimer = Math.max(0, this.guardFlashTimer - dt);
+    if (this.guardBlockCooldown > 0) {
+      this.guardBlockCooldown = Math.max(0, this.guardBlockCooldown - dt);
+    }
     if (this.dropThroughTimer > 0) this.dropThroughTimer -= dt;
     if (this.fatModeTimer > 0) this.fatModeTimer = Math.max(0, this.fatModeTimer - dt);
     if (this.choucrouteBuffTimer > 0) this.choucrouteBuffTimer = Math.max(0, this.choucrouteBuffTimer - dt);
@@ -681,7 +721,10 @@ export class CatController {
     });
 
     // Synchroniser la posture accroupie après la résolution sol (atterrissage en Bas maintenu ou chute d'un rebord)
-    this.setCrouching(this.onGround && input.isDown() && !input.isUp() && !this.hyperBall);
+    const isCrouchingNow = this.onGround && input.isDown() && !input.isUp() && !this.hyperBall;
+    this.setCrouching(isCrouchingNow);
+    // Protection active uniquement si Bas maintenu au sol ET personnage immobile (ne bouge pas)
+    this.guarding = Boolean(isCrouchingNow && Math.abs(moveAxis) <= 0.15);
 
     // Détection d'atterrissage -> onde de choc si Plongeon sismique de Skunk, sinon squash & poussière
     if (!this.wasOnGround && this.onGround) {
@@ -1328,6 +1371,40 @@ export class CatController {
       firing: this.attackAnimTimer > 0,
       giantScale,
     });
+
+    // Dôme de protection statique (Bas maintenu sans bouger au sol)
+    if (this.isProtecting() && !isGiant) {
+      const hitBoost = this.guardFlashTimer > 0 ? 1 : 0;
+      const pulse = Math.sin(now * 0.016) * 1.2;
+      const rx = Math.round(23 + pulse + hitBoost * 2);
+      const ry = Math.round(21 + pulse * 0.7 + hitBoost * 2);
+      ctx.save();
+      ctx.translate(cx, bottomY - 1);
+      // Halo intérieur translucide
+      ctx.fillStyle = hitBoost
+        ? 'rgba(178, 235, 242, 0.34)'
+        : 'rgba(79, 195, 247, 0.17)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, Math.PI, Math.PI * 2);
+      ctx.closePath();
+      ctx.fill();
+      // Arc extérieur net cyan / or
+      ctx.strokeStyle = hitBoost ? '#fff59d' : '#80deea';
+      ctx.lineWidth = hitBoost ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      // Liseré énergétique interne discret
+      ctx.strokeStyle = 'rgba(255, 224, 130, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, Math.max(8, rx - 3), Math.max(8, ry - 3), 0, Math.PI + 0.25, Math.PI * 2 - 0.25);
+      ctx.stroke();
+      // Base lumineuse au sol
+      ctx.fillStyle = hitBoost ? '#fff59d' : 'rgba(128, 222, 234, 0.65)';
+      ctx.fillRect(-rx, -1, rx * 2, 1);
+      ctx.restore();
+    }
 
     // Repère de visée discret lors d'une visée diagonale ou verticale
     if (Math.abs(this.aimY) > 0.35) {

@@ -752,7 +752,7 @@ export class FinaleAct1AController {
     this.ascentElapsed = 0;
     this.ascentProgress = 0;
     this.altitudeMeters = 0;
-    this.level.title = 'ASCENSION DU TEMPLE — 97 M';
+    this.level.title = 'ASCENSION DU TEMPLE SAINT-ÉTIENNE';
 
     game.camera.lockAt(bobCfg.lockX);
     game.camera.x = bobCfg.lockX;
@@ -778,7 +778,7 @@ export class FinaleAct1AController {
 
   _spawnVerticalWave(waveCfg, lockX, game) {
     if (waveCfg.label) {
-      game.flashInfo.setUrgentMessage(`ASCENSION ${this.altitudeMeters} M — ${waveCfg.label} !`);
+      game.flashInfo.setUrgentMessage(`ASCENSION — ${waveCfg.label} !`);
     }
     for (const sp of waveCfg.enemies || []) {
       const ex = lockX + (sp.offsetX || 240) - 18;
@@ -809,7 +809,7 @@ export class FinaleAct1AController {
     this.phase = 'time_boss';
     this.ascentProgress = 1;
     this.altitudeMeters = bobCfg.altitudeMaxMeters || 97;
-    this.level.title = 'SOMMET 97 M — SCÈNE DU TEMPS';
+    this.level.title = 'SOMMET DU TEMPLE — SCÈNE DU TEMPS';
 
     game.camera.lockAt(lockX);
     game.camera.x = lockX;
@@ -825,7 +825,7 @@ export class FinaleAct1AController {
     game.enemies = [];
     game.enemyProjectiles = [];
 
-    // Escorte légère + Amiral Ciboulo en haut du couloir vertical au-dessus de la flèche de 97 m
+    // Escorte légère + Amiral Ciboulo en haut du couloir vertical au-dessus de la flèche
     const waves = bobCfg.aerialWaves || [];
     if (waves[0]) {
       for (const sp of waves[0]) {
@@ -855,11 +855,11 @@ export class FinaleAct1AController {
     game.particles.spawnBigBanner(
       lockX + VIEW_W / 2,
       86,
-      'SOMMET 97 M : AMIRAL CIBOULO !',
+      'SOMMET : AMIRAL CIBOULO !',
       '#ffca28'
     );
     game.flashInfo.setUrgentMessage(
-      'SOMMET DE LA FLÈCHE (97 M) ! COMBAT VERTICAL SUR BOB CONTRE AMIRAL CIBOULO !'
+      'SOMMET DE LA FLÈCHE ! COMBAT VERTICAL SUR BOB CONTRE AMIRAL CIBOULO !'
     );
   }
 
@@ -1153,7 +1153,7 @@ export class FinaleAct1AController {
       this.panoramaTriggered = true;
       this.ascentTriggered = true;
       this._arriveAtTimeBoss(game);
-      this.showDebugToast('DEBUG [0] SOMMET 97 M — BOSS VERTICAL');
+      this.showDebugToast('DEBUG [0] SOMMET — BOSS VERTICAL');
       return true;
     }
 
@@ -1332,41 +1332,11 @@ export class FinaleAct1AController {
       ctx.textAlign = 'center';
       ctx.font = 'bold 9px monospace';
       ctx.fillStyle = '#fff59d';
-      ctx.fillText('ASCENSION DU TEMPLE SAINT-ÉTIENNE (97 M) !', Math.floor(vw / 2), bannerY + 14);
+      ctx.fillText('ASCENSION DU TEMPLE SAINT-ÉTIENNE !', Math.floor(vw / 2), bannerY + 14);
       ctx.restore();
     }
 
-    // 3. Jauge d'altitude verticale (0 m -> 97 m) pendant la montée jouable
-    if (this.phase === 'bob_ascent') {
-      ctx.save();
-      const barH = Math.min(110, Math.floor(vh * 0.42));
-      const barX = vw - 16;
-      const barY = Math.floor((vh - barH) / 2);
-
-      ctx.fillStyle = 'rgba(14, 10, 28, 0.78)';
-      ctx.fillRect(barX - 3, barY - 14, 14, barH + 26);
-      ctx.strokeStyle = 'rgba(255, 202, 40, 0.65)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(barX - 2.5, barY - 13.5, 13, barH + 25);
-
-      ctx.fillStyle = '#2d2346';
-      ctx.fillRect(barX + 1, barY, 6, barH);
-      const fillH = Math.max(2, Math.floor(barH * this.ascentProgress));
-      ctx.fillStyle = '#ffca28';
-      ctx.fillRect(barX + 1, barY + barH - fillH, 6, fillH);
-
-      const markerY = barY + barH - fillH;
-      ctx.fillStyle = '#ff5722';
-      ctx.fillRect(barX - 1, markerY - 2, 10, 4);
-
-      ctx.font = 'bold 6px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#ffe082';
-      ctx.fillText('97M', barX + 4, barY - 4);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(`${this.altitudeMeters}M`, barX + 4, barY + barH + 9);
-      ctx.restore();
-    }
+    // (Jauge d'altitude en mètres retirée pour garder le couloir d'ascension entièrement dégagé)
 
     // 3b. Badge Dragon Spirit FIRE LEVEL conservé pendant l'ascension ET le Boss vertical
     if (this.phase === 'bob_ascent' || this.phase === 'time_boss') {

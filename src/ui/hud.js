@@ -183,6 +183,8 @@ export class ArcadeHUD {
       drawBadge(`CHOUCROUTE +30%`, '#ffab91', '#140f20');
     } else if (player.munsterBuffTimer > 0) {
       drawBadge(`MUNSTER ${player.munsterBuffTimer.toFixed(1)}s`, '#a5d6a7', '#140f20');
+    } else if (player.isProtecting?.()) {
+      drawBadge('PROTECTION', '#80deea', '#0d1b2a');
     } else if (player.bretzelStreak > 0) {
       drawBadge(`PLATS ${player.bretzelStreak}/5`, 'rgba(14, 16, 30, 0.85)', '#ffca28');
     } else if (activeCatCfg) {
