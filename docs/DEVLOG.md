@@ -120,6 +120,16 @@
 - **3 interventions Monde 1 (`src/levels/templeAscentPhase.js`, `src/main.js`, `src/core/input.js`, `src/entities/poeGuide.js`)** : déclenchement unique devant `hotel_de_ville` (`TAB-10`), `cathedrale` / Temple Saint-Étienne (`TAB-11`, enchaînant sans double pause vers Bob) et `bibliotheque` (`TAB-18`, juste avant Meio), avec raccourcis debug `?debug=modal-hdv`, `?debug=modal-cathedrale` et `?debug=modal-bibliotheque`.
 - **Validation** : `npm test` (8/8 dont nouvelle section `POE_PATRIMOINE_MODAL` dans `scripts/test_poe_guide.mjs`), `npm run build` (`3,56 s`) et validation navigateur complète des 3 monuments + machine à écrire / `S` / `Entrée` / `Tab` / reprise de jeu OK (0 erreur JS ; `src/core/physics.js`, `src/player/catController.js` et `src/core/animator.js` intacts).
 
+## Jalon 2.25 — Poe visible uniquement lors des moments de texte (2026-12-26)
+- **Visibilité stricte liée au texte (`src/entities/poeGuide.js`, `src/main.js`)** : ajout de `hasActiveText()` et `hide()` sur `PoeGuide` ; `perchAt()` / `flyTo()` n'affichent plus Poe sans texte, `clearBubble()` et la fin de `bubbleTimer` masquent automatiquement Poe (`visible = false`), et `renderWorld()` / `renderHud()` refusent tout rendu hors texte actif (ainsi que pendant `POE_PATRIMOINE_MODAL`).
+- **Cinématique Meio & Légendes (`src/entities/meioEntrance.js`)** : Poe reste masqué pendant les répliques de Meio et Skunk ainsi que durant `BOOK_DIVE`, n'apparaît que pendant sa réplique `poe_card_quips` et le bref texte d'intro `LORE_STAGE`, puis disparaît automatiquement dès la fin du texte.
+- **Validation** : `npm test` (8/8 dont nouvelles assertions dans `scripts/test_poe_guide.mjs` et `scripts/test_mulhouse_finale_meio.mjs`), `npm run build` (`2,19 s`) et validation navigateur sur `?debug=meio` et `?debug=modal-hdv` OK (0 erreur JS ; fichiers protégés intacts).
+
+## Jalon 2.26 — Descente planée & dépose délicate du chat par Bob (~4,55 s) (2026-12-26)
+- **Séquence rallongée en 4 temps doux (`src/levels/templeAscentPhase.js`, `src/levels/mulhouse-segments.json`)** : passage de `descendDuration` de `1,15 s` à `4,55 s` après la scène de la cathédrale : (1) approche planée courbe depuis le ciel avec étincelles dorées, (2) descente ralentie & atterrissage amorti sur Place Guillaume Tell sans secousse brutale, (3) Bob posé calmement au sol tandis que le chat descend en petit arc délicat sur les pavés (`MERCI BOB !` + regard vers Bob), (4) envol d'au revoir progressif avant reprise fluide (`CITY_HORIZONTAL`, `GO! ->`).
+- **Rendu & décollage progressif de Bob (`src/player/bobMount.js`)** : ajout de `droppingOff`, `hoverScale` (amortissement du flottement au poser) et `leaveElapsed` (rampe douce sur `0,75 s`), légère inclinaison d'accueil au sol et masquage de `MONTER BOB !` pendant la dépose.
+- **Validation** : `npm test` (8/8 dont nouvelles assertions multi-étapes dans `scripts/test_mulhouse_finale_meio.mjs`), `npm run build` (`1,37 s`) et validation navigateur chronométrée sur `?debug=dropoff` OK (0 erreur JS ; fichiers protégés intacts).
+
 
 
 

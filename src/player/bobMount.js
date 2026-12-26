@@ -32,6 +32,9 @@ export class BobMount {
     this.bankX = 0;
     // Départ propre hors de l'écran après la dépose du chat (Place Guillaume Tell)
     this.leaving = false;
+    this.droppingOff = false;
+    this.hoverScale = 1;
+    this.leaveElapsed = 0;
   }
 
   /**
@@ -88,7 +91,7 @@ export class BobMount {
   }
 
   mount(player, game) {
-    if (!this.alive || this.mounted || this.leaving) return false;
+    if (!this.alive || this.mounted || this.leaving || this.droppingOff) return false;
     this.mounted = true;
     this.facing = player.facing;
     game.audio.playFatMode();
@@ -111,7 +114,12 @@ export class BobMount {
   dismountAndLeave(player, groundY, invulnDuration = 1.7) {
     this.mounted = false;
     this.verticalMode = false;
-    this.leaving = true;
+    this.droppingOff = false;
+    if (!this.leaving) {
+      this.leaving = true;
+      this.leaveElapsed = 0;
+    }
+    this.hoverScale = 1;
     this.facing = 1;
     if (player) {
       player.y = groundY - player.h;
@@ -136,10 +144,13 @@ export class BobMount {
     if (!this.alive || this.mounted) return;
     this.age += dt;
 
-    // Après la dépose Place Guillaume Tell, Bob s'envole proprement hors de l'écran vers le haut-droite
+    // Après la dépose Place Guillaume Tell, Bob s'envole progressivement et gracieusement vers le haut-droite
     if (this.leaving) {
-      this.x += 172 * dt;
-      this.y -= 118 * dt;
+      this.leaveElapsed += dt;
+      const ramp = Math.min(1, this.leaveElapsed / 0.75);
+      const easedRamp = ramp * ramp * (3 - 2 * ramp);
+      this.x += (44 + 124 * easedRamp) * dt;
+      this.y -= (34 + 92 * easedRamp) * dt;
       const rightEdge = (game.camera?.x || 0) + 560;
       if (this.y < -76 || this.x > rightEdge) {
         this.alive = false;
@@ -147,6 +158,8 @@ export class BobMount {
       }
       return;
     }
+
+    if (this.droppingOff) return;
 
     const groundTop = game.level.groundY - this.h;
     if (this.y < groundTop) {
@@ -386,10 +399,15 @@ export class BobMount {
     const img = assets.get(key);
     if (!img) return;
 
-    const bobHover =
-      this.mounted || this.leaving ? Math.sin(this.age * 7) * 2.5 : Math.sin(this.age * 2.5) * 1;
+    const hoverAmp = this.droppingOff
+      ? 0
+      : this.mounted || this.leaving
+      ? 2.5 * (this.hoverScale ?? 1)
+      : 1;
+    const bobHover = Math.sin(this.age * (this.mounted || this.leaving ? 7 : 2.5)) * hoverAmp;
+    const kneelOffset = this.droppingOff ? 2 : 0;
     const cx = Math.floor(this.x + this.w / 2);
-    const bottomY = Math.floor(this.y + this.h + bobHover);
+    const bottomY = Math.floor(this.y + this.h + bobHover + kneelOffset);
 
     ctx.save();
     if (this.invulnTimer > 0 && Math.floor(this.invulnTimer * 18) % 2 === 0) {
@@ -421,8 +439,8 @@ export class BobMount {
     }
     ctx.restore();
 
-    // Indicateur au-dessus de Bob quand garé (masqué pendant son départ)
-    if (!this.mounted && !this.leaving && Math.floor(this.age * 3) % 2 === 0) {
+    // Indicateur au-dessus de Bob quand garé (masqué pendant la dépose délicate et son départ)
+    if (!this.mounted && !this.leaving && !this.droppingOff && Math.floor(this.age * 3) % 2 === 0) {
       ctx.save();
       ctx.font = 'bold 8px monospace';
       ctx.textAlign = 'center';

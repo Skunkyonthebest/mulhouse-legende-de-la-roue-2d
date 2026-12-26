@@ -366,7 +366,7 @@ class MulhouseGame {
     if (entry.carnetId) {
       this.carnet.unlock(entry.carnetId);
     }
-    this.poe.clearBubble();
+    this.poe.hide();
     this.audio.playGo();
     return true;
   }
@@ -388,8 +388,7 @@ class MulhouseGame {
     } else {
       // Bibliothèque Grand'Rue (TAB-18) bien visible en arrière-plan
       this._enterPoeDebugDemo();
-      this.poe.visible = false;
-      this.poe.clearBubble();
+      this.poe.hide();
       this.level.title = "BIBLIOTHÈQUE GRAND'RUE";
     }
     this.openPoePatrimoineModal(monumentId, { force: true });
@@ -868,11 +867,15 @@ class MulhouseGame {
     for (const p of this.projectiles) p.render(ctx, this.assets, this.level.groundY, isVertical);
     for (const ep of this.enemyProjectiles) ep.render(ctx);
 
+    const inPoeModal = this.mode === POE_PATRIMOINE_MODAL && this.poeModal.isOpen();
+
     this.particles.render(ctx);
     if (this.finale?.renderWorldOverlay) {
       this.finale.renderWorldOverlay(ctx, this);
     }
-    this.poe.renderWorld(ctx, this.assets, this.camera);
+    if (!inPoeModal) {
+      this.poe.renderWorld(ctx, this.assets, this.camera);
+    }
 
     ctx.restore();
 
@@ -885,7 +888,6 @@ class MulhouseGame {
     }
 
     const inChapterTransition = Boolean(this.finale?.meio?.isChapterTransition?.());
-    const inPoeModal = this.mode === POE_PATRIMOINE_MODAL && this.poeModal.isOpen();
 
     // 3b. Overlays de la séquence de fin Acte 1A (masqués quand la modale RPG Poe est ouverte)
     if (this.finale && !inPoeModal) {

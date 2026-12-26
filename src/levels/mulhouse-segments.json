@@ -209,9 +209,9 @@
       "label": "Dépose par Bob — Place Guillaume Tell",
       "worldX": 5280,
       "minCameraX": 5280,
-      "dropTargetX": 5376,
-      "catLandX": 5392,
-      "descendDuration": 1.15,
+      "dropTargetX": 5366,
+      "catLandX": 5414,
+      "descendDuration": 4.55,
       "catInvulnDuration": 1.7,
       "cityMode": "CITY_HORIZONTAL"
     },

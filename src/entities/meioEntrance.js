@@ -175,13 +175,8 @@ export class MeioEntranceController {
       if (game.level) {
         game.level.title = "BIBLIOTHÈQUE GRAND'RUE — MEIO";
       }
-      // Poe se pose sur la corniche de la Bibliothèque pour assister à la confrontation
-      game.poe?.perchAt?.(this.cfg.poePerchX, this.cfg.poePerchY, {
-        mode: 'world',
-        facing: 1,
-        drawCornice: true,
-        state: POE_STATES.ALERT,
-      });
+      // Poe reste masqué tant qu'il n'a pas de réplique à afficher
+      game.poe?.hide?.();
       game.audio?.playBossAlert?.();
     }
 
@@ -238,19 +233,23 @@ export class MeioEntranceController {
     this.animTime = 0;
     this.frameIndex = 0;
 
-    // Synchronise Poe sur sa corniche selon la réplique
-    if (game?.poe && step.poeState) {
-      game.poe.setState(step.poeState);
+    // Poe n'apparaît sur sa corniche que pendant ses moments de texte
+    if (game?.poe) {
       if (step.poeBubble) {
+        game.poe.perchAt(this.cfg.poePerchX, this.cfg.poePerchY, {
+          mode: 'world',
+          facing: 1,
+          drawCornice: true,
+          state: step.poeState || POE_STATES.CROAK,
+        });
         game.poe.say(step.poeBubble, {
-          duration: step.duration,
-          state: step.poeState,
+          duration: step.duration + 0.15,
+          state: step.poeState || POE_STATES.CROAK,
           speaker: 'POE',
           entryId: 'bibliotheque_legendes',
         });
       } else {
-        game.poe.clearBubble();
-        game.poe.setState(step.poeState);
+        game.poe.hide();
       }
     }
 
@@ -283,7 +282,7 @@ export class MeioEntranceController {
     this.pendingLoreIndex = targetStageIndex % Math.max(1, this.loreStages.length);
     this.inkCoverAlpha = 1;
     this.transitionTriggered = true;
-    game?.poe?.clearBubble?.();
+    game?.poe?.hide?.();
     game?.audio?.playGo?.();
   }
 
@@ -326,8 +325,8 @@ export class MeioEntranceController {
       if (game.level && stage) {
         game.level.title = stage.title;
       }
-      // Poe accompagne le trio sur une corniche dans le grimoire des Légendes d'Alsace
-      if (game.poe && stage) {
+      // Poe n'apparaît dans le grimoire que le temps de présenter la légende (puis disparaît)
+      if (game.poe && stage?.poeIntro) {
         game.poe.perchAt(this.cfg.lockX + 382, 136, {
           mode: 'world',
           facing: -1,
@@ -340,6 +339,8 @@ export class MeioEntranceController {
           speaker: `POE • LÉGENDE ${stage.order}/${this.loreStages.length}`,
           entryId: 'bibliotheque_legendes',
         });
+      } else {
+        game.poe?.hide?.();
       }
       game.chapterTransition = {
         active: true,

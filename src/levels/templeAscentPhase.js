@@ -402,7 +402,11 @@ export class FinaleAct1AController {
     this.ascentStart = { x: 0, y: 0, camX: 0 };
     this.timeBossSpawned = false;
     this.dropoffTimer = 0;
-    this.dropoffStart = { x: 5235, y: -38 };
+    this.dropoffStart = { x: 5224, y: -46 };
+    this.dropoffTouchdownDone = false;
+    this.dropoffCatLanded = false;
+    this.dropoffTakeoffStarted = false;
+    this.dropoffSparkTimer = 0;
     this.grandRuePopulated = false;
     this.bibliothequeModalShown = false;
     this.meio = new MeioEntranceController(this.cfg?.meioLibraryFinale || {});
@@ -555,40 +559,176 @@ export class FinaleAct1AController {
       return false;
     }
 
-    // --- TEMPS 5 (ACTIF, ~1.15 s) : Dépose du chat par Bob sur Place Guillaume Tell (TAB-12) ---
+    // --- TEMPS 5 (ACTIF, ~4.55 s) : Descente planée et dépose délicate du chat par Bob sur Place Guillaume Tell (TAB-12) ---
     if (this.phase === 'bob_dropoff' && dropCfg) {
-      const dur = dropCfg.descendDuration || 1.15;
+      const dur = dropCfg.descendDuration || 4.55;
       this.dropoffTimer += dt;
-      const raw = Math.min(1, this.dropoffTimer / dur);
-      const eased = 1 - Math.pow(1 - raw, 3);
+      this.dropoffSparkTimer += dt;
 
-      const targetBobX = dropCfg.dropTargetX || 5376;
-      const targetBobY = this.level.groundY - (game.bob ? game.bob.h : 46);
+      const t = this.dropoffTimer;
+      const groundY = this.level.groundY || 236;
+      const bobH = game.bob ? game.bob.h : 46;
+      const targetBobX = dropCfg.dropTargetX || 5366;
+      const targetBobY = groundY - bobH;
+      const hoverX = targetBobX - 18;
+      const hoverY = targetBobY - 34;
+      const catLandX = dropCfg.catLandX || 5414;
+      const catGroundY = groundY - game.player.h;
 
-      if (game.bob) {
-        game.bob.age += dt;
-        game.bob.verticalMode = false;
-        game.bob.facing = 1;
-        game.bob.x = this.dropoffStart.x + (targetBobX - this.dropoffStart.x) * eased;
-        game.bob.y = this.dropoffStart.y + (targetBobY - this.dropoffStart.y) * eased;
+      // Découpage proportionnel en 4 temps doux (calibré sur 4.55 s par défaut)
+      const tApproachEnd = dur * 0.40; // 0.00 -> 1.82 s : approche planée depuis le ciel
+      const tTouchdownEnd = dur * 0.66; // 1.82 -> 3.00 s : descente ralentie & poser doux sur les pavés
+      const tStepOffEnd = dur * 0.84; // 3.00 -> 3.82 s : dépose délicate du chat (petit bond doux + regard)
+      const tCatTouch = dur * 0.79; // ~3.59 s : contact doux des pattes du chat au sol
 
-        game.player.x = game.bob.x + game.bob.w / 2 - game.player.w / 2;
-        game.player.y = game.bob.y + 4;
+      let catOnGround = false;
+      let catVy = 0;
+
+      if (t < tApproachEnd) {
+        // 1. Approche planée douce en courbe depuis le ciel crépusculaire
+        const p = Math.min(1, t / tApproachEnd);
+        const eased = 1 - Math.pow(1 - p, 3);
+        const glideArc = Math.sin(p * Math.PI) * 14;
+        if (game.bob) {
+          game.bob.age += dt;
+          game.bob.mounted = true;
+          game.bob.droppingOff = false;
+          game.bob.leaving = false;
+          game.bob.verticalMode = false;
+          game.bob.hoverScale = 1;
+          game.bob.facing = 1;
+          game.bob.x = this.dropoffStart.x + (hoverX - this.dropoffStart.x) * eased;
+          game.bob.y = this.dropoffStart.y + (hoverY - this.dropoffStart.y) * eased + glideArc;
+
+          game.player.x = game.bob.x + game.bob.w / 2 - game.player.w / 2;
+          game.player.y = game.bob.y + 4;
+          game.player.vx = 0;
+          game.player.vy = 0;
+          game.player.facing = 1;
+
+          // Fines étincelles dorées dans le sillage des ailes
+          if (this.dropoffSparkTimer >= 0.16) {
+            this.dropoffSparkTimer = 0;
+            game.particles?.spawnHitSparks?.(game.bob.x + 10, game.bob.y + 22, '#ffe082', 2);
+          }
+        }
+      } else if (t < tTouchdownEnd) {
+        // 2. Descente ralentie & poser tout en douceur sur Place Guillaume Tell
+        const p = Math.min(1, (t - tApproachEnd) / Math.max(0.01, tTouchdownEnd - tApproachEnd));
+        const smooth = p * p * (3 - 2 * p);
+        if (game.bob) {
+          game.bob.age += dt;
+          game.bob.mounted = true;
+          game.bob.droppingOff = false;
+          game.bob.leaving = false;
+          game.bob.verticalMode = false;
+          game.bob.hoverScale = Math.max(0, 1 - smooth);
+          game.bob.facing = 1;
+          game.bob.x = hoverX + (targetBobX - hoverX) * smooth;
+          game.bob.y = hoverY + (targetBobY - hoverY) * smooth;
+
+          game.player.x = game.bob.x + game.bob.w / 2 - game.player.w / 2;
+          game.player.y = game.bob.y + 4;
+          game.player.vx = 0;
+          game.player.vy = 0;
+          game.player.facing = 1;
+        }
+      } else if (t < tStepOffEnd) {
+        // 3. Bob se pose calmement et le chat descend délicatement en petit arc jusqu'au sol pavé
+        if (!this.dropoffTouchdownDone) {
+          this.dropoffTouchdownDone = true;
+          game.particles?.spawnLandingDust?.(targetBobX + (game.bob ? game.bob.w / 2 : 34), groundY, 5);
+        }
+        if (game.bob) {
+          game.bob.age += dt;
+          game.bob.mounted = false;
+          game.bob.droppingOff = true;
+          game.bob.leaving = false;
+          game.bob.verticalMode = false;
+          game.bob.hoverScale = 0;
+          game.bob.facing = 1;
+          game.bob.x = targetBobX;
+          game.bob.y = targetBobY;
+        }
+
+        const catStartX = targetBobX + (game.bob ? game.bob.w / 2 : 34) - game.player.w / 2 + 4;
+        const catStartY = targetBobY + 4;
+        if (t < tCatTouch) {
+          const hopP = Math.min(1, (t - tTouchdownEnd) / Math.max(0.01, tCatTouch - tTouchdownEnd));
+          const easeX = hopP * hopP * (3 - 2 * hopP);
+          const hopArc = -Math.sin(hopP * Math.PI) * 11;
+          game.player.x = catStartX + (catLandX - catStartX) * easeX;
+          game.player.y = catStartY + (catGroundY - catStartY) * hopP + hopArc;
+          game.player.vx = 0;
+          game.player.vy = 0;
+          game.player.onGround = false;
+          game.player.facing = 1;
+          catOnGround = false;
+          catVy = hopP < 0.45 ? -40 : 40;
+        } else {
+          if (!this.dropoffCatLanded) {
+            this.dropoffCatLanded = true;
+            game.particles?.spawnLandingDust?.(catLandX + game.player.w / 2, groundY, 6);
+            game.particles?.spawnFloatingText?.(
+              catLandX + game.player.w / 2,
+              catGroundY - 12,
+              'MERCI BOB !',
+              '#ffe082'
+            );
+            game.audio?.playPickup?.();
+          }
+          game.player.x = catLandX;
+          game.player.y = catGroundY;
+          game.player.vx = 0;
+          game.player.vy = 0;
+          game.player.onGround = true;
+          // Regarde un instant Bob avec gratitude avant son envol
+          game.player.facing = -1;
+          catOnGround = true;
+        }
+      } else {
+        // 4. Bob redéploie ses ailes et s'envole gracieusement vers le ciel crépusculaire
+        if (!this.dropoffCatLanded) {
+          this.dropoffCatLanded = true;
+        }
+        if (!this.dropoffTakeoffStarted && game.bob) {
+          this.dropoffTakeoffStarted = true;
+          game.bob.mounted = false;
+          game.bob.droppingOff = false;
+          game.bob.leaving = true;
+          game.bob.leaveElapsed = 0;
+          game.bob.hoverScale = 1;
+          game.bob.facing = 1;
+          game.particles?.spawnLandingDust?.(game.bob.x + game.bob.w / 2, groundY, 6);
+          game.particles?.spawnHitSparks?.(game.bob.x + game.bob.w / 2, game.bob.y + 24, '#ffca28', 6);
+        }
+        if (game.bob) {
+          game.bob.updateParked(dt, game);
+          if (this.dropoffSparkTimer >= 0.14) {
+            this.dropoffSparkTimer = 0;
+            game.particles?.spawnHitSparks?.(game.bob.x + 14, game.bob.y + 26, '#ffca28', 2);
+          }
+        }
+        game.player.x = catLandX;
+        game.player.y = catGroundY;
         game.player.vx = 0;
         game.player.vy = 0;
-        game.player.facing = 1;
+        game.player.onGround = true;
+        // Le chat suit Bob des yeux puis se tourne vers la Grand'Rue
+        game.player.facing = t < dur * 0.94 ? -1 : 1;
+        catOnGround = true;
       }
 
       if (game.player?.animator?.update) {
         const cfg = game.player.getActiveConfig?.();
         game.player.animator.update(
           dt,
-          { catId: cfg?.id || 'skunk', onGround: false, vx: 0, vy: 0 },
+          { catId: cfg?.id || 'skunk', onGround: catOnGround, vx: 0, vy: catVy },
           game.assets
         );
       }
 
-      if (raw >= 1) {
+      if (t >= dur) {
         this._completeBobDropOff(game);
       }
       return true;
@@ -888,9 +1028,9 @@ export class FinaleAct1AController {
     const dropCfg = this.cfg?.bobDropOff || {
       worldX: 5280,
       minCameraX: 5280,
-      dropTargetX: 5376,
-      catLandX: 5392,
-      descendDuration: 1.15,
+      dropTargetX: 5366,
+      catLandX: 5414,
+      descendDuration: 4.55,
       catInvulnDuration: 1.7,
       cityMode: 'CITY_HORIZONTAL',
     };
@@ -903,7 +1043,11 @@ export class FinaleAct1AController {
     this.phase = 'bob_dropoff';
     this.cityMode = dropCfg.cityMode || 'CITY_HORIZONTAL';
     this.dropoffTimer = 0;
-    this.dropoffStart = { x: dropCfg.worldX - 42, y: -38 };
+    this.dropoffStart = { x: dropCfg.worldX - 56, y: -46 };
+    this.dropoffTouchdownDone = false;
+    this.dropoffCatLanded = false;
+    this.dropoffTakeoffStarted = false;
+    this.dropoffSparkTimer = 0;
     this.level.title = 'PLACE GUILLAUME TELL — DÉPOSE PAR BOB';
 
     // Nettoie le combat aérien du boss
@@ -921,13 +1065,16 @@ export class FinaleAct1AController {
     game.camera.x = dropCfg.worldX || 5280;
     game.camera.lockAt(dropCfg.worldX || 5280);
 
-    // Conserve le chat actif (Skunk | Poppy | Coco) sur Bob pendant la descente latérale
+    // Conserve le chat actif (Skunk | Poppy | Coco) sur Bob pendant la descente planée
     if (!game.bob || !game.bob.alive) {
       game.bob = new BobMount(this.dropoffStart.x, this.dropoffStart.y);
     }
     game.bob.alive = true;
     game.bob.mounted = true;
+    game.bob.droppingOff = false;
     game.bob.leaving = false;
+    game.bob.leaveElapsed = 0;
+    game.bob.hoverScale = 1;
     game.bob.verticalMode = false;
     game.bob.facing = 1;
     game.bob.x = this.dropoffStart.x;
@@ -951,16 +1098,16 @@ export class FinaleAct1AController {
     const dropCfg = this.cfg?.bobDropOff || {
       worldX: 5280,
       minCameraX: 5280,
-      catLandX: 5392,
+      catLandX: 5414,
       catInvulnDuration: 1.7,
     };
     const groundY = this.level.groundY || 236;
 
-    // Dépose le chat actif sur la ligne de sol pavé (floorY) + invincibilité courte + départ propre de Bob
+    // Assure que Bob poursuit son envol gracieux et que le chat est posé proprement sur floorY
     if (game.bob) {
       game.bob.dismountAndLeave(game.player, groundY, dropCfg.catInvulnDuration || 1.7);
     }
-    game.player.x = dropCfg.catLandX || 5392;
+    game.player.x = dropCfg.catLandX || 5414;
     game.player.y = groundY - game.player.h;
     game.player.vx = 0;
     game.player.vy = 0;
@@ -978,10 +1125,7 @@ export class FinaleAct1AController {
     game.camera.minX = dropCfg.minCameraX || 5280;
     game.camera.x = dropCfg.worldX || 5280;
 
-    // Poussière, léger screen shake, son GO! et bandeau Flash Info court
-    game.particles?.spawnLandingDust?.(game.player.x + game.player.w / 2, groundY, 9);
-    game.particles?.spawnShockwave?.(game.player.x + game.player.w / 2, groundY - 8, '#ffca28', 46);
-    game.camera?.shake?.(3.0, 0.24);
+    // Transition douce sans choc brutal vers la traversée de la Grand'Rue
     game.audio?.playGo?.();
     game.hud?.triggerGoArrow?.(3.2);
     game.flashInfo?.setUrgentMessage?.(

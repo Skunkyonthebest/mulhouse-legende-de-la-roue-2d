@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { createLevel1Reunion, FinaleAct1AController, MEIO_STATES } from '../src/levels/level1-reunion.js';
 import { CatController } from '../src/player/catController.js';
 import { Camera2D } from '../src/core/camera2d.js';
+import { PoeGuide } from '../src/entities/poeGuide.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -26,6 +27,7 @@ function createMockGame(level, startCatIndex = 1) {
   return {
     level,
     player,
+    poe: new PoeGuide(),
     bob: level.createBob(),
     camera,
     enemies: [],
@@ -133,13 +135,27 @@ function createMockGame(level, startCatIndex = 1) {
   assert.equal(game.bob.verticalMode, false, 'Bob repasse en vue horizontale pour la dépose');
   assert.ok(game.enemies.length >= 6 && game.destructibles.length >= 5, 'Le tronçon Place Guillaume Tell -> Grand’Rue doit être peuplé');
 
-  // Déroule la descente de dépose (~1.15 s)
-  for (let i = 0; i < 30; i++) finale.update(0.05, game);
+  // Déroule la descente planée et la dépose délicate (~4.55 s)
+  for (let i = 0; i < 30; i++) finale.update(0.05, game); // 1.50 s : approche planée en cours
+  assert.equal(finale.phase, 'bob_dropoff', 'La scène de dépose doit prendre son temps (encore en approche à 1.5 s)');
+  assert.equal(game.bob.mounted, true, 'Le chat doit encore être sur Bob pendant la descente planée');
+
+  for (let i = 0; i < 36; i++) finale.update(0.05, game); // 3.30 s : Bob posé, chat en cours de dépose délicate
+  assert.equal(finale.phase, 'bob_dropoff');
+  assert.equal(game.bob.mounted, false, 'Bob doit avoir commencé la dépose délicate du chat');
+  assert.equal(game.bob.droppingOff, true, 'Bob doit rester calme au sol pendant que le chat descend');
+
+  for (let i = 0; i < 16; i++) finale.update(0.05, game); // 4.10 s : chat posé, Bob entame son envol gracieux
+  assert.equal(finale.phase, 'bob_dropoff');
+  assert.equal(game.player.y + game.player.h, level.groundY, 'Le chat doit être posé sur floorY avant l’envol de Bob');
+  assert.equal(game.bob.leaving, true, 'Bob doit amorcer son envol d’au revoir en douceur');
+
+  for (let i = 0; i < 12; i++) finale.update(0.05, game); // 4.70 s : fin de séquence, reprise contrôle joueur
   assert.equal(finale.phase, 'grand_rue_crossing', 'Après la dépose, la phase doit passer en grand_rue_crossing jouable');
   assert.equal(finale.cityMode, 'CITY_HORIZONTAL', 'Le mode horizontal CITY_HORIZONTAL doit être actif');
   assert.equal(finale.isBlockingGameplay(), false, 'Le joueur doit reprendre immédiatement le contrôle normal');
   assert.equal(game.bob.mounted, false, 'Bob doit avoir déposé le chat');
-  assert.equal(game.bob.leaving, true, 'Bob doit s’envoler hors de l’écran après la dépose');
+  assert.equal(game.bob.leaving, true, 'Bob doit continuer son envol hors de l’écran après la dépose');
   assert.equal(game.player.y + game.player.h, level.groundY, 'Le chat doit être posé exactement sur floorY');
   assert.ok(game.player.invulnTimer >= 1.5, 'Le chat doit recevoir une courte invincibilité à la dépose');
   assert.equal(game.camera.locked, false, 'La caméra doit être déverrouillée sur 5280..8640');
@@ -147,7 +163,7 @@ function createMockGame(level, startCatIndex = 1) {
   // Bob quitte proprement l'écran sans jamais ré-embarquer le chat
   for (let i = 0; i < 80; i++) game.bob.updateParked(0.05, game);
   assert.equal(game.bob.alive, false, 'Bob doit quitter l’écran proprement');
-  console.log('✓ 2. Boss vaincu -> Dépose par Bob (floorY, invuln, CITY_HORIZONTAL, départ propre) OK');
+  console.log('✓ 2. Boss vaincu -> Dépose délicate par Bob (~4.55 s, floorY, invuln, CITY_HORIZONTAL, départ gracieux) OK');
 }
 
 // ── 3. Scène longue Meio (WALK -> INTRO_IDLE -> GRAB_BOOK -> CAST_SPELL -> BOOK_DIVE -> LORE_STAGE) ─
@@ -169,13 +185,29 @@ function createMockGame(level, startCatIndex = 1) {
 
   const visited = new Set([finale.meio.state]);
   const visitedStepIds = new Set([finale.meio.getCurrentStep()?.id]);
+  assert.equal(game.poe.visible, false, 'Poe doit être masqué sur walk_in (texte de Meio uniquement)');
   for (let i = 0; i < 400; i++) {
     finale.update(0.05, game);
+    game.poe.update(0.05, null);
     visited.add(finale.meio.state);
     const st = finale.meio.getCurrentStep();
-    if (st) visitedStepIds.add(st.id);
+    if (st) {
+      visitedStepIds.add(st.id);
+      if (st.poeBubble) {
+        assert.equal(game.poe.visible, true, `Poe doit être visible pendant sa réplique (${st.id})`);
+      } else {
+        assert.equal(game.poe.visible, false, `Poe doit être masqué sans réplique Poe (${st.id})`);
+      }
+    } else if (finale.meio.state === MEIO_STATES.BOOK_DIVE) {
+      assert.equal(game.poe.visible, false, 'Poe doit être masqué pendant BOOK_DIVE');
+    }
     if (finale.meio.state === MEIO_STATES.LORE_STAGE) break;
   }
+
+  // En LORE_STAGE, Poe présente brièvement la légende puis disparaît dès la fin du texte
+  assert.equal(game.poe.visible, true, 'Poe doit apparaître le temps de présenter la légende');
+  game.poe.update(6.0, null);
+  assert.equal(game.poe.visible, false, 'Poe doit disparaître dès la fin de sa réplique LORE_STAGE');
 
   for (const st of [
     MEIO_STATES.WALK,

@@ -37,17 +37,23 @@ const biblio = patrimoine.find((e) => e.id === 'bibliotheque_legendes');
 assert.ok(biblio, 'Entrée bibliotheque_legendes manquante dans patrimoine.json');
 assert.match(biblio.poeLine, /Légendes d'Alsace/i);
 
-// 3. PoeGuide : PNJ narrateur non jouable, non monture, 4 états animés, bulle BD non bloquante
+// 3. PoeGuide : PNJ narrateur non jouable, non monture, visible uniquement pendant les moments de texte
 const poe = new PoeGuide();
 assert.equal(poe.playable, false);
 assert.equal(poe.isMount, false);
 assert.equal(poe.isNpcNarrator, true);
 assert.equal(POE_SHEET_SPEC.anchor, 'bottom-center');
 
+// Sans texte actif, percher Poe ne doit PAS le rendre visible
 poe.perchAt(8442, 162, { mode: 'world', facing: -1, drawCornice: true, state: POE_STATES.PERCH });
-assert.equal(poe.visible, true);
+assert.equal(poe.visible, false, 'Poe ne doit pas apparaître sans texte actif');
+assert.equal(poe.hasActiveText(), false);
 assert.equal(poe.mode, 'world');
 
+// Avec un texte actif, les 4 états s'animent normalement
+poe.say('Croa ! Voici un commentaire patrimonial.', { duration: 4.0, state: POE_STATES.CROAK });
+assert.equal(poe.visible, true);
+assert.equal(poe.hasActiveText(), true);
 for (const st of [POE_STATES.PERCH, POE_STATES.FLAP, POE_STATES.CROAK, POE_STATES.ALERT]) {
   poe.setState(st, { lock: true });
   poe.update(0.35);
@@ -55,22 +61,33 @@ for (const st of [POE_STATES.PERCH, POE_STATES.FLAP, POE_STATES.CROAK, POE_STATE
   assert.ok(poe.frameIndex >= 0 && poe.frameIndex < POE_SHEET_SPEC.rows[st].frames);
 }
 
-// Bulle BD & commentaire patrimoine sur HUD
+// Bulle BD & commentaire patrimoine sur HUD : visible pendant le texte, puis disparaît dès la fin du texte
 const commented = poe.commentPatrimoine('bibliotheque_legendes', { mode: 'hud', state: POE_STATES.CROAK, duration: 2.0 });
 assert.equal(commented.id, 'bibliotheque_legendes');
 assert.equal(poe.mode, 'hud');
+assert.equal(poe.visible, true);
 assert.equal(poe.getSnapshot().bubbleActive, true);
 poe.update(2.2);
 assert.equal(poe.getSnapshot().bubbleActive, false);
+assert.equal(poe.visible, false, 'Poe doit disparaître automatiquement dès que le texte se termine');
+assert.equal(poe.getSnapshot().visible, false);
 assert.equal(poe.state, POE_STATES.PERCH);
 
-// Vol non bloquant vers une autre corniche
+// Vol non bloquant sans texte -> coordonnées mises à jour mais Poe reste masqué hors texte
 poe.flyTo(8400, 140, { duration: 0.5, onArriveState: POE_STATES.ALERT });
 assert.equal(poe.state, POE_STATES.FLAP);
+assert.equal(poe.visible, false);
 poe.update(0.6);
 assert.equal(poe.x, 8400);
 assert.equal(poe.y, 140);
 assert.equal(poe.state, POE_STATES.ALERT);
+assert.equal(poe.visible, false);
+
+// clearBubble / hide masque immédiatement Poe
+poe.say('Croa ! Test temporaire.', { duration: 5.0 });
+assert.equal(poe.visible, true);
+poe.clearBubble();
+assert.equal(poe.visible, false);
 
 // 4. Fenêtre RPG 16-bit patrimoniale POE_PATRIMOINE_MODAL (hotel_de_ville, cathedrale, bibliotheque)
 const modal = new PoePatrimoineModal();

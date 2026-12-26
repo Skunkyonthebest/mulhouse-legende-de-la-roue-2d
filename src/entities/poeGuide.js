@@ -97,6 +97,21 @@ export class PoeGuide {
     this.perchesTriggered.clear();
   }
 
+  hasActiveText() {
+    return this.bubbleTimer > 0 && Boolean(this.bubbleText && this.bubbleText.trim());
+  }
+
+  hide() {
+    this.visible = false;
+    this.flight = null;
+    this.lockedState = null;
+    this.bubbleText = '';
+    this.bubbleTimer = 0;
+    this.bubbleMaxDuration = 0;
+    this.activeEntryId = null;
+    this.setState(POE_STATES.PERCH);
+  }
+
   setState(nextState, { lock = false } = {}) {
     const valid = POE_SHEET_SPEC.rows[nextState] ? nextState : POE_STATES.PERCH;
     if (this.state !== valid) {
@@ -108,7 +123,6 @@ export class PoeGuide {
   }
 
   perchAt(x, y, { mode = 'world', facing = -1, drawCornice = true, state = POE_STATES.PERCH } = {}) {
-    this.visible = true;
     this.mode = mode;
     this.x = x;
     this.y = y;
@@ -116,10 +130,11 @@ export class PoeGuide {
     this.drawCornice = drawCornice;
     this.flight = null;
     this.setState(state);
+    // Poe n'apparaît visuellement que lorsqu'un texte est actif
+    this.visible = this.hasActiveText();
   }
 
   flyTo(targetX, targetY, { duration = 0.85, facing = null, onArriveState = POE_STATES.PERCH } = {}) {
-    this.visible = true;
     const dx = targetX - this.x;
     this.facing = facing !== null ? (facing >= 0 ? 1 : -1) : dx >= 0 ? 1 : -1;
     this.flight = {
@@ -132,10 +147,12 @@ export class PoeGuide {
       onArriveState,
     };
     this.setState(POE_STATES.FLAP);
+    this.visible = this.hasActiveText();
   }
 
   /**
    * Affiche une bulle BD courte sans jamais bloquer la boucle de jeu.
+   * Poe devient visible uniquement pendant la durée de ce texte.
    */
   say(
     text,
@@ -147,13 +164,14 @@ export class PoeGuide {
       preserveLock = false,
     } = {}
   ) {
-    if (!text) return;
-    this.visible = true;
-    this.bubbleText = String(text);
+    const clean = text ? String(text).trim() : '';
+    if (!clean || duration <= 0) return;
+    this.bubbleText = clean;
     this.bubbleSpeaker = speaker;
     this.bubbleTimer = duration;
     this.bubbleMaxDuration = duration;
     this.activeEntryId = entryId;
+    this.visible = true;
     if (!preserveLock) {
       this.lockedState = null;
       if (!this.flight) {
@@ -167,6 +185,7 @@ export class PoeGuide {
     this.bubbleTimer = 0;
     this.bubbleMaxDuration = 0;
     this.activeEntryId = null;
+    this.visible = false;
     if (!this.lockedState && !this.flight) {
       this.setState(POE_STATES.PERCH);
     }
@@ -210,7 +229,7 @@ export class PoeGuide {
     if (game) {
       this.updateStoryPerches(game);
     }
-    if (!this.visible) return;
+    if (!this.visible && !this.flight) return;
 
     // 1. Vol fluide entre deux perchoirs
     if (this.flight) {
@@ -226,20 +245,26 @@ export class PoeGuide {
         const arriveState = this.flight.onArriveState;
         this.flight = null;
         if (!this.lockedState) {
-          this.setState(this.bubbleTimer > 0 ? POE_STATES.CROAK : arriveState);
+          this.setState(this.hasActiveText() ? POE_STATES.CROAK : arriveState);
         }
+        this.visible = this.hasActiveText();
       }
     }
 
-    // 2. Expiration douce de la bulle BD (jamais bloquante)
+    // 2. Expiration douce de la bulle BD : Poe disparaît dès la fin du texte
     if (this.bubbleTimer > 0) {
       this.bubbleTimer = Math.max(0, this.bubbleTimer - dt);
       if (this.bubbleTimer === 0) {
         this.bubbleText = '';
+        this.bubbleMaxDuration = 0;
+        this.activeEntryId = null;
+        this.visible = false;
         if (!this.lockedState && !this.flight) {
           this.setState(POE_STATES.PERCH);
         }
       }
+    } else if (!this.hasActiveText()) {
+      this.visible = false;
     }
 
     // 3. Animation de frame selon l'état courant
@@ -406,10 +431,10 @@ export class PoeGuide {
   }
 
   /**
-   * Rendu en espace monde (corniches, toits, rebords de Mulhouse).
+   * Rendu en espace monde (corniches, toits, rebords de Mulhouse) — uniquement pendant un texte actif.
    */
   renderWorld(ctx, assets, camera) {
-    if (!this.visible || this.mode !== 'world') return;
+    if (!this.visible || !this.hasActiveText() || this.mode !== 'world') return;
     const visW = camera?.getVisibleWidth ? camera.getVisibleWidth() : VIEW_W;
     const camX = camera ? camera.x : 0;
     if (this.x + 80 < camX || this.x - 80 > camX + visW) return;
@@ -419,10 +444,10 @@ export class PoeGuide {
   }
 
   /**
-   * Rendu en espace écran (perché sur une corniche HUD discrète sans bloquer l'action).
+   * Rendu en espace écran (perché sur une corniche HUD) — uniquement pendant un texte actif.
    */
   renderHud(ctx, assets, viewW = VIEW_W, viewH = VIEW_H) {
-    if (!this.visible || this.mode !== 'hud') return;
+    if (!this.visible || !this.hasActiveText() || this.mode !== 'hud') return;
     const hx = Math.min(viewW - 26, Math.max(26, this.x));
     const hy = Math.min(viewH - 14, Math.max(54, this.y));
     this._drawSprite(ctx, assets, hx, hy);
@@ -430,19 +455,20 @@ export class PoeGuide {
   }
 
   getSnapshot() {
+    const bubbleActive = this.hasActiveText();
     return {
       id: this.id,
       playable: this.playable,
       isMount: this.isMount,
       isNpcNarrator: this.isNpcNarrator,
-      visible: this.visible,
+      visible: this.visible && bubbleActive,
       mode: this.mode,
       state: this.state,
       frameIndex: this.frameIndex,
       x: this.x,
       y: this.y,
       facing: this.facing,
-      bubbleActive: this.bubbleTimer > 0 && Boolean(this.bubbleText),
+      bubbleActive,
       bubbleText: this.bubbleText,
       activeEntryId: this.activeEntryId,
     };
