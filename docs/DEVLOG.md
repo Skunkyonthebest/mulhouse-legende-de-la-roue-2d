@@ -130,6 +130,11 @@
 - **Rendu & décollage progressif de Bob (`src/player/bobMount.js`)** : ajout de `droppingOff`, `hoverScale` (amortissement du flottement au poser) et `leaveElapsed` (rampe douce sur `0,75 s`), légère inclinaison d'accueil au sol et masquage de `MONTER BOB !` pendant la dépose.
 - **Validation** : `npm test` (8/8 dont nouvelles assertions multi-étapes dans `scripts/test_mulhouse_finale_meio.mjs`), `npm run build` (`1,37 s`) et validation navigateur chronométrée sur `?debug=dropoff` OK (0 erreur JS ; fichiers protégés intacts).
 
+## Jalon 2.27 — Poe restreint strictement aux 3 phases de texte (Hôtel de Ville, Cathédrale, Bibliothèque) (2026-12-26)
+- **Suppression des apparitions hors 3 monuments (`src/main.js`, `src/entities/meioEntrance.js`)** : retrait de `this.poe.commentPatrimoine(...)` dans `unlockPatrimoine()` (plus d'apparition de Poe dans le HUD lors des bulles-otages ou de la fontaine), masquage permanent de `game.poe` pendant toute la cinématique Meio et `LORE_STAGE`, et garde stricte dans `render()` empêchant tout rendu monde/HUD de `PoeGuide` en jeu normal (hors mode debug `?debug=poe`).
+- **Point d'apparition unique** : en partie, Poe n'apparaît désormais exclusivement que dans `POE_PATRIMOINE_MODAL` sur `hotel_de_ville`, `cathedrale` et `bibliotheque`.
+- **Validation** : `npm test` (8/8 dont assertions strictes `game.poe.visible === false` dans `scripts/test_mulhouse_finale_meio.mjs`), `npm run build` (`2,07 s`) et validation navigateur sur `?debug=meio`, `LORE_STAGE` et `?debug=modal-cathedrale` OK (0 erreur JS ; fichiers protégés intacts).
+
 
 
 

@@ -233,25 +233,8 @@ export class MeioEntranceController {
     this.animTime = 0;
     this.frameIndex = 0;
 
-    // Poe n'apparaît sur sa corniche que pendant ses moments de texte
-    if (game?.poe) {
-      if (step.poeBubble) {
-        game.poe.perchAt(this.cfg.poePerchX, this.cfg.poePerchY, {
-          mode: 'world',
-          facing: 1,
-          drawCornice: true,
-          state: step.poeState || POE_STATES.CROAK,
-        });
-        game.poe.say(step.poeBubble, {
-          duration: step.duration + 0.15,
-          state: step.poeState || POE_STATES.CROAK,
-          speaker: 'POE',
-          entryId: 'bibliotheque_legendes',
-        });
-      } else {
-        game.poe.hide();
-      }
-    }
+    // Poe n'apparaît que dans les 3 phases de texte patrimonial (Hôtel de Ville, Cathédrale, Bibliothèque)
+    game?.poe?.hide?.();
 
     if (step.phase === 'GRAB_BOOK' && step.id === 'grab_book_steal') {
       game?.audio?.playSuper?.('poppy');
@@ -325,23 +308,8 @@ export class MeioEntranceController {
       if (game.level && stage) {
         game.level.title = stage.title;
       }
-      // Poe n'apparaît dans le grimoire que le temps de présenter la légende (puis disparaît)
-      if (game.poe && stage?.poeIntro) {
-        game.poe.perchAt(this.cfg.lockX + 382, 136, {
-          mode: 'world',
-          facing: -1,
-          drawCornice: true,
-          state: POE_STATES.CROAK,
-        });
-        game.poe.say(stage.poeIntro, {
-          duration: 5.5,
-          state: POE_STATES.CROAK,
-          speaker: `POE • LÉGENDE ${stage.order}/${this.loreStages.length}`,
-          entryId: 'bibliotheque_legendes',
-        });
-      } else {
-        game.poe?.hide?.();
-      }
+      // Poe n'apparaît pas hors des 3 phases de texte patrimonial du Monde 1
+      game.poe?.hide?.();
       game.chapterTransition = {
         active: true,
         mode: MEIO_STATES.LORE_STAGE,

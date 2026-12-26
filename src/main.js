@@ -242,7 +242,6 @@ class MulhouseGame {
         this.flashInfo.setUrgentMessage(
           `NOUVELLE FICHE CARNET : ${entry.title.toUpperCase()} ! [P POUR LIRE]`
         );
-        this.poe.commentPatrimoine(id, { mode: 'hud', state: POE_STATES.CROAK, duration: 4.8 });
       }
     }
   }
@@ -868,12 +867,13 @@ class MulhouseGame {
     for (const ep of this.enemyProjectiles) ep.render(ctx);
 
     const inPoeModal = this.mode === POE_PATRIMOINE_MODAL && this.poeModal.isOpen();
+    const isPoeDebug = this.finale?.phase === 'poe_debug';
 
     this.particles.render(ctx);
     if (this.finale?.renderWorldOverlay) {
       this.finale.renderWorldOverlay(ctx, this);
     }
-    if (!inPoeModal) {
+    if (!inPoeModal && isPoeDebug) {
       this.poe.renderWorld(ctx, this.assets, this.camera);
     }
 
@@ -897,10 +897,12 @@ class MulhouseGame {
       this.fleeingCrowd.renderIntroBanner(ctx, this.viewW);
     }
 
-    // 4. HUD Arcade & Poe HUD (masqués sur transition chapitre et pendant POE_PATRIMOINE_MODAL)
+    // 4. HUD Arcade (masqué sur transition chapitre et pendant POE_PATRIMOINE_MODAL)
     if (!inChapterTransition && !inPoeModal) {
       this.hud.render(ctx, this);
-      this.poe.renderHud(ctx, this.assets, this.viewW, this.viewH);
+      if (isPoeDebug) {
+        this.poe.renderHud(ctx, this.assets, this.viewW, this.viewH);
+      }
     }
 
     // 4b. Fenêtre patrimoniale RPG 16-bit de Poe (pause complète, décor visible derrière)

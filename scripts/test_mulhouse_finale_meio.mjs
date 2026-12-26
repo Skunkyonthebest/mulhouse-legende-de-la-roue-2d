@@ -185,29 +185,22 @@ function createMockGame(level, startCatIndex = 1) {
 
   const visited = new Set([finale.meio.state]);
   const visitedStepIds = new Set([finale.meio.getCurrentStep()?.id]);
-  assert.equal(game.poe.visible, false, 'Poe doit être masqué sur walk_in (texte de Meio uniquement)');
+  assert.equal(game.poe.visible, false, 'Poe ne doit pas apparaître pendant la scène Meio');
   for (let i = 0; i < 400; i++) {
     finale.update(0.05, game);
     game.poe.update(0.05, null);
     visited.add(finale.meio.state);
     const st = finale.meio.getCurrentStep();
-    if (st) {
-      visitedStepIds.add(st.id);
-      if (st.poeBubble) {
-        assert.equal(game.poe.visible, true, `Poe doit être visible pendant sa réplique (${st.id})`);
-      } else {
-        assert.equal(game.poe.visible, false, `Poe doit être masqué sans réplique Poe (${st.id})`);
-      }
-    } else if (finale.meio.state === MEIO_STATES.BOOK_DIVE) {
-      assert.equal(game.poe.visible, false, 'Poe doit être masqué pendant BOOK_DIVE');
-    }
+    if (st) visitedStepIds.add(st.id);
+    assert.equal(
+      game.poe.visible,
+      false,
+      'Poe doit rester masqué en dehors des 3 phases de texte (Hôtel de Ville, Cathédrale, Bibliothèque)'
+    );
     if (finale.meio.state === MEIO_STATES.LORE_STAGE) break;
   }
 
-  // En LORE_STAGE, Poe présente brièvement la légende puis disparaît dès la fin du texte
-  assert.equal(game.poe.visible, true, 'Poe doit apparaître le temps de présenter la légende');
-  game.poe.update(6.0, null);
-  assert.equal(game.poe.visible, false, 'Poe doit disparaître dès la fin de sa réplique LORE_STAGE');
+  assert.equal(game.poe.visible, false, 'Poe doit rester masqué en LORE_STAGE');
 
   for (const st of [
     MEIO_STATES.WALK,
