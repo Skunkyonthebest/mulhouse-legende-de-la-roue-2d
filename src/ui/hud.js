@@ -226,7 +226,7 @@ export class ArcadeHUD {
     } else if (player.fatModeTimer > 0) {
       const isCoco = activeCatCfg?.id === 'coco';
       drawBadge(
-        isCoco ? `TURBO ${player.fatModeTimer.toFixed(1)}s` : `GÉANT ${player.fatModeTimer.toFixed(1)}s`,
+        isCoco ? `TURBO ${player.fatModeTimer.toFixed(1)}s` : `TROP-PLEIN ${player.fatModeTimer.toFixed(1)}s`,
         isCoco ? '#80deea' : '#ffca28',
         '#140f20'
       );

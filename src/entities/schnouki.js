@@ -236,14 +236,14 @@ export class Schnouki {
     game.camera.shake(2.5, 0.14);
     game.particles.spawnExplosion(this.x + this.w / 2, this.y + this.h / 2, this.type === 'lourd' ? 1.3 : 0.9);
 
-    // Drop garanti (ex. orbe de feu Dragon Spirit) ou chance aléatoire de bretzel/énergie
+    // Drop garanti (ex. orbe de feu Dragon Spirit) ou chance aléatoire divisée par 2 (27 % au total)
     if (this.dropOnDeath) {
       game.collectibles.push(new Collectible(this.x + 4, this.y + 4, this.dropOnDeath));
-    } else {
+    } else if (!this.verticalAscentMode) {
       const roll = Math.random();
-      if (roll < 0.35) {
+      if (roll < 0.17) {
         game.collectibles.push(new Collectible(this.x + 4, this.y + 4, 'bretzel'));
-      } else if (roll < 0.55) {
+      } else if (roll < 0.27) {
         game.collectibles.push(new Collectible(this.x + 4, this.y + 4, 'energy'));
       }
     }

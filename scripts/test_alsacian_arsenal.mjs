@@ -253,23 +253,23 @@ function createInput(overrides = {}) {
     for (let i = 0; i < 5; i++) player.eatFood('bretzel', game);
 
     assert.equal(player.fatModeTimer, 8.0, `${catName} doit activer 8 s de Trop-Plein au 5e plat`);
-    assert.equal(player.isGiantMode(), true, `${catName} doit passer en mode Géant`);
+    assert.equal(player.isGiantMode(), false, `${catName} ne doit plus devenir géant`);
     assert.equal(player.isHyperCocoMode(), false);
-    assert.equal(player.getVisualScale(), 3.15, `${catName} doit avoir une échelle géante 3.15× (≈10× surface)`);
+    assert.equal(player.getVisualScale(), 1.0, `${catName} doit conserver son échelle normale 1.0`);
 
     // Invincibilité totale
     const hpBefore = state.hp;
     player.takeDamage(45, -150, game);
-    assert.equal(state.hp, hpBefore, `${catName} géant doit être 100 % invincible`);
+    assert.equal(state.hp, hpBefore, `${catName} en mode Trop-Plein doit être 100 % invincible`);
 
-    // Écrasement d'un Schnouki au contact
+    // Repousse un Schnouki au contact
     const victim = new Schnouki('soldat', player.x + 24, GROUND_Y - 32);
     victim.hp = 50;
     game.enemies.push(victim);
     player.update(0.05, createInput({ moveX: 1 }), game);
     assert.ok(
       victim.launched || !victim.alive || victim.hp <= 0,
-      `${catName} géant doit écraser les Schnoukis au contact`
+      `${catName} en mode Trop-Plein doit repousser les Schnoukis au contact`
     );
   }
 
@@ -299,7 +299,7 @@ function createInput(overrides = {}) {
     speedRatio >= 1.8,
     `Coco Turbo doit courir ≥1.8× plus vite (ratio=${speedRatio.toFixed(2)})`
   );
-  console.log(`✓ 5. Mode Trop-Plein : Skunk/Poppy Géants 3.15× + Coco Turbo (×${speedRatio.toFixed(2)}) invincibles OK`);
+  console.log(`✓ 5. Mode Trop-Plein : Skunk/Poppy (taille normale 1.0×) + Coco Turbo (×${speedRatio.toFixed(2)}) invincibles & souriants OK`);
 }
 
 // ── 6. Barils explosifs : AoE, réaction en chaîne, purge tirs, safe joueur ────

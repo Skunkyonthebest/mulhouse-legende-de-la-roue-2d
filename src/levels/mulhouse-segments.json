@@ -65,7 +65,7 @@
           "enemies": [
             { "offsetX": 100, "y": -20, "pattern": "sine_sweep", "speedY": 48, "ampX": 75, "phase": 0 },
             { "offsetX": 380, "y": -32, "pattern": "sine_sweep", "speedY": 48, "ampX": -75, "phase": 0.6 },
-            { "offsetX": 240, "y": -56, "pattern": "v_dive", "speedY": 46, "drop": "bretzel" }
+            { "offsetX": 240, "y": -56, "pattern": "v_dive", "speedY": 46 }
           ]
         },
         {
@@ -103,7 +103,7 @@
           "label": "GALERIE DES ARCS — SPIRALE OVNI",
           "enemies": [
             { "offsetX": 110, "y": -20, "pattern": "sine_sweep", "speedY": 52, "ampX": 80, "phase": 0 },
-            { "offsetX": 240, "y": -40, "pattern": "sine_sweep", "speedY": 52, "ampX": 65, "phase": 1.0, "drop": "bretzel" },
+            { "offsetX": 240, "y": -40, "pattern": "sine_sweep", "speedY": 52, "ampX": 65, "phase": 1.0 },
             { "offsetX": 370, "y": -20, "pattern": "sine_sweep", "speedY": 52, "ampX": -80, "phase": 0.4 },
             { "offsetX": 180, "y": -72, "pattern": "pincer", "speedY": 52, "targetOffsetX": 240 },
             { "offsetX": 300, "y": -72, "pattern": "pincer", "speedY": 52, "targetOffsetX": 240 }
@@ -125,7 +125,7 @@
           "label": "CLOCHERS LATÉRAUX — PLUIE DE SOUCOUPES",
           "enemies": [
             { "offsetX": 120, "y": -22, "pattern": "v_dive", "speedY": 54 },
-            { "offsetX": 200, "y": -44, "pattern": "v_dive", "speedY": 54, "drop": "fire_orb" },
+            { "offsetX": 200, "y": -44, "pattern": "v_dive", "speedY": 54 },
             { "offsetX": 280, "y": -44, "pattern": "v_dive", "speedY": 54 },
             { "offsetX": 360, "y": -22, "pattern": "v_dive", "speedY": 54 }
           ]
@@ -137,7 +137,7 @@
             { "offsetX": 80, "y": -20, "pattern": "pincer", "speedY": 54, "targetOffsetX": 220 },
             { "offsetX": 400, "y": -20, "pattern": "pincer", "speedY": 54, "targetOffsetX": 260 },
             { "offsetX": 140, "y": -56, "pattern": "sine_sweep", "speedY": 54, "ampX": 70, "phase": 0.3 },
-            { "offsetX": 340, "y": -56, "pattern": "sine_sweep", "speedY": 54, "ampX": -70, "phase": 1.1, "drop": "laser_orb" }
+            { "offsetX": 340, "y": -56, "pattern": "sine_sweep", "speedY": 54, "ampX": -70, "phase": 1.1 }
           ]
         },
         {
@@ -157,7 +157,7 @@
           "enemies": [
             { "offsetX": 96, "y": -20, "pattern": "sine_sweep", "speedY": 56, "ampX": 85, "phase": 0 },
             { "offsetX": 384, "y": -20, "pattern": "sine_sweep", "speedY": 56, "ampX": -85, "phase": 0.4 },
-            { "offsetX": 180, "y": -52, "pattern": "pincer", "speedY": 56, "targetOffsetX": 250, "drop": "homing_orb" },
+            { "offsetX": 180, "y": -52, "pattern": "pincer", "speedY": 56, "targetOffsetX": 250 },
             { "offsetX": 300, "y": -52, "pattern": "pincer", "speedY": 56, "targetOffsetX": 230 },
             { "offsetX": 240, "y": -84, "pattern": "v_dive", "speedY": 56 }
           ]
@@ -168,7 +168,7 @@
           "enemies": [
             { "offsetX": 115, "y": -22, "pattern": "pincer", "speedY": 58, "targetOffsetX": 205 },
             { "offsetX": 365, "y": -22, "pattern": "pincer", "speedY": 58, "targetOffsetX": 275 },
-            { "offsetX": 240, "y": -38, "pattern": "v_dive", "speedY": 56, "drop": "choucroute" },
+            { "offsetX": 240, "y": -38, "pattern": "v_dive", "speedY": 56 },
             { "offsetX": 155, "y": -72, "pattern": "sine_sweep", "speedY": 58, "ampX": 65, "phase": 0.9 },
             { "offsetX": 325, "y": -72, "pattern": "sine_sweep", "speedY": 58, "ampX": -65, "phase": 1.7 }
           ]
@@ -188,7 +188,7 @@
           "progress": 0.94,
           "label": "SOMMET 97 M — DERNIÈRE BARRIÈRE",
           "enemies": [
-            { "offsetX": 240, "y": -20, "pattern": "v_dive", "speedY": 58, "drop": "bretzel" },
+            { "offsetX": 240, "y": -20, "pattern": "v_dive", "speedY": 58 },
             { "offsetX": 155, "y": -44, "pattern": "v_dive", "speedY": 58 },
             { "offsetX": 325, "y": -44, "pattern": "v_dive", "speedY": 58 },
             { "offsetX": 95, "y": -72, "pattern": "pincer", "speedY": 60, "targetOffsetX": 220 },

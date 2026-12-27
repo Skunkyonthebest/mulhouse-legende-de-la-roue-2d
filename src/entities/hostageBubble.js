@@ -31,9 +31,8 @@ export class HostageBubble {
     game.particles.spawnBigBanner(cx, this.y - 12, 'OTAGE LIBÉRÉ !', '#80deea');
     game.particles.spawnFloatingText(cx, this.y + 4, this.quip, '#fff59d');
 
-    // Récompenses généreuses
-    game.collectibles.push(new Collectible(cx - 12, cy - 8, 'bretzel'));
-    game.collectibles.push(new Collectible(cx + 4, cy - 8, 'energy'));
+    // Récompense (1 seul collectible par bulle ; l'énergie +20 est déjà créditée ci-dessus)
+    game.collectibles.push(new Collectible(cx - 10, cy - 8, 'bretzel'));
 
     // Débloquer la fiche dans le Carnet de Mulhouse
     if (this.patrimoineId && game.unlockPatrimoine) {

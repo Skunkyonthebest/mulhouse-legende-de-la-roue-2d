@@ -107,8 +107,7 @@ export class CatController {
   }
 
   isGiantMode() {
-    const id = this.getActiveConfig()?.id;
-    return this.fatModeTimer > 0 && (id === 'skunk' || id === 'poppy');
+    return false;
   }
 
   isHyperCocoMode() {
@@ -116,20 +115,11 @@ export class CatController {
   }
 
   getVisualScale() {
-    return this.isGiantMode() ? 3.15 : 1.0;
+    return 1.0;
   }
 
   getPickupBox() {
-    if (!this.isGiantMode()) return this;
-    const scale = 3.0;
-    const gw = this.w * scale;
-    const gh = this.h * scale;
-    return {
-      x: this.x + this.w / 2 - gw / 2,
-      y: this.y + this.h - gh,
-      w: gw,
-      h: gh,
-    };
+    return this;
   }
 
   getNinjaCloneOffsets() {
@@ -227,7 +217,7 @@ export class CatController {
       game.particles?.spawnBigBanner?.(
         cx,
         this.y - 26,
-        isCoco ? 'COCO TURBO SOURIANTE !' : 'MODE GÉANT SOURIANT !',
+        isCoco ? 'COCO TURBO SOURIANTE !' : 'MODE TROP-PLEIN SOURIANT !',
         isCoco ? '#80deea' : '#ffb74d'
       );
       game.particles?.spawnShockwave?.(cx, this.y + this.h / 2, isCoco ? '#80deea' : '#ffca28', 90);
@@ -472,43 +462,35 @@ export class CatController {
     const cfg = this.getActiveConfig();
     const animProfile = this.animator.getProfile(cfg.id);
 
-    // Mode Trop-Plein actif :
-    // - Skunk & Poppy : GÉANTS souriants (~10× surface, invincibles) qui écrasent ennemis, caisses et tirs !
+    // Mode Trop-Plein actif (taille normale 1.0×, invincible & souriant) :
+    // - Skunk & Poppy : invincibles souriants (aura dorée) qui repoussent ennemis et tirs au contact !
     // - Coco : HYPER-VITESSE souriante (invincible) qui percute ennemis et tirs à pleine allure !
     if (this.fatModeTimer > 0) {
       const cx = this.x + this.w / 2;
       const bottomY = this.y + this.h;
-      const isGiant = this.isGiantMode();
-      const crushBox = isGiant
-        ? { x: cx - this.w * 1.5, y: bottomY - this.h * 3.0, w: this.w * 3.0, h: this.h * 3.0 }
-        : { x: this.x - 8, y: this.y - 4, w: this.w + 16, h: this.h + 8 };
+      const isHyperCoco = this.isHyperCocoMode();
+      const ramBox = { x: this.x - 8, y: this.y - 4, w: this.w + 16, h: this.h + 8 };
 
       for (const e of game.enemies || []) {
-        if (e.alive && !e.transformed && aabbOverlap(crushBox, e)) {
+        if (e.alive && !e.transformed && aabbOverlap(ramBox, e)) {
           const dir = e.x + e.w / 2 >= cx ? 1 : -1;
           e.takeDamage(60, dir * 320, -220, game, { launchOffscreen: true });
-          game.camera?.shake?.(isGiant ? 5 : 3, 0.14);
+          game.camera?.shake?.(3.2, 0.14);
           game.particles?.spawnFloatingText?.(
             e.x + e.w / 2,
             e.y - 8,
-            isGiant ? 'ÉCRASÉ !' : 'TURBO !',
-            isGiant ? '#ffca28' : '#80deea'
+            isHyperCoco ? 'TURBO !' : 'TROP-PLEIN !',
+            isHyperCoco ? '#80deea' : '#ffca28'
           );
         }
       }
       for (const ep of game.enemyProjectiles || []) {
-        if (ep.alive && aabbOverlap(crushBox, ep)) {
+        if (ep.alive && aabbOverlap(ramBox, ep)) {
           ep.alive = false;
-          game.particles?.spawnHitSparks?.(ep.x + 4, ep.y + 4, isGiant ? '#ffca28' : '#80deea', 4);
+          game.particles?.spawnHitSparks?.(ep.x + 4, ep.y + 4, isHyperCoco ? '#80deea' : '#ffca28', 4);
         }
       }
-      if (isGiant) {
-        for (const c of game.destructibles || []) {
-          if (c.alive && aabbOverlap(crushBox, c)) {
-            c.takeDamage(99, game);
-          }
-        }
-      } else if (Math.abs(this.vx) > 60) {
+      if (isHyperCoco && Math.abs(this.vx) > 60) {
         this.speedAfterimages.push({
           cx,
           bottomY,

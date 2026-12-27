@@ -54,21 +54,15 @@ export function createMission1() {
     createDestructibles() {
       return [
         new DestructibleCrate(155, groundY - 32, 'weapon_bretzel'),
-        new DestructibleCrate(365, groundY - 32, 'bretzel'),
         new ExplosiveBarrel(410, groundY - 28),
-        new DestructibleCrate(580, groundY - 32, 'weapon_laser'),
-        new DestructibleCrate(860, groundY - 32, 'energy'),
+        new DestructibleCrate(860, groundY - 32, 'weapon_laser'),
         new ExplosiveBarrel(1030, groundY - 28),
-        new DestructibleCrate(1210, groundY - 32, 'weapon_gas'),
         new DestructibleCrate(1520, groundY - 32, 'kougelhopf'),
-        new DestructibleCrate(1975, groundY - 32, 'weapon_rockets'),
+        new DestructibleCrate(1975, groundY - 32, 'weapon_gas'),
         new ExplosiveBarrel(2180, groundY - 28),
-        new DestructibleCrate(2460, groundY - 32, 'energy'),
-        new DestructibleCrate(2950, groundY - 32, 'weapon_laser'),
+        new DestructibleCrate(2950, groundY - 32, 'weapon_rockets'),
         new ExplosiveBarrel(3420, groundY - 28),
         new DestructibleCrate(3870, groundY - 32, 'choucroute'),
-        new DestructibleCrate(4380, groundY - 32, 'weapon_rockets'),
-        new DestructibleCrate(4870, groundY - 32, 'bretzel'),
       ];
     },
 
