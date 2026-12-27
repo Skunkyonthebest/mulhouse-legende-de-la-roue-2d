@@ -34,5 +34,38 @@
       "C'est ici que repose le grimoire illustré « Les Légendes d'Alsace », un recueil si vivant que, dit-on, ses pages s'animent dès qu'une magie imprudente tente de les arracher à leur rayonnage.",
       "Croa ! Garde l'œil ouvert : j'ai vu une silhouette encapuchonnée rôder devant la porte vitrée sans carte de lecteur ni marque-page… Prépare-toi à défendre le grimoire !"
     ]
+  },
+  "poe_mur_paien": {
+    "id": "poe_mur_paien",
+    "carnetId": "source-sainte-odile",
+    "title": "Le Mur païen du Hohenbourg",
+    "zone": "Mont Sainte-Odile • Enceinte mégalithique",
+    "pages": [
+      "Croa ! Regarde ces blocs colossaux empilés sans une goutte de mortier : le Mur païen court sur plus de dix kilomètres tout autour du massif du Hohenbourg !",
+      "Les bâtisseurs taillaient des encoches en queue d'aronde pour solidariser les pierres de grès avec des tenons de bois. Une prouesse de charpenterie minérale !",
+      "De quand date-t-il vraiment ? Âge du bronze, époque celte ou Bas-Empire romain : les archéologues en débattent encore, et c'est ce mystère historique qui fascine tant l'Alsace."
+    ]
+  },
+  "poe_source_sainte_odile": {
+    "id": "poe_source_sainte_odile",
+    "carnetId": "source-sainte-odile",
+    "title": "La Source de Sainte-Odile (683 m)",
+    "zone": "Mont Sainte-Odile • Versant sous le Couvent",
+    "pages": [
+      "Nous voici à 683 mètres d'altitude, quelque quatre-vingts mètres en contrebas du couvent. Cette niche voûtée en grès abrite la célèbre Source de Sainte-Odile.",
+      "Selon la tradition alsacienne, cette eau claire de montagne est associée au soin des yeux et à la vue : les promeneurs s'y arrêtent depuis des siècles pour se rafraîchir le visage.",
+      "Croa ! Les Schnoukis ont dérangé les rigoles en pierre : réaligne les dalles jusqu'au bassin octogonal pour rendre son plein débit à la source !"
+    ]
+  },
+  "poe_couvent_hohenbourg": {
+    "id": "poe_couvent_hohenbourg",
+    "carnetId": "source-sainte-odile",
+    "title": "Le Couvent du Hohenbourg",
+    "zone": "Mont Sainte-Odile • Terrasse panoramique",
+    "pages": [
+      "Perché sur son promontoire de grès rose, le Couvent du Mont Sainte-Odile veille sur la plaine d'Alsace depuis le haut Moyen Âge, sur l'ancien domaine du duc Etichon.",
+      "Dans la cour que tu viens de traverser se dresse un trésor de précision : le fameux cadran solaire polyédrique à vingt-quatre faces, permettant de lire l'heure solaire dans plusieurs régions du monde !",
+      "Croa ! La source coule clair et la terrasse est libérée : grimpe sur Bob, nos ailes nous emmènent déjà vers la prochaine page des Légendes d'Alsace !"
+    ]
   }
 }

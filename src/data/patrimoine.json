@@ -68,5 +68,15 @@
     "poeLine": "Croa ! Le tramway jaune file droit vers la Porte Jeune — attention aux caténaires !",
     "schnoukiNote": "Rapport Klepto #07 : « Chenille métallique jaune très rapide. Parfaite pour être convertie en mécha volant lance-roquettes ! »",
     "history": "Réintroduit en 2006 à Mulhouse, le tramway dessiné avec le plasticien Daniel Buren est immédiatement reconnaissable à sa livrée jaune vif et relie les quartiers historiques de la Porte Jeune à la périphérie."
+  },
+  {
+    "id": "source-sainte-odile",
+    "mission": 2,
+    "narrator": "poe",
+    "title": "Source de Sainte-Odile",
+    "subtitle": "Hohenbourg, source & Mur païen",
+    "poeLine": "Croa ! À Hohenbourg, la source est associée au soin des yeux, et le Mur païen intrigue toujours les archéologues.",
+    "schnoukiNote": "Rapport Ciboulo #08 : « Muraille de dix kilomètres en blocs assemblés sans mortier ! Nos capteurs hésitent toujours sur sa date de construction. »",
+    "history": "Sur le massif du Hohenbourg, la source Sainte-Odile est liée par la tradition alsacienne aux soins des yeux. Tout autour, l'enceinte mégalithique du Mur païen demeure l'objet de débats archéologiques quant à son époque et sa fonction."
   }
 ]

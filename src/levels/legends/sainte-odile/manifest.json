@@ -1,0 +1,396 @@
+{
+  "id": "sainte-odile",
+  "title": "Mont Sainte-Odile — La Source du Hohenbourg",
+  "subtitle": "Remettre la source • Délivrer Sainte Odile",
+  "patrimoineId": "source-sainte-odile",
+  "basePath": "assets/sprites/sainte-odile",
+  "resolution": {
+    "width": 480,
+    "height": 270
+  },
+  "floorY": 236,
+  "worldWidth": 7200,
+  "noFailTimer": true,
+  "status": "assets_ready",
+  "sourceGaugeMilestones": [
+    {
+      "id": "vanne-foret",
+      "sceneId": "03-clairiere-vanne",
+      "label": "Vanne forestière débloquée",
+      "percent": 25
+    },
+    {
+      "id": "arche-glyphes",
+      "sceneId": "08-arche-glyphes",
+      "label": "Arche du Mur païen ouverte",
+      "percent": 50
+    },
+    {
+      "id": "source-sainte-odile",
+      "sceneId": "11-grotte-source",
+      "label": "Source de Sainte-Odile rétablie",
+      "percent": 100
+    }
+  ],
+  "scenes": [
+    {
+      "id": "01-oree-sapins",
+      "order": 1,
+      "zone": "Forêt de sapins des Vosges",
+      "label": "Orée des sapins",
+      "file": "01-oree-sapins.png",
+      "worldX": 0,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [
+        { "offsetX": 130, "y": 176, "w": 64, "h": 10, "style": "stone" },
+        { "offsetX": 374, "y": 196, "w": 84, "h": 10, "style": "moss_ledge" }
+      ],
+      "climbWalls": [],
+      "events": ["spawn_intro"]
+    },
+    {
+      "id": "02-sentier-rocheux",
+      "order": 2,
+      "zone": "Forêt de sapins des Vosges",
+      "label": "Sentier rocheux",
+      "file": "02-sentier-rocheux.png",
+      "worldX": 480,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [
+        { "offsetX": 28, "y": 176, "w": 116, "h": 10, "style": "moss_ledge" },
+        { "offsetX": 304, "y": 168, "w": 140, "h": 10, "style": "moss_ledge" }
+      ],
+      "climbWalls": [],
+      "events": ["skirmish_patrol"]
+    },
+    {
+      "id": "03-clairiere-vanne",
+      "order": 3,
+      "zone": "Forêt de sapins des Vosges",
+      "label": "Clairière de la vanne",
+      "file": "03-clairiere-vanne.png",
+      "worldX": 960,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [
+        { "offsetX": 24, "y": 182, "w": 102, "h": 10, "style": "stone" },
+        { "offsetX": 208, "y": 176, "w": 86, "h": 10, "style": "stone" },
+        { "offsetX": 334, "y": 154, "w": 92, "h": 10, "style": "stone" }
+      ],
+      "climbWalls": [],
+      "interactables": [
+        {
+          "type": "valve",
+          "id": "vanne-foret",
+          "offsetX": 302,
+          "y": 196,
+          "gaugePercent": 25
+        }
+      ],
+      "events": ["arena_clairiere", "valve_25"]
+    },
+    {
+      "id": "04-montee-murets",
+      "order": 4,
+      "zone": "Forêt de sapins des Vosges",
+      "label": "Montée des murets",
+      "file": "04-montee-murets.png",
+      "worldX": 1440,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [
+        { "offsetX": 172, "y": 184, "w": 76, "h": 10, "style": "stone" },
+        { "offsetX": 252, "y": 152, "w": 88, "h": 10, "style": "stone" },
+        { "offsetX": 344, "y": 124, "w": 116, "h": 10, "style": "stone" }
+      ],
+      "climbWalls": [
+        {
+          "id": "paroi-murets",
+          "offsetX": 336,
+          "y": 124,
+          "w": 14,
+          "h": 112,
+          "autoSwitchCat": "coco"
+        }
+      ],
+      "events": ["coco_climb_intro"]
+    },
+    {
+      "id": "05-mur-paien-ouest",
+      "order": 5,
+      "zone": "Mur païen & Arche",
+      "label": "Mur païen ouest",
+      "file": "05-mur-paien-ouest.png",
+      "worldX": 1920,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [
+        { "offsetX": 24, "y": 156, "w": 144, "h": 10, "style": "cyclopean" },
+        { "offsetX": 176, "y": 134, "w": 112, "h": 10, "style": "cyclopean" }
+      ],
+      "climbWalls": [],
+      "poeStop": {
+        "id": "poe_mur_paien",
+        "triggerOffsetX": 220,
+        "title": "Le Mur païen du Hohenbourg",
+        "carnetId": "source-sainte-odile"
+      },
+      "events": ["poe_stop_1"]
+    },
+    {
+      "id": "06-cretes-escalade",
+      "order": 6,
+      "zone": "Mur païen & Arche",
+      "label": "Crêtes d'escalade",
+      "file": "06-cretes-escalade.png",
+      "worldX": 2400,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [
+        { "offsetX": 16, "y": 170, "w": 136, "h": 10, "style": "stone" },
+        { "offsetX": 154, "y": 128, "w": 84, "h": 10, "style": "stone" },
+        { "offsetX": 224, "y": 82, "w": 122, "h": 10, "style": "balustrade" }
+      ],
+      "climbWalls": [
+        {
+          "id": "paroi-cretes-gauche",
+          "offsetX": 146,
+          "y": 128,
+          "w": 14,
+          "h": 108,
+          "autoSwitchCat": "coco"
+        },
+        {
+          "id": "paroi-cretes-haute",
+          "offsetX": 286,
+          "y": 82,
+          "w": 16,
+          "h": 154,
+          "autoSwitchCat": "coco"
+        }
+      ],
+      "events": ["coco_climb_ridge", "flying_patrol"]
+    },
+    {
+      "id": "07-steles-gravees",
+      "order": 7,
+      "zone": "Mur païen & Arche",
+      "label": "Allée des stèles",
+      "file": "07-steles-gravees.png",
+      "worldX": 2880,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [
+        { "offsetX": 88, "y": 162, "w": 36, "h": 10, "style": "stele" },
+        { "offsetX": 222, "y": 162, "w": 36, "h": 10, "style": "stele" },
+        { "offsetX": 356, "y": 162, "w": 36, "h": 10, "style": "stele" }
+      ],
+      "climbWalls": [],
+      "events": ["arena_steles"]
+    },
+    {
+      "id": "08-arche-glyphes",
+      "order": 8,
+      "zone": "Mur païen & Arche",
+      "label": "Arche du Mur païen",
+      "file": "08-arche-glyphes.png",
+      "worldX": 3360,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [
+        { "offsetX": 74, "y": 172, "w": 72, "h": 10, "style": "stone" },
+        { "offsetX": 318, "y": 142, "w": 32, "h": 10, "style": "stele" }
+      ],
+      "climbWalls": [],
+      "puzzle": {
+        "id": "mastermind-arche",
+        "type": "mastermind",
+        "label": "Sceau des 4 glyphes de l'Arche",
+        "triggerOffsetX": 240,
+        "slots": 4,
+        "symbols": ["feuille", "eau", "pierre", "soleil", "etoile"],
+        "noFailTimer": true,
+        "poeHintAfterTries": 3,
+        "gaugePercent": 50
+      },
+      "events": ["puzzle_mastermind_arche"]
+    },
+    {
+      "id": "09-corniche-vallee",
+      "order": 9,
+      "zone": "Aqueducs & Source",
+      "label": "Corniche sur la vallée",
+      "file": "09-corniche-vallee.png",
+      "worldX": 3840,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [
+        { "offsetX": 14, "y": 168, "w": 84, "h": 10, "style": "stone" },
+        { "offsetX": 340, "y": 152, "w": 112, "h": 10, "style": "aqueduct" }
+      ],
+      "climbWalls": [],
+      "events": ["dry_aqueduct_view"]
+    },
+    {
+      "id": "10-aqueduc-cascade",
+      "order": 10,
+      "zone": "Aqueducs & Source",
+      "label": "Aqueduc en terrasses",
+      "file": "10-aqueduc-cascade.png",
+      "worldX": 4320,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [
+        { "offsetX": 22, "y": 176, "w": 112, "h": 10, "style": "aqueduct" },
+        { "offsetX": 142, "y": 142, "w": 118, "h": 10, "style": "aqueduct" },
+        { "offsetX": 196, "y": 182, "w": 114, "h": 10, "style": "aqueduct" }
+      ],
+      "climbWalls": [],
+      "events": ["arena_aqueduc"]
+    },
+    {
+      "id": "11-grotte-source",
+      "order": 11,
+      "zone": "Aqueducs & Source",
+      "label": "Source de Sainte-Odile (683 m)",
+      "file": "11-grotte-source.png",
+      "worldX": 4800,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [
+        { "offsetX": 12, "y": 170, "w": 102, "h": 10, "style": "stone" },
+        { "offsetX": 116, "y": 134, "w": 72, "h": 10, "style": "stone" }
+      ],
+      "climbWalls": [],
+      "poeStop": {
+        "id": "poe_source_sainte_odile",
+        "triggerOffsetX": 180,
+        "title": "La Source de Sainte-Odile",
+        "carnetId": "source-sainte-odile"
+      },
+      "puzzle": {
+        "id": "pipedream-source",
+        "type": "pipedream",
+        "label": "Rétablir les rigoles de la Source",
+        "triggerOffsetX": 264,
+        "cols": 5,
+        "rows": 4,
+        "noFailTimer": true,
+        "gaugePercent": 100
+      },
+      "events": ["poe_stop_2", "puzzle_pipedream_source"]
+    },
+    {
+      "id": "12-escalier-falaise",
+      "order": 12,
+      "zone": "Aqueducs & Source",
+      "label": "Escalier de la falaise",
+      "file": "12-escalier-falaise.png",
+      "worldX": 5280,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [
+        { "offsetX": 16, "y": 170, "w": 140, "h": 10, "style": "stone" },
+        { "offsetX": 254, "y": 168, "w": 84, "h": 10, "style": "stone" },
+        { "offsetX": 344, "y": 136, "w": 124, "h": 10, "style": "balustrade" }
+      ],
+      "climbWalls": [
+        {
+          "id": "paroi-falaise-couvent",
+          "offsetX": 340,
+          "y": 136,
+          "w": 14,
+          "h": 100,
+          "autoSwitchCat": "coco"
+        }
+      ],
+      "events": ["coco_climb_cliff"]
+    },
+    {
+      "id": "13-remparts-couvent",
+      "order": 13,
+      "zone": "Terrasse & Couvent du Hohenbourg",
+      "label": "Remparts panoramiques",
+      "file": "13-remparts-couvent.png",
+      "worldX": 5760,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [
+        { "offsetX": 88, "y": 196, "w": 92, "h": 10, "style": "balustrade" },
+        { "offsetX": 292, "y": 196, "w": 92, "h": 10, "style": "balustrade" }
+      ],
+      "climbWalls": [],
+      "events": ["arena_remparts"]
+    },
+    {
+      "id": "14-esplanade-statue",
+      "order": 14,
+      "zone": "Terrasse & Couvent du Hohenbourg",
+      "label": "Cour du Couvent & cadran solaire",
+      "file": "14-esplanade-statue.png",
+      "worldX": 6240,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [
+        { "offsetX": 60, "y": 196, "w": 110, "h": 10, "style": "balustrade" }
+      ],
+      "climbWalls": [],
+      "landmarks": [
+        {
+          "id": "cadran-solaire-polyedrique",
+          "offsetX": 406,
+          "label": "Cadran solaire polyédrique (24 faces)"
+        }
+      ],
+      "events": ["approach_couvent"]
+    },
+    {
+      "id": "15-terrasse-hohenbourg",
+      "order": 15,
+      "zone": "Terrasse & Couvent du Hohenbourg",
+      "label": "Terrasse du Hohenbourg",
+      "file": "15-terrasse-hohenbourg.png",
+      "worldX": 6720,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [
+        { "offsetX": 54, "y": 182, "w": 84, "h": 10, "style": "balustrade" },
+        { "offsetX": 216, "y": 168, "w": 84, "h": 10, "style": "balustrade" }
+      ],
+      "climbWalls": [],
+      "bossArena": {
+        "id": "foreuse-hydro-schnouki",
+        "bossName": "FOREUSE HYDRO-SCHNOUKI",
+        "lockX": 6720,
+        "triggerOffsetX": 88,
+        "statuePedestalOffsetX": 424,
+        "bobWaitOffsetX": 366
+      },
+      "poeStop": {
+        "id": "poe_couvent_hohenbourg",
+        "triggerOffsetX": 340,
+        "afterBoss": true,
+        "title": "Le Couvent du Hohenbourg",
+        "carnetId": "source-sainte-odile"
+      },
+      "events": ["boss_foreuse_hydro", "free_sainte_odile", "poe_stop_3", "bob_exit_flight"]
+    }
+  ]
+}

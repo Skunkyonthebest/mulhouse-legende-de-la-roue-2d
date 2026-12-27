@@ -27,6 +27,9 @@ import { CarnetUI } from './ui/carnet.js';
 import { PoePatrimoineModal, POE_PATRIMOINE_MODAL } from './ui/poePatrimoineModal.js';
 import { SuperCutInBanner } from './ui/superCutIn.js';
 import { TouchControlsUI } from './ui/touchControls.js';
+import { ArchePreviewStage, ARCH_STAGE_MODE } from './levels/legends/sainte-odile/archePreviewStage.js';
+import { SourcePreviewStage, SOURCE_STAGE_MODE } from './levels/legends/sainte-odile/sourcePreviewStage.js';
+import { SainteOdileStage, SAINTE_ODILE_STAGE } from './levels/legends/sainte-odile/sainteOdileStage.js';
 
 class MulhouseGame {
   constructor() {
@@ -52,10 +55,14 @@ class MulhouseGame {
     this.carnet = new CarnetUI();
     this.poeModal = new PoePatrimoineModal();
     this.superCutIn = new SuperCutInBanner();
+    this.archePreview = new ArchePreviewStage();
+    this.sourcePreview = new SourcePreviewStage();
+    this.sainteOdile = new SainteOdileStage();
+    this.preferSainteOdileAfterBookDive = true;
     this.preModalMode = 'playing';
     this.touchUI = new TouchControlsUI(this.input, this.audio);
 
-    this.mode = 'loading'; // 'loading' | 'select' | 'playing' | 'victory' | 'POE_PATRIMOINE_MODAL'
+    this.mode = 'loading'; // 'loading' | 'select' | 'playing' | 'victory' | 'POE_PATRIMOINE_MODAL' | 'SAINTE_ODILE_*'
     this.score = 0;
 
     this.level = createLevel1Reunion();
@@ -124,6 +131,79 @@ class MulhouseGame {
         enemies: this.enemies.filter((e) => e.alive && this.camera.isVisible(e.x, e.w)).length,
       };
     };
+    window.__debugArche = (action = 'snapshot') => {
+      if (action === 'enter') {
+        this.archePreview.enter(this);
+        return this.archePreview.getSnapshot();
+      }
+      if (action === 'open') {
+        if (!this.archePreview.isActive()) this.archePreview.enter(this);
+        this.archePreview.openPuzzle(this);
+        return this.archePreview.getSnapshot();
+      }
+      if (action === 'replay') {
+        this.archePreview.replay(this);
+        return this.archePreview.getSnapshot();
+      }
+      if (action === 'hint') {
+        this.archePreview.modal._triggerHint(this.audio);
+        return this.archePreview.getSnapshot();
+      }
+      if (action === 'solve') {
+        if (!this.archePreview.isActive()) this.archePreview.enter(this);
+        if (!this.archePreview.isModalOpen()) this.archePreview.openPuzzle(this);
+        const puz = this.archePreview.modal.puzzle;
+        puz.secret.forEach((sym, idx) => {
+          if (!puz.isSlotLocked(idx)) puz.currentGuess[idx] = sym;
+        });
+        this.archePreview.modal._triggerSubmit(this.audio);
+        return this.archePreview.getSnapshot();
+      }
+      return this.archePreview.getSnapshot();
+    };
+    window.__debugSource = (action = 'snapshot') => {
+      if (action === 'enter') {
+        this.sourcePreview.enter(this);
+        return this.sourcePreview.getSnapshot();
+      }
+      if (action === 'open') {
+        if (!this.sourcePreview.isActive()) this.sourcePreview.enter(this);
+        this.sourcePreview.openPuzzle(this);
+        return this.sourcePreview.getSnapshot();
+      }
+      if (action === 'replay') {
+        this.sourcePreview.replay(this);
+        return this.sourcePreview.getSnapshot();
+      }
+      if (action === 'hint') {
+        this.sourcePreview.modal._triggerHint(this.audio);
+        return this.sourcePreview.getSnapshot();
+      }
+      if (action === 'solve') {
+        if (!this.sourcePreview.isActive()) this.sourcePreview.enter(this);
+        if (!this.sourcePreview.isModalOpen()) this.sourcePreview.openPuzzle(this);
+        this.sourcePreview.modal.puzzle.solveAllPath();
+        this.sourcePreview.modal._handleSolved(this.audio);
+        return this.sourcePreview.getSnapshot();
+      }
+      return this.sourcePreview.getSnapshot();
+    };
+    window.__debugSainteOdile = (action = 'snapshot', arg = 1) => {
+      if (action === 'enter') {
+        this.sainteOdile.enter(this, { tab: arg || 1 });
+        return this.sainteOdile.getSnapshot(this);
+      }
+      if (action === 'warp') {
+        if (!this.sainteOdile.isActive()) this.sainteOdile.enter(this, { tab: arg || 1 });
+        else this.sainteOdile.warpToTableau(arg || 1, this);
+        return this.sainteOdile.getSnapshot(this);
+      }
+      if (action === 'defeat-boss' && this.boss) {
+        this.boss.takeDamage(this.boss.maxHp + 500, this);
+        return this.sainteOdile.getSnapshot(this);
+      }
+      return this.sainteOdile.getSnapshot(this);
+    };
   }
 
   /**
@@ -180,7 +260,12 @@ class MulhouseGame {
     const carnetBtn = document.getElementById('btn-carnet');
     if (carnetBtn) {
       carnetBtn.addEventListener('click', () => {
-        if (this.mode === 'playing') {
+        if (
+          this.mode === 'playing' ||
+          (this.mode === ARCH_STAGE_MODE && !this.archePreview.isModalOpen()) ||
+          (this.mode === SOURCE_STAGE_MODE && !this.sourcePreview.isModalOpen()) ||
+          (this.mode === SAINTE_ODILE_STAGE && !this.sainteOdile.isAnyModalOpen())
+        ) {
           this.carnet.toggle();
         }
       });
@@ -215,6 +300,24 @@ class MulhouseGame {
       // Si le Carnet de Mulhouse est ouvert, il gère le clic
       if (this.carnet.open) {
         this.carnet.handleClick(ux, uy);
+        return;
+      }
+
+      // Aperçu jouable Tableau 08 — Arche du Mur païen (?debug=arche)
+      if (this.mode === ARCH_STAGE_MODE && this.archePreview.isActive()) {
+        this.archePreview.handleClick(ux, uy, this);
+        return;
+      }
+
+      // Aperçu jouable Tableau 11 — Source de Sainte-Odile (?debug=source)
+      if (this.mode === SOURCE_STAGE_MODE && this.sourcePreview.isActive()) {
+        this.sourcePreview.handleClick(ux, uy, this);
+        return;
+      }
+
+      // Chapitre complet Mont Sainte-Odile (15 tableaux)
+      if (this.mode === SAINTE_ODILE_STAGE && this.sainteOdile.isActive()) {
+        this.sainteOdile.handleClick(ux, uy, this);
         return;
       }
 
@@ -491,6 +594,9 @@ class MulhouseGame {
       if (dbg === 'poe') {
         this._enterPoeDebugDemo();
       } else {
+        if (dbg === 'lore') {
+          this.preferSainteOdileAfterBookDive = false;
+        }
         this.finale.warpToStage(dbg, this);
         if (this.bob) {
           const weaponParam = params.get('weapon');
@@ -528,12 +634,38 @@ class MulhouseGame {
           }
         }
       }
+    } else if (dbg === 'arche') {
+      this.startMission(0, false);
+      const demoSecret =
+        params.get('seed') === 'demo' ? ['feuille', 'eau', 'pierre', 'soleil'] : null;
+      this.archePreview.enter(this, {
+        autoOpen: params.get('open') === '1',
+        secret: demoSecret,
+      });
+    } else if (dbg === 'source') {
+      this.startMission(0, false);
+      const isDemo = params.get('seed') === 'demo';
+      this.sourcePreview.enter(this, {
+        autoOpen: params.get('open') === '1',
+        demoScramble: isDemo,
+        layoutIndex: isDemo ? 0 : undefined,
+      });
+    } else if (dbg === 'sainte-odile') {
+      this.startMission(0, false);
+      this.preferSainteOdileAfterBookDive = false;
+      this.sainteOdile.enter(this, {
+        tab: Number(params.get('tab')) || 1,
+        demoSeed: params.get('seed') === 'demo',
+      });
     }
   }
 
   returnToSelect() {
     this.carnet.open = false;
     this.poeModal.close(false);
+    this.archePreview.exit();
+    this.sourcePreview.exit();
+    this.sainteOdile.exit();
     this.superCutIn.reset();
     this.chapterTransition = null;
     this.poe.reset();
@@ -547,6 +679,10 @@ class MulhouseGame {
       this.touchUI.enterFullscreenLandscape();
     }
 
+    this.archePreview.exit();
+    this.sourcePreview.exit();
+    this.sainteOdile.exit();
+    this.preferSainteOdileAfterBookDive = true;
     this.level = createLevel1Reunion();
     this.finale = new FinaleAct1AController(this.level);
     this.chapterTransition = null;
@@ -747,6 +883,30 @@ class MulhouseGame {
       return;
     }
 
+    // Aperçu jouable Tableau 08 — Arche du Mur païen (?debug=arche)
+    if (this.mode === ARCH_STAGE_MODE && this.archePreview.isActive()) {
+      this.archePreview.update(dt, this);
+      this.input.endFrame();
+      return;
+    }
+
+    // Aperçu jouable Tableau 11 — Source de Sainte-Odile (?debug=source)
+    if (this.mode === SOURCE_STAGE_MODE && this.sourcePreview.isActive()) {
+      this.sourcePreview.update(dt, this);
+      this.input.endFrame();
+      return;
+    }
+
+    // Chapitre jouable complet Mont Sainte-Odile (15 tableaux)
+    if (this.mode === SAINTE_ODILE_STAGE && this.sainteOdile.isActive()) {
+      if (this.poeModal.isFadingOut()) {
+        this.poeModal.updateClosingFade(dt);
+      }
+      this.sainteOdile.update(dt, this);
+      this.input.endFrame();
+      return;
+    }
+
     // Fondu sortant doux de la fenêtre Poe après reprise immédiate du jeu
     if (this.poeModal.isFadingOut()) {
       this.poeModal.updateClosingFade(dt);
@@ -810,6 +970,13 @@ class MulhouseGame {
 
     // Séquence de fin Acte 1A (3 temps continus : Ancrage HDV -> Panorama Temple -> Envol Bob -> Meio)
     const finalePaused = this.finale ? this.finale.update(dt, this) : false;
+    // Raccordement automatique : juste après la plongée dans le grimoire (BOOK_DIVE), lancer Mont Sainte-Odile !
+    if (this.preferSainteOdileAfterBookDive && this.finale?.meio?.isLoreStageActive?.()) {
+      this.preferSainteOdileAfterBookDive = false;
+      this.sainteOdile.enter(this, { tab: 1 });
+      this.input.endFrame();
+      return;
+    }
     if (finalePaused) {
       this.poe.update(dt, null);
       this.particles.update(dt);
@@ -906,6 +1073,58 @@ class MulhouseGame {
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, this.viewW, this.viewH);
       this._renderUiScaled((c) => this.menu.renderSelectScreen(c, this.assets));
+      return;
+    }
+
+    if (this.mode === ARCH_STAGE_MODE && this.archePreview.isActive()) {
+      ctx.fillStyle = '#182018';
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
+      this._renderUiScaled((c) => {
+        this.archePreview.renderWorld(c, this);
+        this.archePreview.renderHud(c, this);
+      });
+      if (this.carnet.open) {
+        ctx.fillStyle = 'rgba(8, 6, 18, 0.72)';
+        ctx.fillRect(0, 0, this.viewW, this.viewH);
+        this._renderUiScaled((c) => this.carnet.render(c, this.assets));
+      }
+      return;
+    }
+
+    if (this.mode === SOURCE_STAGE_MODE && this.sourcePreview.isActive()) {
+      ctx.fillStyle = '#122024';
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
+      this._renderUiScaled((c) => {
+        this.sourcePreview.renderWorld(c, this);
+        this.sourcePreview.renderHud(c, this);
+      });
+      if (this.carnet.open) {
+        ctx.fillStyle = 'rgba(8, 6, 18, 0.72)';
+        ctx.fillRect(0, 0, this.viewW, this.viewH);
+        this._renderUiScaled((c) => this.carnet.render(c, this.assets));
+      }
+      return;
+    }
+
+    const inSainteOdilePoeModal =
+      this.mode === POE_PATRIMOINE_MODAL &&
+      this.preModalMode === SAINTE_ODILE_STAGE &&
+      this.sainteOdile.isActive();
+
+    if ((this.mode === SAINTE_ODILE_STAGE || inSainteOdilePoeModal) && this.sainteOdile.isActive()) {
+      this.sainteOdile.render(ctx, this);
+      if (inSainteOdilePoeModal && this.poeModal.isOpen()) {
+        this._renderUiScaled((c) =>
+          this.poeModal.render(c, this.assets, this.player.getActiveConfig())
+        );
+      } else if (this.poeModal.isFadingOut()) {
+        this._renderUiScaled((c) => this.poeModal.renderClosingFade(c, this.assets));
+      }
+      if (this.carnet.open) {
+        ctx.fillStyle = 'rgba(8, 6, 18, 0.72)';
+        ctx.fillRect(0, 0, this.viewW, this.viewH);
+        this._renderUiScaled((c) => this.carnet.render(c, this.assets));
+      }
       return;
     }
 

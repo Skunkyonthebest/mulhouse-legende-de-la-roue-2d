@@ -16,7 +16,10 @@
     "test:temple": "node scripts/test_temple_ascent.mjs",
     "test:poe": "node scripts/test_poe_guide.mjs",
     "test:meio": "node scripts/test_mulhouse_finale_meio.mjs",
-    "test": "npm run test:combat && npm run test:crouch && npm run test:mobile-crouch && npm run test:powers && npm run test:arsenal && npm run test:temple && npm run test:poe && npm run test:meio"
+    "test:arche": "node scripts/test_sainte_odile_mastermind.mjs",
+    "test:source": "node scripts/test_sainte_odile_pipedream.mjs",
+    "test:sainte-odile": "node scripts/test_sainte_odile_level.mjs",
+    "test": "npm run test:combat && npm run test:crouch && npm run test:mobile-crouch && npm run test:powers && npm run test:arsenal && npm run test:temple && npm run test:poe && npm run test:meio && npm run test:arche && npm run test:source && npm run test:sainte-odile"
   },
   "devDependencies": {
     "vite": "^6.0.0"
