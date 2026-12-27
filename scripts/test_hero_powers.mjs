@@ -11,6 +11,7 @@ import { CatController } from '../src/player/catController.js';
 import { Schnouki } from '../src/entities/schnouki.js';
 import { EnemyProjectile } from '../src/entities/projectile.js';
 import { triggerCatSuper } from '../src/player/supers.js';
+import { SuperCutInBanner } from '../src/ui/superCutIn.js';
 
 const GROUND_Y = 232;
 
@@ -27,6 +28,8 @@ function createMockGame(player) {
     collectibles: [],
     boss: null,
     score: 0,
+    superCutIn: new SuperCutInBanner(),
+    lastHitStop: 0,
     level: { groundY: GROUND_Y, width: 3240, platforms: [], walls: [] },
     camera: {
       lockX: 0,
@@ -35,7 +38,11 @@ function createMockGame(player) {
       getRightBound: () => 480,
       isVisible: (x, w) => x + w > 0 && x < 480,
     },
-    loop: { triggerHitStop() {} },
+    loop: {
+      triggerHitStop(d) {
+        this._last = d;
+      },
+    },
     assets: { getCatAnimations: () => null },
     audio: {
       playHurt() {},
@@ -199,26 +206,77 @@ function createInput(overrides = {}) {
   p1.update(1 / 60, game);
   assert.equal(game.enemyProjectiles.length, 0, 'Un ennemi étourdi ne doit pas tirer');
 
-  // 2c. Super Orage de Mulhouse : persiste et continue de foudroyer même après switch sur Skunk !
-  const stormEnemy = new Schnouki('lourd', 140, GROUND_Y - 40);
-  game.enemies = [stormEnemy];
-  triggerCatSuper(poppy, game);
-  assert.equal(game.stormZones.length, 1, 'Poppy doit invoquer un Orage de Mulhouse persistant');
-  const hpAfterFirstStrike = stormEnemy.hp;
-  assert.ok(hpAfterFirstStrike < stormEnemy.maxHp, 'Orage doit frapper immédiatement');
+  // 2c. Super Rush Éclair ! : dash fulgurant traversant tout l'écran qui élimine TOUS les ennemis visibles (sol + volants + derrière),
+  // efface les tirs ennemis, brise les pylônes/caisses, blesse le Boss sans one-shot et garde Poppy invincible !
+  poppy.x = 220;
+  poppy.y = GROUND_Y - poppy.h;
+  poppy.facing = 1;
+  poppy.invulnTimer = 0;
 
-  // Switch sur Skunk (index 0) : l'orage doit rester actif et frapper à nouveau !
-  poppy.switchTo(0, game, true);
-  assert.equal(poppy.getActiveConfig().id, 'skunk');
-  for (let i = 0; i < 35; i++) {
+  const behindEnemy = new Schnouki('soldat', 70, GROUND_Y - 32);
+  const heavyEnemy = new Schnouki('lourd', 320, GROUND_Y - 40);
+  const flyingEnemy = new Schnouki('volant', 390, 92);
+  const offscreenEnemy = new Schnouki('soldat', 760, GROUND_Y - 32);
+  const visibleShot = new EnemyProjectile(290, GROUND_Y - 24, -140, 0, 'bubble', 12);
+  const visibleCrate = { x: 180, y: GROUND_Y - 32, w: 28, h: 32, alive: true, hp: 20, takeDamage(dmg) { this.hp -= dmg; if (this.hp <= 0) this.alive = false; } };
+  const mockBoss = { x: 350, y: 110, w: 64, h: 64, alive: true, dying: false, hp: 500, takeDamage(dmg) { this.hp -= dmg; } };
+
+  game.enemies = [behindEnemy, heavyEnemy, flyingEnemy, offscreenEnemy];
+  game.enemyProjectiles = [visibleShot];
+  game.destructibles = [visibleCrate];
+  game.boss = mockBoss;
+  game.stormZones = [];
+
+  triggerCatSuper(poppy, game);
+  assert.equal(game.stormZones.length, 1, 'Poppy doit lancer son Rush Éclair !');
+  assert.equal(game.stormZones[0].type, 'poppy_dash');
+  assert.equal(visibleShot.alive, false, 'Rush Éclair doit effacer immédiatement les tirs ennemis visibles');
+
+  for (let i = 0; i < 40; i++) {
     for (const sz of game.stormZones) if (sz.alive) sz.update(1 / 60, game);
   }
-  assert.ok(stormEnemy.hp < hpAfterFirstStrike, "L'orage de Poppy doit continuer de frapper après switch");
+  assert.equal(game.stormZones[0].alive, false, 'Rush Éclair doit se terminer en ~0,56 s');
+  assert.equal(behindEnemy.alive, false, 'Ennemi derrière Poppy sur l’écran doit être éliminé');
+  assert.equal(heavyEnemy.alive, false, 'Schnouki lourd visible doit être éliminé instantanément');
+  assert.equal(flyingEnemy.alive, false, 'Schnouki volant en hauteur doit être foudroyé');
+  assert.equal(offscreenEnemy.alive, true, 'Ennemi hors écran ne doit pas être touché');
+  assert.equal(visibleCrate.alive, false, 'Caisse / pylône visible doit être brisé');
+  assert.ok(mockBoss.hp < 500 && mockBoss.hp > 0, 'Le Boss doit subir de gros dégâts sans one-shot');
+  assert.ok(poppy.x > 380 && poppy.x < 480, 'Poppy doit s’arrêter près du bord devant elle dans les limites caméra');
+  assert.ok(poppy.invulnTimer >= 0.4, 'Poppy doit rester invincible ~0,45 s après le dash');
+
+  // Vérifie le bornage strict à l'écran visible même quand la caméra est déverrouillée (getRightBound = 8640)
+  const unlockedGame = createMockGame(poppy);
+  unlockedGame.level.width = 8640;
+  unlockedGame.camera = {
+    x: 5280,
+    shake() {},
+    getVisibleWidth: () => 480,
+    getLeftBound: () => 5280,
+    getRightBound: () => 8640,
+    isVisible: (x, w) => x + w > 5280 && x < 5760,
+  };
+  poppy.x = 5430;
+  poppy.y = GROUND_Y - poppy.h;
+  poppy.facing = 1;
+  triggerCatSuper(poppy, unlockedGame);
+  for (let i = 0; i < 40; i++) {
+    for (const sz of unlockedGame.stormZones) if (sz.alive) sz.update(1 / 60, unlockedGame);
+  }
+  assert.ok(
+    poppy.x >= 5650 && poppy.x <= 5760,
+    `Caméra déverrouillée : Poppy doit rester sur l’écran courant [5280..5760], obtenu ${poppy.x}`
+  );
+
+  poppy.x = 220;
+  game.boss = null;
+  game.destructibles = [];
 
   // 2d. Tag-In EMP Poppy : détruit les tirs ennemis proches au switch sur Poppy
-  const nearShot = new EnemyProjectile(poppy.x + 50, GROUND_Y - 24, -140, 0, 'bubble', 12);
+  const nearShot = new EnemyProjectile(poppy.x - 50, GROUND_Y - 24, 140, 0, 'bubble', 12);
   game.enemyProjectiles = [nearShot];
   poppy.tagInCooldown = 0;
+  poppy.switchTo(0, game, true);
   poppy.switchTo(1, game, false);
   assert.equal(nearShot.alive, false, 'Tag-In EMP Poppy doit détruire les tirs ennemis proches');
 }
@@ -299,6 +357,38 @@ function createInput(overrides = {}) {
   coco.vx = 0;
   coco.switchTo(2, game, false);
   assert.ok(coco.vx >= 200 && coco.vy < 0, 'Tag-In Dash Coco doit propulser Coco vers l’avant');
+}
+
+// =========================================================================
+// 4. Bandeaux Cut-In géants Super : BAWAWWW ! (Skunk), DASH ! (Poppy), ZOOMIE ! (Coco)
+// =========================================================================
+{
+  const expected = [
+    { idx: 0, id: 'skunk', word: 'BAWAWWW !' },
+    { idx: 1, id: 'poppy', word: 'DASH !' },
+    { idx: 2, id: 'coco', word: 'ZOOMIE !' },
+  ];
+  for (const item of expected) {
+    const hero = new CatController(item.idx);
+    const g = createMockGame(hero);
+    hero.x = 160;
+    hero.y = GROUND_Y - hero.h;
+    hero.onGround = true;
+    hero.facing = 1;
+
+    triggerCatSuper(hero, g);
+    const snap = g.superCutIn.getSnapshot();
+    assert.equal(snap.active, true, `Le cut-in Super doit s'activer pour ${item.id}`);
+    assert.equal(snap.catId, item.id);
+    assert.equal(snap.word, item.word, `Le mot géant attendu pour ${item.id} est ${item.word}`);
+    assert.equal(g.loop._last, 0.14, `Le micro freeze-frame d'impact doit valoir 0.14 s pour ${item.id}`);
+
+    // Toujours actif en milieu d'animation (0.45 s), puis terminé proprement après 1.22 s
+    g.superCutIn.update(0.45);
+    assert.equal(g.superCutIn.isActive(), true);
+    g.superCutIn.update(0.85);
+    assert.equal(g.superCutIn.isActive(), false);
+  }
 }
 
 console.log('OK: tous les pouvoirs distinctifs de Skunk, Poppy et Coco sont validés !');

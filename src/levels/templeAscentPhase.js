@@ -9,8 +9,10 @@ import { VIEW_W, VIEW_H } from '../core/camera2d.js';
 import { Schnouki } from '../entities/schnouki.js';
 import { AmiralCiboulo } from '../entities/bosses.js';
 import { DestructibleCrate, ExplosiveBarrel } from '../entities/destructible.js';
+import { Collectible } from '../entities/collectible.js';
 import { MeioEntranceController, MEIO_STATES } from '../entities/meioEntrance.js';
 import { BobMount } from '../player/bobMount.js';
+import { getDragonWeaponConfig } from '../player/dragonSpiritWeapons.js';
 
 /**
  * Anime les détails vivants du décor TAB-11 :
@@ -593,6 +595,18 @@ export class FinaleAct1AController {
 
     // --- TEMPS 4 (ACTIF) : Sommet 97 m — Boss Amiral Ciboulo ---
     if (this.phase === 'time_boss') {
+      if (game.boss && game.boss.alive && !game.boss.dying) {
+        this.bossOrbTimer = (this.bossOrbTimer ?? 11.5) - dt;
+        if (this.bossOrbTimer <= 0) {
+          this.bossOrbTimer = 14.5;
+          const cycle = ['laser_orb', 'homing_orb', 'fire_orb', 'chaos_orb'];
+          const orbType = cycle[(this.bossOrbIndex || 0) % cycle.length];
+          this.bossOrbIndex = (this.bossOrbIndex || 0) + 1;
+          const lockX = bobCfg.lockX || 4800;
+          const dropX = lockX + 70 + Math.floor(Math.random() * (VIEW_W - 140));
+          game.collectibles.push(new Collectible(dropX, -14, orbType));
+        }
+      }
       return false;
     }
 
@@ -1076,7 +1090,7 @@ export class FinaleAct1AController {
 
     if (game.bob) {
       game.bob.verticalMode = true;
-      game.bob.fireLevel = 1;
+      game.bob.fireLevel = Math.max(1, game.bob.fireLevel || 1);
       game.bob.x = bobCfg.spawnX || bobCfg.lockX + 208;
       game.bob.y = bobCfg.bobMountY || 182;
     }
@@ -1124,6 +1138,8 @@ export class FinaleAct1AController {
     const lockX = bobCfg.lockX;
     this.timeBossSpawned = true;
     this.phase = 'time_boss';
+    this.bossOrbTimer = 11.5;
+    this.bossOrbIndex = 0;
     this.ascentProgress = 1;
     this.altitudeMeters = bobCfg.altitudeMaxMeters || 97;
     this.level.title = 'SOMMET DU TEMPLE — SCÈNE DU TEMPS';
@@ -1777,22 +1793,54 @@ export class FinaleAct1AController {
 
     // (Jauge d'altitude en mètres retirée pour garder le couloir d'ascension entièrement dégagé)
 
-    // 3b. Badge Dragon Spirit FIRE LEVEL conservé pendant l'ascension ET le Boss vertical
+    // 3b. Badge Dragon Spirit ARME + NIVEAU (FEU / LASER / CHERCHEUR / ★ CHAOS ★) pendant l'ascension & le Boss
     if (this.phase === 'bob_ascent' || this.phase === 'time_boss') {
       ctx.save();
       const fireLv = game.bob?.fireLevel || 1;
-      const badgeText =
-        fireLv >= 3 ? 'FEU III ★ MAX' : fireLv === 2 ? 'FEU II DOUBLE' : 'FEU I SIMPLE';
-      const badgeW = 78;
-      const badgeY = game.isMobileView ? 56 : vh - 18;
-      ctx.fillStyle = 'rgba(20, 12, 32, 0.84)';
-      ctx.fillRect(6, badgeY, badgeW, 13);
-      ctx.strokeStyle = fireLv >= 3 ? '#ff7043' : '#ffca28';
-      ctx.strokeRect(6.5, badgeY + 0.5, badgeW - 1, 12);
-      ctx.textAlign = 'left';
+      const activeId = game.bob?.getActiveDragonWeapon ? game.bob.getActiveDragonWeapon() : 'fireball';
+      const wCfg = getDragonWeaponConfig(activeId);
+      const isChaos = activeId === 'chaos';
+      const hue = Math.floor(this.animTime * 320) % 360;
+
+      // Flash bref de bordure d'écran au ramassage d'un bonus (particulièrement épique pour CHAOS MAX !)
+      if (game.bob && game.bob.weaponFlashTimer > 0) {
+        const flashAlpha = Math.min(0.42, game.bob.weaponFlashTimer * (isChaos ? 0.78 : 0.65));
+        ctx.fillStyle = isChaos ? `hsla(${hue}, 95%, 60%, ${flashAlpha.toFixed(3)})` : wCfg.color;
+        if (!isChaos) ctx.globalAlpha = flashAlpha;
+        ctx.fillRect(0, 0, vw, vh);
+        ctx.globalAlpha = 1;
+      }
+
+      const lvTag = fireLv >= 3 ? 'NV.3 ★' : `NV.${fireLv}`;
+      const badgeText = isChaos
+        ? `★ CHAOS ${game.bob.chaosTimer.toFixed(1)}s ★`
+        : `${wCfg.shortLabel} ${lvTag}`;
       ctx.font = 'bold 7px monospace';
-      ctx.fillStyle = fireLv >= 3 ? '#ffab91' : '#fff59d';
-      ctx.fillText(badgeText, 11, badgeY + 9);
+      const textW = Math.ceil(ctx.measureText(badgeText).width);
+      const badgeW = Math.max(90, textW + 18);
+      const badgeY = game.isMobileView ? 56 : vh - 19;
+
+      ctx.fillStyle = 'rgba(14, 10, 26, 0.88)';
+      ctx.fillRect(6, badgeY, badgeW, 14);
+
+      // Jauge de temps restant pour CHAOS MAX (12 s)
+      if (isChaos && game.bob?.chaosDuration > 0) {
+        const ratio = Math.max(0, Math.min(1, game.bob.chaosTimer / game.bob.chaosDuration));
+        ctx.fillStyle = `hsla(${hue}, 95%, 52%, 0.48)`;
+        ctx.fillRect(7, badgeY + 1, Math.floor((badgeW - 2) * ratio), 12);
+      }
+
+      ctx.strokeStyle = isChaos ? `hsl(${hue}, 100%, 66%)` : wCfg.color;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(6.5, badgeY + 0.5, badgeW - 1, 13);
+
+      // Pastille lumineuse de couleur d'arme à gauche du texte
+      ctx.fillStyle = isChaos ? `hsl(${(hue + 90) % 360}, 100%, 70%)` : wCfg.color;
+      ctx.fillRect(10, badgeY + 4, 5, 6);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = isChaos ? '#ffffff' : wCfg.glow;
+      ctx.fillText(badgeText, 18, badgeY + 10);
       ctx.restore();
     }
 

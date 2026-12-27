@@ -23,6 +23,12 @@ export class PlayerProjectile {
     this.chainCount = opts.chainCount || 0;
     this.chainRadius = opts.chainRadius || 115;
     this.stunDuration = opts.stunDuration || 0;
+    this.aoeRadius = opts.aoeRadius || 0;
+    this.bossDamageMult = opts.bossDamageMult ?? 1;
+    this.homingDelay = opts.homingDelay || 0;
+    this.homingTurnRate = opts.homingTurnRate || 12;
+    this.homingMaxSpeed = opts.homingMaxSpeed || 420;
+    this.age = 0;
     this.alive = true;
     this.phase = Math.random() * Math.PI * 2;
     this._muzzleSpawned = false;
@@ -75,7 +81,10 @@ export class PlayerProjectile {
       case 'flame':
       case 'meteor':
       case 'rocket':
+      case 'dragon_fireball':
         return '#ff7043';
+      case 'dragon_homing':
+        return this.color || '#e040fb';
       case 'gas':
         return '#a5d6a7';
       case 'bretzel':
@@ -102,25 +111,31 @@ export class PlayerProjectile {
       }
     }
 
+    this.age += dt;
     this.life -= dt;
     if (this.life <= 0) {
       this.alive = false;
       return;
     }
 
+    if (this.type === 'dragon_homing') {
+      this._steerDragonHoming(dt, game);
+    }
+
+    const maxTrail = this.type === 'dragon_homing' ? 10 : this.type === 'dragon_fireball' ? 6 : 4;
     this.trail.push({ x: this.x + this.w * 0.5, y: this.y + this.h * 0.5 });
-    if (this.trail.length > 4) this.trail.shift();
+    while (this.trail.length > maxTrail) this.trail.shift();
 
     this.x += this.vx * dt;
     this.y += this.vy * dt;
     this.phase += dt * 24;
 
-    if (!game.camera.isVisible(this.x, this.w)) {
+    if (!game.camera.isVisible(this.x, this.w) || this.y < -80 || this.y > 320) {
       this.alive = false;
       return;
     }
 
-    // Le Bretzelisateur, Météore et l'Onde sismique de Skunk détruisent les projectiles ennemis !
+    // Le Bretzelisateur, Météore, Méga Boule de Feu et l'Onde sismique de Skunk détruisent les projectiles ennemis !
     if (
       this.type === 'bretzel' ||
       this.type === 'meteor' ||
@@ -149,7 +164,8 @@ export class PlayerProjectile {
       aabbOverlap(this, game.boss.getHitbox())
     ) {
       this.hitTargets.add(game.boss);
-      game.boss.takeDamage(this.damage, game);
+      const bossDmg = Math.max(4, Math.round(this.damage * (this.bossDamageMult ?? 1)));
+      game.boss.takeDamage(bossDmg, game);
       if (
         this.type === 'paw_wave' ||
         this.type === 'skunk_seismic' ||
@@ -162,6 +178,14 @@ export class PlayerProjectile {
         game.audio.playExplosion();
         game.camera.shake(6, 0.3);
         game.particles.spawnExplosion(this.x, this.y, 1.6);
+      } else if (this.type === 'dragon_fireball') {
+        game.audio?.playExplosion?.();
+        game.camera?.shake?.(4.2, 0.18);
+        game.particles?.spawnExplosion?.(this.x + this.w / 2, this.y + this.h / 2, 1.35);
+        game.particles?.spawnShockwave?.(this.x + this.w / 2, this.y + this.h / 2, '#ffca28', 48);
+      } else if (this.type === 'dragon_homing') {
+        game.particles?.spawnHitSparks?.(this.x + this.w / 2, this.y + this.h / 2, this.color, 7);
+        game.particles?.spawnShockwave?.(this.x + this.w / 2, this.y + this.h / 2, this.color, 26);
       }
       if (this.type !== 'flame' && !this.pierce) {
         this.alive = false;
@@ -169,7 +193,7 @@ export class PlayerProjectile {
       }
     }
 
-    // Impact sur Schnoukis (armes dorsales + attaques signatures Skunk / Poppy / Coco)
+    // Impact sur Schnoukis (armes dorsales + attaques signatures Skunk / Poppy / Coco + Dragon Spirit)
     for (const enemy of game.enemies) {
       if (!enemy.alive || enemy.transformed) continue;
       if (this.hitTargets.has(enemy)) continue;
@@ -180,6 +204,17 @@ export class PlayerProjectile {
           return;
         } else if (this.type === 'meteor' || this.type === 'rocket') {
           this._explodeMeteor(game, { foodType: this.type === 'rocket' ? 'choucroute' : null });
+          this.alive = false;
+          return;
+        } else if (this.type === 'dragon_fireball') {
+          this._explodeDragonFireball(game, enemy);
+          this.alive = false;
+          return;
+        } else if (this.type === 'dragon_homing') {
+          this.hitTargets.add(enemy);
+          enemy.takeDamage(this.damage, 0, -80, game, { ignoreShield: true });
+          game.particles?.spawnHitSparks?.(this.x + this.w / 2, this.y + this.h / 2, this.color, 7);
+          game.particles?.spawnShockwave?.(this.x + this.w / 2, this.y + this.h / 2, this.color, 24);
           this.alive = false;
           return;
         } else if (this.type === 'laser') {
@@ -256,6 +291,79 @@ export class PlayerProjectile {
           this.alive = false;
           return;
         }
+      }
+    }
+  }
+
+  _steerDragonHoming(dt, game) {
+    if (this.age < this.homingDelay) return;
+    const cx = this.x + this.w * 0.5;
+    const cy = this.y + this.h * 0.5;
+
+    // Cherche la cible la plus proche (OVNI prioritaire s'il est proche, sinon Boss Amiral Ciboulo)
+    let bestTarget = null;
+    let bestDist = Infinity;
+    for (const e of game.enemies || []) {
+      if (!e.alive || e.transformed) continue;
+      if (game.camera && !game.camera.isVisible(e.x, e.w)) continue;
+      const d = Math.hypot(e.x + e.w * 0.5 - cx, e.y + e.h * 0.5 - cy);
+      if (d < bestDist) {
+        bestDist = d;
+        bestTarget = { x: e.x + e.w * 0.5, y: e.y + e.h * 0.5 };
+      }
+    }
+    if (!bestTarget && game.boss && game.boss.alive && !game.boss.dying) {
+      const hb = game.boss.getHitbox();
+      bestTarget = { x: hb.x + hb.w * 0.5, y: hb.y + hb.h * 0.5 };
+    }
+
+    const curSpeed = Math.hypot(this.vx, this.vy) || 260;
+    const nextSpeed = Math.min(this.homingMaxSpeed, curSpeed + 280 * dt);
+    const curAngle = Math.atan2(this.vy, this.vx);
+    const desiredAngle = bestTarget
+      ? Math.atan2(bestTarget.y - cy, bestTarget.x - cx)
+      : -Math.PI / 2;
+
+    let diff = desiredAngle - curAngle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    const maxStep = this.homingTurnRate * dt;
+    const newAngle = curAngle + Math.max(-maxStep, Math.min(maxStep, diff));
+
+    this.vx = Math.cos(newAngle) * nextSpeed;
+    this.vy = Math.sin(newAngle) * nextSpeed;
+  }
+
+  _explodeDragonFireball(game, directEnemy = null) {
+    const cx = this.x + this.w / 2;
+    const cy = this.y + this.h / 2;
+    const radius = this.aoeRadius || 64;
+    const isColossal = this.w >= 40;
+    game.audio?.playExplosion?.();
+    game.camera?.shake?.(isColossal ? 5.2 : 3.2, isColossal ? 0.22 : 0.14);
+    game.particles?.spawnExplosion?.(cx, cy, isColossal ? 1.85 : 1.35);
+    game.particles?.spawnShockwave?.(cx, cy, '#ffca28', radius);
+    game.particles?.spawnHitSparks?.(cx, cy, '#fff59d', isColossal ? 12 : 7);
+
+    if (directEnemy && directEnemy.alive && !directEnemy.transformed) {
+      directEnemy.takeDamage(this.damage, 0, -110, game, { ignoreShield: true });
+    }
+    for (const e of game.enemies || []) {
+      if (!e.alive || e.transformed || e === directEnemy) continue;
+      const dist = Math.hypot(e.x + e.w / 2 - cx, e.y + e.h / 2 - cy);
+      if (dist <= radius) {
+        e.takeDamage(Math.round(this.damage * 0.85), Math.sign(e.x - cx || 1) * 140, -110, game, {
+          ignoreShield: true,
+        });
+      }
+    }
+    if (game.boss && game.boss.alive && !game.boss.dying && !this.hitTargets.has(game.boss)) {
+      const hb = game.boss.getHitbox();
+      const dist = Math.hypot(hb.x + hb.w / 2 - cx, hb.y + hb.h / 2 - cy);
+      if (dist <= radius + 24) {
+        this.hitTargets.add(game.boss);
+        const splashBoss = Math.max(4, Math.round(this.damage * (this.bossDamageMult || 0.45) * 0.65));
+        game.boss.takeDamage(splashBoss, game);
       }
     }
   }
@@ -585,6 +693,117 @@ export class PlayerProjectile {
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.arc(cx + 2, cy - 2, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (this.type === 'dragon_fireball') {
+      // Méga Boule de Feu solaire démesurée (30 -> 44 px de diamètre !)
+      const r = Math.max(13, Math.round(this.w * 0.5));
+      this._renderLuminousTrail(ctx, '#ff7043', Math.round(r * 1.15));
+      const pulse = Math.sin(this.phase * 1.7) * 2.2;
+      ctx.save();
+      // Couronne externe sombre/rouge pour un contraste explosif sur les vitraux
+      ctx.fillStyle = 'rgba(183, 28, 28, 0.55)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 5 + pulse * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalCompositeOperation = 'lighter';
+      // Sillage de flammes crépitantes vers l'arrière
+      ctx.fillStyle = 'rgba(255, 87, 34, 0.72)';
+      ctx.beginPath();
+      ctx.ellipse(
+        cx - Math.cos(angle) * (r * 0.55),
+        cy - Math.sin(angle) * (r * 0.55),
+        r * 0.85,
+        r * 1.28 + pulse,
+        angle + Math.PI / 2,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+
+      // Sphère solaire orange flamboyante
+      ctx.fillStyle = '#ff5722';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + pulse * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Langues solaires tournantes autour de la boule
+      ctx.fillStyle = '#ffab00';
+      for (let k = 0; k < 4; k++) {
+        const a = this.phase * 0.55 + (k * Math.PI) / 2;
+        const fx = cx + Math.cos(a) * (r * 0.62);
+        const fy = cy + Math.sin(a) * (r * 0.62);
+        ctx.beginPath();
+        ctx.arc(fx, fy, Math.max(4, Math.round(r * 0.36)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Anneau doré incandescent
+      ctx.fillStyle = '#ffea00';
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.round(r * 0.68), 0, Math.PI * 2);
+      ctx.fill();
+
+      // Noyau blanc brûlant
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(angle) * 2, cy + Math.sin(angle) * 2, Math.round(r * 0.4), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (this.type === 'dragon_homing') {
+      // Essaim Tête Chercheuse plasma façon Macross (longue traînée courbe néon + ogive brillante)
+      const col = this.color || '#e040fb';
+      const altCol = col === '#76ff03' ? '#e040fb' : '#76ff03';
+      if (this.trail.length >= 2) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineCap = 'round';
+        for (let i = 1; i < this.trail.length; i++) {
+          const ratio = i / this.trail.length;
+          ctx.globalAlpha = ratio * 0.72;
+          ctx.strokeStyle = i % 2 === 0 ? col : altCol;
+          ctx.lineWidth = Math.max(1.5, 6.5 * ratio);
+          ctx.beginPath();
+          ctx.moveTo(Math.round(this.trail[i - 1].x), Math.round(this.trail[i - 1].y));
+          ctx.lineTo(Math.round(this.trail[i].x), Math.round(this.trail[i].y));
+          ctx.stroke();
+          // Fil blanc central de la traînée
+          ctx.globalAlpha = ratio * 0.85;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = Math.max(1, 2.2 * ratio);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.globalCompositeOperation = 'lighter';
+      // Halo néon de verrouillage
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
+      // Ogive flèche plasma démesurée
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(9, 0);
+      ctx.lineTo(-5, -5.5);
+      ctx.lineTo(-2, 0);
+      ctx.lineTo(-5, 5.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(7, 0);
+      ctx.lineTo(-2, -2.8);
+      ctx.lineTo(-1, 0);
+      ctx.lineTo(-2, 2.8);
+      ctx.closePath();
       ctx.fill();
       ctx.restore();
     }

@@ -74,7 +74,7 @@
           "enemies": [
             { "offsetX": 82, "y": -22, "pattern": "pincer", "speedY": 50, "targetOffsetX": 195 },
             { "offsetX": 398, "y": -22, "pattern": "pincer", "speedY": 50, "targetOffsetX": 285 },
-            { "offsetX": 165, "y": -54, "pattern": "sine_sweep", "speedY": 48, "ampX": 55, "phase": 1.1, "drop": "fire_orb" },
+            { "offsetX": 165, "y": -54, "pattern": "sine_sweep", "speedY": 48, "ampX": 55, "phase": 1.1, "drop": "laser_orb" },
             { "offsetX": 315, "y": -54, "pattern": "sine_sweep", "speedY": 48, "ampX": -55, "phase": 1.8 }
           ]
         },
@@ -92,7 +92,7 @@
           "progress": 0.31,
           "label": "GRANDE ROSACE — FORMATION LOSANGE",
           "enemies": [
-            { "offsetX": 240, "y": -20, "pattern": "v_dive", "speedY": 50, "drop": "fire_orb" },
+            { "offsetX": 240, "y": -20, "pattern": "v_dive", "speedY": 50, "drop": "homing_orb" },
             { "offsetX": 165, "y": -48, "pattern": "v_dive", "speedY": 50 },
             { "offsetX": 315, "y": -48, "pattern": "v_dive", "speedY": 50 },
             { "offsetX": 240, "y": -78, "pattern": "v_dive", "speedY": 52 }
@@ -137,7 +137,7 @@
             { "offsetX": 80, "y": -20, "pattern": "pincer", "speedY": 54, "targetOffsetX": 220 },
             { "offsetX": 400, "y": -20, "pattern": "pincer", "speedY": 54, "targetOffsetX": 260 },
             { "offsetX": 140, "y": -56, "pattern": "sine_sweep", "speedY": 54, "ampX": 70, "phase": 0.3 },
-            { "offsetX": 340, "y": -56, "pattern": "sine_sweep", "speedY": 54, "ampX": -70, "phase": 1.1, "drop": "kougelhopf" }
+            { "offsetX": 340, "y": -56, "pattern": "sine_sweep", "speedY": 54, "ampX": -70, "phase": 1.1, "drop": "laser_orb" }
           ]
         },
         {
@@ -157,7 +157,7 @@
           "enemies": [
             { "offsetX": 96, "y": -20, "pattern": "sine_sweep", "speedY": 56, "ampX": 85, "phase": 0 },
             { "offsetX": 384, "y": -20, "pattern": "sine_sweep", "speedY": 56, "ampX": -85, "phase": 0.4 },
-            { "offsetX": 180, "y": -52, "pattern": "pincer", "speedY": 56, "targetOffsetX": 250, "drop": "fire_orb" },
+            { "offsetX": 180, "y": -52, "pattern": "pincer", "speedY": 56, "targetOffsetX": 250, "drop": "homing_orb" },
             { "offsetX": 300, "y": -52, "pattern": "pincer", "speedY": 56, "targetOffsetX": 230 },
             { "offsetX": 240, "y": -84, "pattern": "v_dive", "speedY": 56 }
           ]
@@ -178,7 +178,7 @@
           "label": "PERCÉE DES NUAGES — GARDE RAPPROCHÉE",
           "enemies": [
             { "offsetX": 130, "y": -20, "pattern": "sine_sweep", "speedY": 60, "ampX": 70, "phase": 0 },
-            { "offsetX": 240, "y": -36, "pattern": "v_dive", "speedY": 58, "drop": "kougelhopf" },
+            { "offsetX": 240, "y": -36, "pattern": "v_dive", "speedY": 58, "drop": "chaos_orb" },
             { "offsetX": 350, "y": -20, "pattern": "sine_sweep", "speedY": 60, "ampX": -70, "phase": 0.6 },
             { "offsetX": 195, "y": -68, "pattern": "pincer", "speedY": 60, "targetOffsetX": 265 },
             { "offsetX": 285, "y": -68, "pattern": "pincer", "speedY": 60, "targetOffsetX": 215 }

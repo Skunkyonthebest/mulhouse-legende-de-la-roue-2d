@@ -152,8 +152,10 @@ export class ArcadeHUD {
     ctx.fillStyle = ready ? '#ffeb3b' : '#ffffff';
     ctx.fillText(superText, gx + 4, gy + 7);
 
-    // Badge Mode Trop-Plein, Super actif (Armure Or / Orage / Clones) ou passif du chat actif
-    const activeStorm = (game.stormZones || []).find((z) => z.alive);
+    // Badge Mode Trop-Plein, Super actif (BAWAWWW ! / DASH ! / ZOOMIE !) ou passif du chat actif
+    const activeStorm = (game.stormZones || []).find(
+      (z) => z.alive && z.type !== 'dragon_mega_laser'
+    );
     const activeCatCfg = CATS_CONFIG[player.activeIndex];
     let badgeX = 132;
     const drawBadge = (text, bg, fg) => {
@@ -174,11 +176,15 @@ export class ArcadeHUD {
         '#140f20'
       );
     } else if (player.goldenArmorTimer > 0) {
-      drawBadge(`ARMURE OR ${player.goldenArmorTimer.toFixed(1)}s`, '#ffca28', '#140f20');
+      drawBadge(`BAWAWWW ! ${player.goldenArmorTimer.toFixed(1)}s`, '#ffca28', '#140f20');
     } else if (activeStorm) {
-      drawBadge(`ORAGE ${activeStorm.life.toFixed(1)}s`, '#4fc3f7', '#0d1b2a');
+      drawBadge(
+        activeStorm.type === 'poppy_dash' ? 'DASH !' : `ORAGE ${activeStorm.life.toFixed(1)}s`,
+        '#4fc3f7',
+        '#0d1b2a'
+      );
     } else if (player.ninjaModeTimer > 0) {
-      drawBadge(`CLONES ${player.ninjaModeTimer.toFixed(1)}s`, '#80deea', '#0d1b2a');
+      drawBadge(`ZOOMIE ! ${player.ninjaModeTimer.toFixed(1)}s`, '#80deea', '#0d1b2a');
     } else if (player.choucrouteBuffTimer > 0) {
       drawBadge(`CHOUCROUTE +30%`, '#ffab91', '#140f20');
     } else if (player.munsterBuffTimer > 0) {

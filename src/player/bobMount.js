@@ -7,6 +7,12 @@ import { aabbOverlap } from '../core/physics.js';
 import { PlayerProjectile } from '../entities/projectile.js';
 import { BOB_ATTACKS } from './combatBalance.js';
 import { CATS_CONFIG } from './catsConfig.js';
+import {
+  DRAGON_ORB_TO_WEAPON,
+  DRAGON_WEAPONS,
+  fireDragonSpiritWeapon,
+  getDragonWeaponConfig,
+} from './dragonSpiritWeapons.js';
 
 const METEOR_COOLDOWN = BOB_ATTACKS.meteor.cooldown;
 
@@ -28,13 +34,23 @@ export class BobMount {
     this.age = 0;
     // Mode Ascension verticale façon Dragon Spirit (PC Engine)
     this.verticalMode = false;
-    this.fireLevel = 1; // 1: Feu Simple (1 chat), 2: Double Feu (2 chats), 3: Triple Feu (3 chats)
+    this.fireLevel = 1; // 1: Simple (1 chat), 2: Double (2 chats), 3: Triple Max (3 chats)
+    this.weaponType = 'fireball'; // 'fireball' | 'laser' | 'homing'
+    this.prevWeaponType = 'fireball';
+    this.chaosTimer = 0;
+    this.chaosDuration = DRAGON_WEAPONS.chaos.duration || 12.0;
+    this.recoilY = 0;
+    this.weaponFlashTimer = 0;
     this.bankX = 0;
     // Départ propre hors de l'écran après la dépose du chat (Place Guillaume Tell)
     this.leaving = false;
     this.droppingOff = false;
     this.hoverScale = 1;
     this.leaveElapsed = 0;
+  }
+
+  getActiveDragonWeapon() {
+    return this.chaosTimer > 0 ? 'chaos' : this.weaponType || 'fireball';
   }
 
   /**
@@ -67,27 +83,72 @@ export class BobMount {
     return [{ cfg: c0, ox: 0, oy: 1, scale: 0.82, tilt: 0, flank: false }];
   }
 
-  upgradeFirePower(game) {
-    const prev = this.fireLevel;
+  /**
+   * Système croisé Dragon Spirit : chaque orbe coloré change l'arme en permanent
+   * ET conserve/augmente le niveau 1 -> 2 -> 3 (avec les 1, 2 puis 3 chats sur le dos de Bob).
+   * L'orbe ultra rare 'chaos_orb' déclenche une surcharge divine de 12 s tirant toutes les armes à la fois.
+   */
+  equipDragonWeapon(orbOrWeaponId, game) {
+    const mapped = DRAGON_ORB_TO_WEAPON[orbOrWeaponId] || orbOrWeaponId || 'fireball';
+    const prevLevel = this.fireLevel;
     this.fireLevel = Math.min(3, this.fireLevel + 1);
     const cx = this.x + this.w / 2;
     const cy = this.y + this.h / 2;
-    game.score = (game.score || 0) + 250;
-    game.player?.addEnergy?.(20);
-    game.audio?.playFatMode?.();
-    game.particles?.spawnShockwave?.(cx, cy, '#ffca28', 58);
-    game.particles?.spawnHitSparks?.(cx, cy, '#fff59d', 10);
 
-    if (this.fireLevel === 2 && prev < 2) {
-      game.particles?.spawnBigBanner?.(cx, this.y - 12, 'DOUBLE FEU • 2 CHATS !', '#ffca28');
-      game.flashInfo?.setUrgentMessage?.('POWER-UP DRAGON SPIRIT : DOUBLE TIR — 2E CHAT ACCROCHÉ À BOB !');
-    } else if (this.fireLevel === 3 && prev < 3) {
-      game.particles?.spawnBigBanner?.(cx, this.y - 12, 'TRIPLE FEU • LES 3 CHATS !', '#ff7043');
-      game.flashInfo?.setUrgentMessage?.('PUISSANCE MAX : TRIPLE TIR — LES 3 CHATS SUR LE DOS DE BOB !');
-    } else {
-      game.score += 150;
-      game.particles?.spawnFloatingText?.(cx, this.y - 10, 'FEU MAX +400 !', '#fff59d');
+    game.score = (game.score || 0) + (mapped === 'chaos' ? 500 : 250);
+    game.player?.addEnergy?.(mapped === 'chaos' ? 35 : 20);
+    game.audio?.playFatMode?.();
+
+    if (mapped === 'chaos') {
+      if (this.chaosTimer <= 0) {
+        this.prevWeaponType = this.weaponType || 'fireball';
+      }
+      this.chaosTimer = this.chaosDuration;
+      this.weaponFlashTimer = 0.55;
+      game.loop?.triggerHitStop?.(0.08);
+      game.camera?.shake?.(5.5, 0.34);
+      game.particles?.spawnShockwave?.(cx, cy, '#ffd54f', 92);
+      game.particles?.spawnShockwave?.(cx, cy, '#ff4081', 64);
+      game.particles?.spawnHitSparks?.(cx, cy, '#ffffff', 16);
+      game.particles?.spawnBigBanner?.(cx, this.y - 16, '★ CHAOS MAX ! (12s) ★', '#ffd54f');
+      game.flashInfo?.setUrgentMessage?.(
+        'SURCHARGE CHAOS MAX ! TOUTES LES ARMES DÉMESURÉES À LA FOIS PENDANT 12 S !'
+      );
+      return;
     }
+
+    const cfg = getDragonWeaponConfig(mapped);
+    if (this.chaosTimer > 0) {
+      // Ne coupe jamais Chaos : met à jour l'arme de retour et prolonge Chaos de +2 s (max 12 s)
+      this.prevWeaponType = cfg.id;
+      this.chaosTimer = Math.min(this.chaosDuration, this.chaosTimer + 2.0);
+    } else {
+      this.weaponType = cfg.id;
+      this.prevWeaponType = cfg.id;
+    }
+
+    this.weaponFlashTimer = 0.28;
+    game.camera?.shake?.(2.6, 0.14);
+    game.particles?.spawnShockwave?.(cx, cy, cfg.color, 64);
+    game.particles?.spawnHitSparks?.(cx, cy, cfg.glow, 12);
+
+    const catTag =
+      this.fireLevel === 3 && prevLevel < 3
+        ? ' • LES 3 CHATS !'
+        : this.fireLevel === 2 && prevLevel < 2
+        ? ' • 2 CHATS !'
+        : ` • NV.${this.fireLevel}`;
+    game.particles?.spawnBigBanner?.(cx, this.y - 14, `${cfg.name}${catTag}`, cfg.color);
+    if (this.fireLevel >= 3 && prevLevel >= 3) {
+      game.score += 150;
+    }
+    game.flashInfo?.setUrgentMessage?.(
+      `BONUS DRAGON SPIRIT : ${cfg.name} (NIVEAU ${this.fireLevel}/3) !`
+    );
+  }
+
+  upgradeFirePower(game) {
+    this.equipDragonWeapon('fire_orb', game);
   }
 
   mount(player, game) {
@@ -179,6 +240,23 @@ export class BobMount {
     if (this.fireAnim > 0) this.fireAnim -= dt;
     if (this.hitFlash > 0) this.hitFlash -= dt;
     if (this.invulnTimer > 0) this.invulnTimer -= dt;
+    if (this.weaponFlashTimer > 0) this.weaponFlashTimer = Math.max(0, this.weaponFlashTimer - dt);
+    if (this.recoilY > 0) this.recoilY = Math.max(0, this.recoilY - dt * 26);
+
+    // Compte à rebours de la surcharge divine CHAOS MAX ! (12 s) -> retour auto à l'arme précédente
+    if (this.chaosTimer > 0) {
+      this.chaosTimer = Math.max(0, this.chaosTimer - dt);
+      if (this.chaosTimer <= 0) {
+        this.weaponType = this.prevWeaponType || 'fireball';
+        const retCfg = getDragonWeaponConfig(this.weaponType);
+        game.particles?.spawnFloatingText?.(
+          this.x + this.w / 2,
+          this.y - 10,
+          `RETOUR ${retCfg.shortLabel} !`,
+          retCfg.color
+        );
+      }
+    }
 
     // Continuer la récupération des chats sonnés en réserve + timers du chat actif
     for (const member of player.team) {
@@ -233,35 +311,10 @@ export class BobMount {
     player.vx = 0;
     player.vy = 0;
 
-    // === MODE ASCENSION VERTICALE DRAGON SPIRIT (tir vers le haut + Double/Triple feu) ===
+    // === MODE ASCENSION VERTICALE DRAGON SPIRIT (4 armes démesurées × Niv. 1/2/3) ===
     if (this.verticalMode) {
       if ((input.isAttackHeld() || input.wasAttackPressed()) && this.fireTimer <= 0) {
-        const flame = BOB_ATTACKS.flame;
-        this.fireTimer = flame.cooldown;
-        this.fireAnim = 0.16;
-        game.audio.playFlame();
-        const cx = this.x + this.w / 2;
-        const sy = this.y - 2;
-        const upSpeed = -Math.round(flame.speed * 1.18);
-
-        if (this.fireLevel <= 1) {
-          game.projectiles.push(
-            new PlayerProjectile(cx - 6, sy, 0, upSpeed, flame.projectileType, flame.damage)
-          );
-        } else if (this.fireLevel === 2) {
-          game.projectiles.push(
-            new PlayerProjectile(cx - 15, sy + 2, -16, upSpeed, flame.projectileType, flame.damage),
-            new PlayerProjectile(cx + 3, sy + 2, 16, upSpeed, flame.projectileType, flame.damage)
-          );
-        } else {
-          // Niveau 3 : Triple souffle en éventail Dragon Spirit !
-          game.projectiles.push(
-            new PlayerProjectile(cx - 6, sy - 2, 0, upSpeed - 18, flame.projectileType, flame.damage),
-            new PlayerProjectile(cx - 17, sy + 4, -82, upSpeed + 12, flame.projectileType, flame.damage),
-            new PlayerProjectile(cx + 5, sy + 4, 82, upSpeed + 12, flame.projectileType, flame.damage)
-          );
-        }
-        game.particles.spawnHitSparks(cx, sy, '#ffca28', 3);
+        fireDragonSpiritWeapon(this, game);
       }
 
       // Météore enflammé vertical (Super / Shift)
@@ -269,6 +322,7 @@ export class BobMount {
         const meteor = BOB_ATTACKS.meteor;
         this.meteorCooldown = meteor.cooldown;
         this.fireAnim = 0.32;
+        this.recoilY = Math.min(8, this.recoilY + 5);
         game.audio.playMeteor();
         game.camera.shake(4.5, 0.2);
         const cx = this.x + this.w / 2;
@@ -338,12 +392,18 @@ export class BobMount {
   render(ctx, assets, player) {
     if (!this.alive) return;
 
-    // === RENDU VERTICAL DRAGON SPIRIT (Bob vu de dos/dessus, ailes déployées) ===
+    // === RENDU VERTICAL DRAGON SPIRIT (Bob vu de dos/dessus, ailes déployées + lueur d'arme) ===
     if (this.mounted && this.verticalMode) {
       const flapFrame = Math.floor(this.age * 7.5) % 2 === 0 ? 'bob_vertical_0' : 'bob_vertical_1';
       const vImg = assets.get(flapFrame) || assets.get('bob_vertical_0');
       const cx = Math.floor(this.x + this.w / 2);
-      const cy = Math.floor(this.y + this.h / 2);
+      const cy = Math.floor(this.y + this.h / 2 + (this.recoilY || 0));
+      const activeWeapon = this.getActiveDragonWeapon();
+      const wCfg = getDragonWeaponConfig(activeWeapon);
+      const isChaos = activeWeapon === 'chaos';
+      const hue = Math.floor(this.age * 360) % 360;
+      const auraColor = isChaos ? `hsl(${hue}, 95%, 58%)` : wCfg.color;
+      const glowColor = isChaos ? `hsl(${(hue + 110) % 360}, 95%, 68%)` : wCfg.glow;
 
       ctx.save();
       if (this.invulnTimer > 0 && Math.floor(this.invulnTimer * 18) % 2 === 0) {
@@ -353,21 +413,57 @@ export class BobMount {
       // Léger roulis arcade lors des déplacements gauche/droite
       ctx.rotate(this.bankX * 0.14);
 
+      // Aura d'énergie d'ailes & corps assortie à l'arme active (or/feu, cyan/laser, magenta-vert/chercheur, arc-en-ciel/chaos)
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const pulse = 1 + Math.sin(this.age * (isChaos ? 22 : 12)) * 0.14 + (this.fireAnim > 0 ? 0.16 : 0);
+      const wingW = (28 + this.fireLevel * 4) * pulse;
+      const wingH = (18 + this.fireLevel * 3) * pulse;
+      ctx.globalAlpha = isChaos ? 0.55 : 0.28 + this.fireLevel * 0.06;
+      ctx.fillStyle = auraColor;
+      ctx.beginPath();
+      ctx.ellipse(0, 2, wingW, wingH, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Anneau d'énergie pulsant (plus intense en mode Laser / Chercheur / Chaos)
+      if (isChaos || activeWeapon !== 'fireball' || this.fireLevel >= 2) {
+        ctx.globalAlpha = isChaos ? 0.72 : 0.42;
+        ctx.strokeStyle = glowColor;
+        ctx.lineWidth = isChaos ? 2.5 : 1.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, wingW * 0.92, wingH * 0.96, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
       if (vImg) {
-        if (this.hitFlash > 0) ctx.filter = 'brightness(2.6)';
+        if (this.hitFlash > 0 || this.weaponFlashTimer > 0.18) {
+          ctx.filter = 'brightness(2.3)';
+        }
         ctx.drawImage(vImg, Math.floor(-vImg.width / 2), Math.floor(-vImg.height / 2));
         ctx.filter = 'none';
       }
 
-      // Halo de feu devant le museau pendant le tir vertical
+      // Gros halo de tir devant le museau assorti à l'arme active
       if (this.fireAnim > 0) {
-        ctx.fillStyle = 'rgba(255, 202, 40, 0.72)';
+        const muzzleY = -Math.floor((vImg ? vImg.height : 62) / 2) - 2;
+        const flareR = (isChaos ? 13 : 8) + this.fireLevel * 2.5;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = auraColor;
+        ctx.globalAlpha = 0.72;
         ctx.beginPath();
-        ctx.arc(0, -Math.floor((vImg ? vImg.height : 62) / 2) - 2, 5 + this.fireLevel, 0, Math.PI * 2);
+        ctx.arc(0, muzzleY, flareR, 0, Math.PI * 2);
         ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.globalAlpha = 0.95;
+        ctx.beginPath();
+        ctx.arc(0, muzzleY, Math.max(4, Math.round(flareR * 0.48)), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
 
-      // 1 chat (Feu I), 2 chats accrochés (Double tir), ou les 3 chats sur le dos de Bob (Triple tir) !
+      // 1 chat (Niv 1), 2 chats accrochés (Niv 2), ou les 3 chats sur le dos de Bob (Niv 3) !
       if (player) {
         const riders = this.getDragonSpiritRiders(player);
         const wingBob = Math.round(Math.sin(this.age * 15) * 1);

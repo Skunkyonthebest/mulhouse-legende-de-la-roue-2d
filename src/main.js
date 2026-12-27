@@ -6,6 +6,7 @@ import { Camera2D, VIEW_W, VIEW_H } from './core/camera2d.js';
 import { ArcadeAudio } from './core/audio.js';
 import { GameLoop } from './core/loop.js';
 import { CatController } from './player/catController.js';
+import { triggerCatSuper } from './player/supers.js';
 import { createLevel1Reunion, FinaleAct1AController } from './levels/level1-reunion.js';
 import {
   renderParallaxBackground,
@@ -15,6 +16,7 @@ import {
 import { renderDynamicEntityShadows } from './levels/streetAtmosphere.js';
 import { Schnouki } from './entities/schnouki.js';
 import { AmiralCiboulo } from './entities/bosses.js';
+import { Collectible } from './entities/collectible.js';
 import { ParticleSystem } from './entities/particles.js';
 import { FleeingCrowdSystem } from './entities/fleeingCitizens.js';
 import { PoeGuide, POE_STATES } from './entities/poeGuide.js';
@@ -23,6 +25,7 @@ import { FlashInfoTicker } from './ui/flashInfo.js';
 import { MenuUI } from './ui/menus.js';
 import { CarnetUI } from './ui/carnet.js';
 import { PoePatrimoineModal, POE_PATRIMOINE_MODAL } from './ui/poePatrimoineModal.js';
+import { SuperCutInBanner } from './ui/superCutIn.js';
 import { TouchControlsUI } from './ui/touchControls.js';
 
 class MulhouseGame {
@@ -48,6 +51,7 @@ class MulhouseGame {
     this.menu = new MenuUI();
     this.carnet = new CarnetUI();
     this.poeModal = new PoePatrimoineModal();
+    this.superCutIn = new SuperCutInBanner();
     this.preModalMode = 'playing';
     this.touchUI = new TouchControlsUI(this.input, this.audio);
 
@@ -104,6 +108,21 @@ class MulhouseGame {
     window.__debugSetBobFire = (lv) => {
       if (this.bob) this.bob.fireLevel = Math.max(1, Math.min(3, Number(lv) || 1));
       return this.bob ? this.bob.fireLevel : 0;
+    };
+    window.__debugPoppyDash = (autoFire = false) => {
+      if (this.mode !== 'playing') this.startMission(1, false);
+      this.fleeingCrowd.clear();
+      this.player.switchTo(1, this, true);
+      this.player.staticEnergy = 100;
+      if (autoFire) {
+        this.player.staticEnergy = 0;
+        triggerCatSuper(this.player, this);
+      }
+      return {
+        cat: this.player.getActiveConfig().id,
+        staticEnergy: this.player.staticEnergy,
+        enemies: this.enemies.filter((e) => e.alive && this.camera.isVisible(e.x, e.w)).length,
+      };
     };
   }
 
@@ -424,6 +443,39 @@ class MulhouseGame {
       this.fleeingCrowd.clear();
       this._enterPoeModalDebug(map[dbg]);
     } else if (
+      dbg === 'poppydash' ||
+      dbg === 'super-skunk' ||
+      dbg === 'super-poppy' ||
+      dbg === 'super-coco'
+    ) {
+      const catIndexMap = {
+        'super-skunk': 0,
+        'super-poppy': 1,
+        poppydash: 1,
+        'super-coco': 2,
+      };
+      const labelMap = {
+        'super-skunk': 'SKUNK : APPUIE SUR [ESPACE] POUR BAWAWWW !',
+        'super-poppy': 'POPPY : APPUIE SUR [ESPACE] POUR DASH !',
+        poppydash: 'POPPY : APPUIE SUR [ESPACE] POUR DASH !',
+        'super-coco': 'COCO : APPUIE SUR [ESPACE] POUR ZOOMIE !',
+      };
+      const catIdx = catIndexMap[dbg];
+      this.startMission(catIdx, false);
+      this.fleeingCrowd.clear();
+      this.finale.warpToStage('grandrue', this);
+      this.player.switchTo(catIdx, this, true);
+      this.player.x = 5430;
+      this.player.y = this.level.groundY - this.player.h;
+      this.player.facing = 1;
+      this.player.staticEnergy = 100;
+      this.enemies.push(
+        new Schnouki('soldat', 5340, this.level.groundY - 32),
+        new Schnouki('lourd', 5580, this.level.groundY - 40),
+        new Schnouki('volant', 5665, 92)
+      );
+      this.finale.showDebugToast(`DEBUG ${labelMap[dbg]}`);
+    } else if (
       dbg === 'poe' ||
       dbg === 'hdv' ||
       dbg === 'temple' ||
@@ -440,9 +492,40 @@ class MulhouseGame {
         this._enterPoeDebugDemo();
       } else {
         this.finale.warpToStage(dbg, this);
-        const fireParam = Number(params.get('fire'));
-        if (this.bob && fireParam >= 1 && fireParam <= 3) {
-          this.bob.fireLevel = fireParam;
+        if (this.bob) {
+          const weaponParam = params.get('weapon');
+          const wantsOrbs = params.get('orbs') === '1';
+          if (dbg === 'bob' && (weaponParam || wantsOrbs) && this.finale?._beginPlayableAscent) {
+            this.finale._beginPlayableAscent(this);
+          }
+          const fireParam = Number(params.get('fire'));
+          if (fireParam >= 1 && fireParam <= 3) {
+            this.bob.fireLevel = fireParam;
+          }
+          if (
+            weaponParam === 'fireball' ||
+            weaponParam === 'laser' ||
+            weaponParam === 'homing' ||
+            weaponParam === 'chaos'
+          ) {
+            if (weaponParam === 'chaos') {
+              this.bob.prevWeaponType = 'fireball';
+              this.bob.chaosTimer = this.bob.chaosDuration;
+            } else {
+              this.bob.weaponType = weaponParam;
+              this.bob.prevWeaponType = weaponParam;
+              this.bob.chaosTimer = 0;
+            }
+          }
+          if (wantsOrbs && this.finale?.cfg?.ascentBobTimeBoss) {
+            const lockX = this.finale.cfg.ascentBobTimeBoss.lockX || 4800;
+            this.collectibles.push(
+              new Collectible(lockX + 86, 62, 'fire_orb'),
+              new Collectible(lockX + 186, 62, 'laser_orb'),
+              new Collectible(lockX + 286, 62, 'homing_orb'),
+              new Collectible(lockX + 386, 62, 'chaos_orb')
+            );
+          }
         }
       }
     }
@@ -451,6 +534,7 @@ class MulhouseGame {
   returnToSelect() {
     this.carnet.open = false;
     this.poeModal.close(false);
+    this.superCutIn.reset();
     this.chapterTransition = null;
     this.poe.reset();
     this.mode = 'select';
@@ -482,6 +566,7 @@ class MulhouseGame {
     this.particles.clear();
     this.poe.reset();
     this.poeModal.resetSession();
+    this.superCutIn.reset();
     this.fleeingCrowd.spawnOpeningPanic(this.level.groundY);
     this.activeArena = null;
     this.carnet.open = false;
@@ -735,22 +820,27 @@ class MulhouseGame {
       return;
     }
 
-    // Mise à jour du chat ou de Bob si monté
+    // Mise à jour du chat ou de Bob si monté (pendant Rush Éclair de Poppy, le dash contrôle sa course fulgurante)
+    const activePoppyDash = this.stormZones.find((z) => z.alive && z.type === 'poppy_dash');
     const focusEntity = this.bob && this.bob.mounted ? this.bob : this.player;
     if (this.bob && this.bob.mounted) {
       this.bob.updateMounted(dt, this.input, this.player, this);
-    } else {
+    } else if (!activePoppyDash) {
       this.player.update(dt, this.input, this);
       if (this.bob) this.bob.updateParked(dt, this);
+    } else if (this.bob) {
+      this.bob.updateParked(dt, this);
     }
 
     this._updateArenas();
-    this.camera.update(focusEntity.x + focusEntity.w / 2, dt, {
-      targetY: focusEntity.y + focusEntity.h / 2,
-      facing: focusEntity.facing,
-      isMobile: this.isMobileView,
-      groundY: this.level.groundY,
-    });
+    if (!activePoppyDash) {
+      this.camera.update(focusEntity.x + focusEntity.w / 2, dt, {
+        targetY: focusEntity.y + focusEntity.h / 2,
+        facing: focusEntity.facing,
+        isMobile: this.isMobileView,
+        groundY: this.level.groundY,
+      });
+    }
 
     if (this.boss && this.boss.alive) {
       this.boss.update(dt, this);
@@ -859,6 +949,13 @@ class MulhouseGame {
       this.boss.render(ctx, this.assets);
     }
 
+    // Couche Rush Éclair (voile sombre, ruban électrique, silhouettes rémanentes) juste derrière Poppy
+    for (const sz of this.stormZones) {
+      if (sz.type === 'poppy_dash') {
+        sz.render(ctx, this.level.groundY, this.assets, this.camera);
+      }
+    }
+
     // Bob (garé ou monté) et chat actif
     if (this.bob && this.bob.mounted) {
       this.bob.render(ctx, this.assets, this.player);
@@ -873,7 +970,11 @@ class MulhouseGame {
       this.finale && this.finale.isVerticalBackdropActive && this.finale.isVerticalBackdropActive()
     );
     this.particles.groundY = this.level.groundY;
-    for (const sz of this.stormZones) sz.render(ctx, this.level.groundY);
+    for (const sz of this.stormZones) {
+      if (sz.type !== 'poppy_dash') {
+        sz.render(ctx, this.level.groundY, this.assets, this.camera);
+      }
+    }
     for (const p of this.projectiles) p.render(ctx, this.assets, this.level.groundY, isVertical);
     for (const ep of this.enemyProjectiles) ep.render(ctx);
 
@@ -914,6 +1015,12 @@ class MulhouseGame {
       if (isPoeDebug) {
         this.poe.renderHud(ctx, this.assets, this.viewW, this.viewH);
       }
+    }
+
+    // 4a. Cut-in géant BD/Arcade au déclenchement d'un Super (BAWAWWW ! / DASH ! / ZOOMIE !)
+    if (this.superCutIn.isActive() && !inPoeModal && !this.carnet.open) {
+      this.superCutIn.syncDuringFreeze();
+      this._renderUiScaled((c) => this.superCutIn.render(c, this.assets));
     }
 
     // 4b. Fenêtre patrimoniale RPG 16-bit de Poe (pause complète, décor visible derrière + fondu entrant/sortant)

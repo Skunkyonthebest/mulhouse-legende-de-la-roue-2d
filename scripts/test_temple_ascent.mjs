@@ -222,6 +222,110 @@ function createInput(overrides = {}) {
   assert.equal(game.boss.maxHp, 1380, 'Amiral Ciboulo doit être 3× plus résistant (1380 PV)');
   assert.equal(game.camera.lockX, 4800, 'La caméra reste verrouillée au-dessus de TAB-11 (4800)');
   console.log('✓ 3. 14 formations OVNI sur 90 s (×5), montée 0 m -> 97 m & Boss Amiral Ciboulo en scrolling vertical OK');
+
+  // ── 4. Les 4 armes démesurées Dragon Spirit (Méga Feu, Méga Laser, Essaim Chercheur, Chaos Max 12 s) ──
+  const waveDrops = new Set(
+    level.finaleSequence.ascentBobTimeBoss.verticalWaves
+      .flatMap((w) => w.enemies || [])
+      .map((e) => e.drop)
+      .filter(Boolean)
+  );
+  for (const requiredOrb of ['fire_orb', 'laser_orb', 'homing_orb', 'chaos_orb']) {
+    assert.equal(waveDrops.has(requiredOrb), true, `Les vagues doivent inclure l'orbe ${requiredOrb}`);
+  }
+
+  // Vérifie Méga Boule de Feu Niv. 3 : soleil central colossal (44 px) + 2 flancs (28 px) + explosion AoE
+  game.bob.weaponType = 'fireball';
+  game.bob.chaosTimer = 0;
+  game.bob.fireLevel = 3;
+  game.bob.fireTimer = 0;
+  game.projectiles = [];
+  game.stormZones = [];
+  game.bob.updateMounted(0.05, createInput({ attack: true }), game.player, game);
+  assert.equal(game.projectiles.length, 3, 'Méga Feu Niv. 3 doit tirer 3 boules solaires');
+  assert.equal(game.projectiles[0].type, 'dragon_fireball');
+  assert.equal(game.projectiles[0].w, 44, 'La boule centrale Méga Feu Niv. 3 doit mesurer 44 px');
+
+  // Ramassage orbe Laser : change l'arme en permanent, conserve fireLevel 3 (ne se perd pas sur dégât !)
+  const laserOrb = new Collectible(game.bob.x + 16, game.bob.y + 12, 'laser_orb');
+  laserOrb.update(0.02, game);
+  assert.equal(game.bob.weaponType, 'laser', 'laser_orb doit équiper le Méga Laser');
+  assert.equal(game.bob.fireLevel, 3, 'Changer d’arme doit conserver le niveau 3');
+  game.bob.invulnTimer = 0;
+  game.bob.takeDamage(12, game);
+  assert.equal(game.bob.weaponType, 'laser', 'Prendre un dégât ne doit pas faire perdre l’arme Dragon Spirit');
+  assert.equal(game.bob.fireLevel, 3, 'Prendre un dégât ne doit pas faire baisser le niveau de tir');
+
+  // Tir Méga Laser Niv. 3 : 1 méga-canon central 36 px + 2 faisceaux inclinés dans stormZones, blesse le Boss calibré
+  game.bob.fireTimer = 0;
+  game.stormZones = [];
+  game.bob.x = 4800 + 210;
+  game.boss.entering = false;
+  game.boss.x = 4800 + 185;
+  game.boss.y = 32;
+  const bossHpBeforeLaser = game.boss.hp;
+  game.bob.updateMounted(0.05, createInput({ attack: true }), game.player, game);
+  const beam = game.stormZones.find((z) => z.type === 'dragon_mega_laser');
+  assert.ok(beam, 'Méga Laser doit activer un DragonMegaLaserBeam dans stormZones');
+  assert.equal(beam.getBeamSpecs().length, 3, 'Méga Laser Niv. 3 doit projeter 3 faisceaux (central 36 px + 2 latéraux)');
+  assert.equal(beam.getBeamSpecs()[0].width, 36, 'Le faisceau central Méga Laser Niv. 3 doit faire 36 px de large');
+  beam.update(0.05, game);
+  assert.ok(
+    game.boss.hp < bossHpBeforeLaser && bossHpBeforeLaser - game.boss.hp <= 40,
+    'Méga Laser doit infliger des dégâts calibrés au Boss (sans one-shot)'
+  );
+
+  // Ramassage orbe Chercheuse -> Essaim de 10 têtes chercheuses Niv. 3 qui verrouillent les cibles
+  const homingOrb = new Collectible(game.bob.x + 16, game.bob.y + 12, 'homing_orb');
+  homingOrb.update(0.02, game);
+  assert.equal(game.bob.weaponType, 'homing', 'homing_orb doit équiper Essaim Chercheur');
+  game.projectiles = [];
+  game.bob.fireTimer = 0;
+  game.bob.updateMounted(0.05, createInput({ attack: true }), game.player, game);
+  const homings = game.projectiles.filter((p) => p.type === 'dragon_homing');
+  assert.equal(homings.length, 10, 'Essaim Chercheur Niv. 3 doit lancer 10 têtes chercheuses');
+  // Avance quelques frames pour confirmer que le guidage steer vers le Boss
+  const initialVx = homings[0].vx;
+  for (let s = 0; s < 10; s++) homings[0].update(0.04, game);
+  assert.notEqual(homings[0].vx, initialVx, 'Les têtes chercheuses doivent virer automatiquement vers la cible');
+
+  // Ramassage orbe ultra rare Chaos Max (12 s) -> tire Feu + Laser + Chercheuses à la fois,
+  // ne se fait pas écraser par une autre orbe, puis revient à l'arme précédente après 12 s !
+  const chaosOrb = new Collectible(game.bob.x + 16, game.bob.y + 12, 'chaos_orb');
+  chaosOrb.update(0.02, game);
+  assert.equal(game.bob.getActiveDragonWeapon(), 'chaos', 'chaos_orb doit activer CHAOS MAX !');
+  assert.equal(game.bob.chaosTimer, 12, 'CHAOS MAX ! doit durer 12 secondes');
+
+  game.projectiles = [];
+  game.stormZones = [];
+  game.bob.fireTimer = 0;
+  game.bob.updateMounted(0.05, createInput({ attack: true }), game.player, game);
+  assert.ok(game.projectiles.some((p) => p.type === 'dragon_fireball'), 'CHAOS doit tirer des Méga Boules de Feu');
+  assert.ok(game.projectiles.some((p) => p.type === 'dragon_homing'), 'CHAOS doit tirer un Essaim Chercheur');
+  assert.ok(game.stormZones.some((z) => z.type === 'dragon_mega_laser'), 'CHAOS doit projeter le Méga Laser');
+
+  // Ramasser laser_orb pendant Chaos garde Chaos actif mais prépare le retour sur Laser
+  const midChaosLaser = new Collectible(game.bob.x + 16, game.bob.y + 12, 'laser_orb');
+  midChaosLaser.update(0.02, game);
+  assert.equal(game.bob.getActiveDragonWeapon(), 'chaos', 'Ramasser une orbe pendant Chaos ne doit pas couper Chaos');
+  assert.equal(game.bob.prevWeaponType, 'laser', 'L’arme de retour doit être mise à jour sur laser');
+
+  // Écoulement des 12 s de Chaos -> retour automatique à Laser
+  for (let i = 0; i < 250; i++) {
+    game.bob.updateMounted(0.05, createInput({}), game.player, game);
+  }
+  assert.equal(game.bob.chaosTimer, 0, 'Chaos doit se terminer proprement après 12 s');
+  assert.equal(game.bob.getActiveDragonWeapon(), 'laser', 'Après Chaos, Bob doit revenir sur l’arme enregistrée (laser)');
+
+  // Drop d'orbe périodique pendant le duel contre Amiral Ciboulo
+  game.collectibles = [];
+  finale.bossOrbTimer = 0.05;
+  finale.update(0.1, game);
+  assert.ok(
+    game.collectibles.some((c) => c.type === 'laser_orb' || c.type === 'homing_orb' || c.type === 'fire_orb' || c.type === 'chaos_orb'),
+    'Des orbes d’armes Dragon Spirit doivent tomber périodiquement pendant Amiral Ciboulo'
+  );
+  console.log('✓ 4. Armes démesurées (Méga Feu, Méga Laser, Essaim Chercheur, CHAOS MAX 12 s) & drops Boss OK');
 }
 
 console.log('\n🎉 TOUS LES TESTS ASCENSION DU TEMPLE (DRAGON SPIRIT) ONT RÉUSSI !');
