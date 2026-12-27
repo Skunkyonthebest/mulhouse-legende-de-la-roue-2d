@@ -170,4 +170,10 @@
 - **Habillage écran & HUD (`src/main.js`, `src/ui/hud.js`)** : aura géante rendue derrière le chat actif, vignette lumineuse dynamique sur les 4 bords de l'écran, et double jauge HUD colorée pulsante (`★ BAWAWWW ! / DASH ! / ZOOMIE ! XX.Xs ★` + `INVINCIBLE • TITAN DORÉ / MODE FOUDRE / 2 CLONES`) avec clignotement d'alerte dans les 5 dernières secondes.
 - **Validation** : `npm test` (8/8 dont nouvelle Section 5 dans `scripts/test_hero_powers.mjs`), `npm run build` (`1,28 s`) et validation navigateur live des 3 chats + transfert en direct `1 → 2` (Skunk → Poppy avec éclair auto sur l'OVNI) et Coco en course avec clones/traînées (**0 erreur JS** ; `physics.js`, `catController.js` et `animator.js` intacts).
 
+## Jalon 2.35 — Correctif bord droit de l'ascension cathédrale (écrans mobiles larges & screen shake) (2026-12-27)
+- **Prolongation miroir sans couture (`src/levels/templeAscentPhase.js`, `src/levels/parallax.js`)** : passage de `camera` à `renderTempleAscentBackdrop`, extension du clip et du dégradé astral à tout le champ visible réel (`visW`/`visH` + `24 px` d'overscan contre le *screen shake*), prolongation en miroir des marges de ciel (≤ `44 px`, sans jamais dupliquer la tour) à droite et à gauche sur écrans larges 19.5:9 / 20:9 / 21:9, masquage de la couche `propsSlots` en mode vertical et recalage du badge d'arme mobile à `y = 67` sous `BOB EN VOL`.
+- **Nettoyage asset (`public/assets/sprites/mulhouse/temple_ascent_stage_5.webp`)** : suppression du petit résidu rose dans le coin bas-droit de l'étage 5.
+- **Validation** : `npm test` (8/8), `npm run build` OK et validation visuelle navigateur en format mobile paysage `915×412` sur `?debug=bob` (**0 coupure à droite**, **0 erreur JS** ; fichiers protégés intacts).
+
+
 

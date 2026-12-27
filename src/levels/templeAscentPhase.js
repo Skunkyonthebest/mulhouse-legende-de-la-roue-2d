@@ -181,11 +181,24 @@ function renderCelestialTimeWheel(ctx, x0, t, alpha = 1) {
  * Rendu continu du décor vertical du Temple Saint-Étienne (décollage TAB-11 -> tour 480x853 -> sommet 97 m).
  * Remplace toute coupure horizontale par une vraie montée verticale continue au-dessus de TAB-11 (x = 4800).
  */
-export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
+export function renderTempleAscentBackdrop(ctx, segX, finale, assets, camera = null) {
   const x0 = Math.floor(segX);
   const w = VIEW_W;
   const h = VIEW_H;
   const t = finale.animTime || 0;
+
+  // Couvre tout le champ visible réel (écrans mobiles larges 19.5:9 / 20:9 / 21:9 + marges screen-shake)
+  const visW = camera?.getVisibleWidth ? camera.getVisibleWidth() : VIEW_W;
+  const visH = camera?.getVisibleHeight ? camera.getVisibleHeight() : VIEW_H;
+  const camLeft = camera ? Math.floor(camera.x) : x0;
+  const camTop = camera ? Math.floor(camera.y) : 0;
+  const overscan = 24;
+  const clipLeft = Math.min(x0, camLeft) - overscan;
+  const clipRight = Math.max(x0 + w, camLeft + Math.ceil(visW)) + overscan;
+  const clipTop = Math.min(0, camTop) - overscan;
+  const clipBottom = Math.max(h, camTop + Math.ceil(visH)) + overscan;
+  const clipW = clipRight - clipLeft;
+  const clipH = clipBottom - clipTop;
 
   // 5 étages modulaires en pixel art 1:1 natif (480x638 chacun, 480x3190 total, 0 % d'étirement !)
   const stageKeys = finale.cfg?.ascentBobTimeBoss?.towerStages || [
@@ -216,12 +229,65 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
   });
   if (totalTowerH <= 0) totalTowerH = 3190;
 
-  // Rendu 1:1 strict avec culling vertical (seuls les 1-2 étages visibles dans [0..270] sont dessinés)
+  // Dessine une image 480px en 1:1 + prolonge sans couture ses bords gauche/droit en miroir si le viewport dépasse 480px (mobile large / shake)
+  const drawWithSeamlessMargins = (img, dy, dh) => {
+    ctx.drawImage(img, x0, dy, w, dh);
+    const srcW = img.naturalWidth || img.width || w;
+    const srcH = img.naturalHeight || img.height || dh;
+
+    // Prolongation sans couture à droite (x0 + 480 -> clipRight, bande ciel/marge <= 44 px sans jamais dupliquer la tour)
+    const needR = Math.ceil(clipRight - (x0 + w));
+    if (needR > 0 && srcW >= 48) {
+      const sliceSrc = Math.min(44, Math.floor(srcW * 0.1));
+      let drawn = 0;
+      let flip = true;
+      while (drawn < needR) {
+        const chunk = Math.min(sliceSrc, needR - drawn);
+        const destX = x0 + w + drawn;
+        ctx.save();
+        if (flip) {
+          ctx.translate(destX, dy);
+          ctx.scale(-1, 1);
+          ctx.drawImage(img, srcW - chunk, 0, chunk, srcH, -chunk, 0, chunk, dh);
+        } else {
+          ctx.drawImage(img, srcW - sliceSrc, 0, chunk, srcH, destX, dy, chunk, dh);
+        }
+        ctx.restore();
+        drawn += chunk;
+        flip = !flip;
+      }
+    }
+
+    // Prolongation sans couture à gauche (clipLeft -> x0, bande ciel/marge <= 44 px)
+    const needL = Math.ceil(x0 - clipLeft);
+    if (needL > 0 && srcW >= 48) {
+      const sliceSrc = Math.min(44, Math.floor(srcW * 0.1));
+      let drawn = 0;
+      let flip = true;
+      while (drawn < needL) {
+        const chunk = Math.min(sliceSrc, needL - drawn);
+        const destX = x0 - drawn - chunk;
+        ctx.save();
+        if (flip) {
+          ctx.translate(destX + chunk, dy);
+          ctx.scale(-1, 1);
+          ctx.drawImage(img, 0, 0, chunk, srcH, 0, 0, chunk, dh);
+        } else {
+          ctx.drawImage(img, sliceSrc - chunk, 0, chunk, srcH, destX, dy, chunk, dh);
+        }
+        ctx.restore();
+        drawn += chunk;
+        flip = !flip;
+      }
+    }
+  };
+
+  // Rendu 1:1 strict avec culling vertical (seuls les 1-2 étages visibles dans [clipTop..clipBottom] sont dessinés)
   const drawTower1to1 = (topY) => {
     for (const st of stageLayout) {
       const sy = topY + st.offsetY;
-      if (sy + st.h < -2 || sy > h + 2) continue;
-      ctx.drawImage(st.img, x0, sy, w, st.h);
+      if (sy + st.h < clipTop - 2 || sy > clipBottom + 2) continue;
+      drawWithSeamlessMargins(st.img, sy, st.h);
     }
   };
 
@@ -230,7 +296,7 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
 
   ctx.save();
   ctx.beginPath();
-  ctx.rect(x0, 0, w, h);
+  ctx.rect(clipLeft, clipTop, clipW, clipH);
   ctx.clip();
 
   // 1. Décollage (1,05 s) : glissement vertical de TAB-11 + fondu fluide vers les portails 1:1 de l'Étage 1
@@ -240,10 +306,10 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
     const shiftY = Math.floor(ease * 30);
 
     ctx.fillStyle = '#3a2b66';
-    ctx.fillRect(x0, 0, w, h);
+    ctx.fillRect(clipLeft, clipTop, clipW, clipH);
 
     if (tab11Img) {
-      ctx.drawImage(tab11Img, x0, shiftY, w, h);
+      drawWithSeamlessMargins(tab11Img, shiftY, h);
     }
     if (tab11Seg?.animatedBackdrop) {
       renderTempleAnimatedBackdrop(ctx, tab11Seg, t, shiftY);
@@ -274,15 +340,15 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
   const summitTowerY = totalTowerH >= 2000 ? -200 : 112;
   const towerY = Math.floor(startTowerY + (summitTowerY - startTowerY) * prog);
 
-  // Ciel astral de secours sous la tour
-  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  // Ciel astral de secours couvrant tout le viewport (mobile large + shake)
+  const sky = ctx.createLinearGradient(0, clipTop, 0, clipBottom);
   sky.addColorStop(0, '#141027');
   sky.addColorStop(0.55, '#1d153a');
   sky.addColorStop(1, '#3a225c');
   ctx.fillStyle = sky;
-  ctx.fillRect(x0, 0, w, h);
+  ctx.fillRect(clipLeft, clipTop, clipW, clipH);
 
-  // Tour verticale modulaire 1:1 (5 étages cullés, 0 % d'étirement)
+  // Tour verticale modulaire 1:1 (5 étages cullés, 0 % d'étirement + marges miroir sans couture)
   drawTower1to1(towerY);
 
   // Fin de redescente : fondu inverse exact du décollage vers le parvis TAB-11 (fontaine & manège animés) calé sur y = 0
@@ -294,7 +360,7 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
     ctx.save();
     ctx.globalAlpha = ease;
     if (tab11Img) {
-      ctx.drawImage(tab11Img, x0, shiftY, w, h);
+      drawWithSeamlessMargins(tab11Img, shiftY, h);
     }
     if (tab11Seg?.animatedBackdrop) {
       renderTempleAnimatedBackdrop(ctx, tab11Seg, t, shiftY);
@@ -304,7 +370,7 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
 
   // Lueur chaude respirante sur la Grande Rosace (située vers y=2190 de la tour complète)
   const roseScreenY = towerY + 2190;
-  if (roseScreenY > -70 && roseScreenY < h + 70 && parvisBlend < 0.85) {
+  if (roseScreenY > clipTop - 70 && roseScreenY < clipBottom + 70 && parvisBlend < 0.85) {
     const glow = (0.11 + Math.sin(t * 2.6) * 0.04) * (1 - parvisBlend);
     const rg = ctx.createRadialGradient(x0 + 240, roseScreenY, 8, x0 + 240, roseScreenY, 64);
     rg.addColorStop(0, `rgba(255, 224, 130, ${(glow * 1.4).toFixed(3)})`);
@@ -320,15 +386,16 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
     renderCelestialTimeWheel(ctx, x0, t, wheelAlpha);
   }
 
-  // Étoiles scintillantes douces qui défilent légèrement dans le ciel du sommet
+  // Étoiles scintillantes douces sur toute la largeur visible du sommet
   const starAlpha = Math.max(0, Math.min(1, (prog - 0.82) / 0.14));
   if (starAlpha > 0) {
     ctx.save();
     ctx.globalAlpha = starAlpha;
     const starScrollY = finale.phase === 'time_boss' ? Math.floor(t * 16) : 0;
-    for (let i = 0; i < 22; i++) {
-      const sx = x0 + ((i * 71 + 17) % (w - 8)) + 4;
-      const sy = (((i * 37 + 9) + starScrollY) % 140) + 4;
+    const starSpanW = Math.max(w, Math.ceil(clipW));
+    for (let i = 0; i < 28; i++) {
+      const sx = clipLeft + ((i * 71 + 17) % Math.max(20, starSpanW - 8)) + 4;
+      const sy = (((i * 37 + 9) + starScrollY) % 150) + Math.min(4, clipTop + 8);
       const blink = Math.sin(t * 3.2 + i * 1.3) > 0.25;
       if (!blink) continue;
       ctx.fillStyle = '#fff59d';
@@ -337,7 +404,7 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
     ctx.restore();
   }
 
-  // Parallaxe atmosphérique : bancs de nuages crépusculaires en scrolling vertical continu (ascension, Boss ET redescente)
+  // Parallaxe atmosphérique : bancs de nuages crépusculaires en scrolling vertical continu sur toute la largeur
   const isVerticalScroll = finale.phase === 'bob_ascent' || finale.phase === 'time_boss' || (isDescent && parvisBlend < 0.7);
   const cloudAlpha = Math.max(0, Math.min(1, (prog - 0.28) / 0.28)) * (1 - parvisBlend);
   if (cloudAlpha > 0.01) {
@@ -349,7 +416,7 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
     const drift1 = Math.floor(t * 14) % w;
     ctx.globalAlpha = cloudAlpha * 0.24;
     ctx.fillStyle = prog > 0.72 ? '#f7b292' : '#ffd0a6';
-    for (let rep = -1; rep <= 1; rep++) {
+    for (let rep = -1; rep <= 2; rep++) {
       const ox = x0 + rep * w - drift1;
       const cyA = isVerticalScroll ? ((cloudScrollY + 40) % spanY) - 30 : 182;
       const cyB = isVerticalScroll ? ((cloudScrollY + 175) % spanY) - 30 : 216;
@@ -365,13 +432,13 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
       ctx.fillStyle = '#ffe0b2';
       const cyC = isVerticalScroll ? ((fastCloudY + 10) % spanY) - 30 : 242;
       const cyD = isVerticalScroll ? ((fastCloudY + 145) % spanY) - 30 : 246;
-      ctx.fillRect(x0 + 8, cyC, 118, 8);
-      ctx.fillRect(x0 + 354, cyD, 118, 9);
+      ctx.fillRect(clipLeft + 8, cyC, 118, 8);
+      ctx.fillRect(clipRight - 134, cyD, 118, 9);
     }
     ctx.restore();
   }
 
-  // Filets d'air verticaux continus sur les bords (vers le bas en montée/Boss, vers le haut en redescente douce)
+  // Filets d'air verticaux continus sur les bords réels de l'écran (gauche & droite)
   if (isVerticalScroll) {
     ctx.strokeStyle =
       finale.phase === 'time_boss'
@@ -383,12 +450,15 @@ export function renderTempleAscentBackdrop(ctx, segX, finale, assets) {
     const windSpeed = finale.phase === 'time_boss' ? 245 : isDescent ? 165 : 220;
     const windSpan = h + 40;
     for (let i = 0; i < 12; i++) {
-      const side = i % 2 === 0 ? 10 + (i * 11) % 52 : w - 64 + (i * 13) % 52;
+      const wx =
+        i % 2 === 0
+          ? Math.max(clipLeft, camLeft) + 10 + (i * 11) % 52
+          : Math.min(clipRight, camLeft + Math.ceil(visW)) - 64 + (i * 13) % 52;
       const rawY = Math.floor((t * windSpeed + i * 53) % windSpan);
       const ly = (isDescent ? windSpan - rawY : rawY) - 20;
       ctx.beginPath();
-      ctx.moveTo(x0 + side, ly);
-      ctx.lineTo(x0 + side, ly + 16);
+      ctx.moveTo(wx, ly);
+      ctx.lineTo(wx, ly + 16);
       ctx.stroke();
     }
   }
@@ -1818,7 +1888,7 @@ export class FinaleAct1AController {
       ctx.font = 'bold 7px monospace';
       const textW = Math.ceil(ctx.measureText(badgeText).width);
       const badgeW = Math.max(90, textW + 18);
-      const badgeY = game.isMobileView ? 56 : vh - 19;
+      const badgeY = game.isMobileView ? 67 : vh - 19;
 
       ctx.fillStyle = 'rgba(14, 10, 26, 0.88)';
       ctx.fillRect(6, badgeY, badgeW, 14);
