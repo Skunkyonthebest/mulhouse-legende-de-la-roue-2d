@@ -136,25 +136,52 @@ export class ArcadeHUD {
     const ready = player.staticEnergy >= 100;
     ctx.fillStyle = 'rgba(14, 16, 30, 0.85)';
     ctx.fillRect(gx, gy, gw, 10);
-    ctx.fillStyle = ready
-      ? Math.floor(performance.now() / 160) % 2 === 0
-        ? '#fff59d'
-        : '#4fc3f7'
-      : '#29b6f6';
-    ctx.fillRect(gx + 1, gy + 1, Math.floor(((gw - 2) * player.staticEnergy) / 100), 8);
-    ctx.strokeStyle = ready ? '#ffca28' : '#78909c';
-    ctx.strokeRect(gx + 0.5, gy + 0.5, gw - 1, 9);
+    const activeOverdrive = (game.stormZones || []).find(
+      (z) => z.alive && z.type === 'super_overdrive'
+    );
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : 0;
 
-    ctx.font = 'bold 7px monospace';
-    const superText = ready ? 'SUPER PRÊT! [ESPACE]' : `STATIQUE ${Math.floor(player.staticEnergy)}%`;
-    ctx.fillStyle = '#000';
-    ctx.fillText(superText, gx + 5, gy + 8);
-    ctx.fillStyle = ready ? '#ffeb3b' : '#ffffff';
-    ctx.fillText(superText, gx + 4, gy + 7);
+    if (activeOverdrive) {
+      const oTheme = activeOverdrive.getTheme();
+      const oRatio = Math.max(0, Math.min(1, activeOverdrive.life / (activeOverdrive.duration || 30)));
+      const warnBlink = activeOverdrive.life <= 5.0 && Math.floor(nowMs / 110) % 2 === 0;
+      const pulseBorder = Math.floor(nowMs / 150) % 2 === 0 ? '#ffffff' : oTheme.primary;
 
-    // Badge Mode Trop-Plein, Super actif (BAWAWWW ! / DASH ! / ZOOMIE !) ou passif du chat actif
+      // Barre gauche : indique l'Overdrive en cours (remplace STATIQUE 0%)
+      ctx.fillStyle = oTheme.secondary;
+      ctx.fillRect(gx + 1, gy + 1, Math.floor((gw - 2) * oRatio), 8);
+      ctx.fillStyle = warnBlink ? '#ffffff' : oTheme.primary;
+      ctx.fillRect(gx + 1, gy + 1, Math.floor((gw - 2) * oRatio), 4);
+      ctx.strokeStyle = warnBlink ? '#ff5252' : pulseBorder;
+      ctx.strokeRect(gx + 0.5, gy + 0.5, gw - 1, 9);
+
+      ctx.font = 'bold 7px monospace';
+      const ovLabel = `★ ${oTheme.label} ${activeOverdrive.life.toFixed(1)}s ★`;
+      ctx.fillStyle = '#09090b';
+      ctx.fillText(ovLabel, gx + 5, gy + 8);
+      ctx.fillStyle = warnBlink ? '#ffeb3b' : '#ffffff';
+      ctx.fillText(ovLabel, gx + 4, gy + 7);
+    } else {
+      ctx.fillStyle = ready
+        ? Math.floor(nowMs / 160) % 2 === 0
+          ? '#fff59d'
+          : '#4fc3f7'
+        : '#29b6f6';
+      ctx.fillRect(gx + 1, gy + 1, Math.floor(((gw - 2) * player.staticEnergy) / 100), 8);
+      ctx.strokeStyle = ready ? '#ffca28' : '#78909c';
+      ctx.strokeRect(gx + 0.5, gy + 0.5, gw - 1, 9);
+
+      ctx.font = 'bold 7px monospace';
+      const superText = ready ? 'SUPER PRÊT! [ESPACE]' : `STATIQUE ${Math.floor(player.staticEnergy)}%`;
+      ctx.fillStyle = '#000';
+      ctx.fillText(superText, gx + 5, gy + 8);
+      ctx.fillStyle = ready ? '#ffeb3b' : '#ffffff';
+      ctx.fillText(superText, gx + 4, gy + 7);
+    }
+
+    // Badge Mode Trop-Plein, Super Overdrive 30 s (BAWAWWW ! / DASH ! / ZOOMIE !) ou passif du chat actif
     const activeStorm = (game.stormZones || []).find(
-      (z) => z.alive && z.type !== 'dragon_mega_laser'
+      (z) => z.alive && z.type !== 'dragon_mega_laser' && z.type !== 'super_overdrive'
     );
     const activeCatCfg = CATS_CONFIG[player.activeIndex];
     let badgeX = 132;
@@ -168,7 +195,35 @@ export class ArcadeHUD {
       badgeX += bw + 4;
     };
 
-    if (player.fatModeTimer > 0) {
+    if (activeOverdrive) {
+      // Grande jauge d'Overdrive colorée & pulsante dédiée (se vide sur 30 s + clignote à <= 5 s)
+      const oTheme = activeOverdrive.getTheme();
+      const oRatio = Math.max(0, Math.min(1, activeOverdrive.life / (activeOverdrive.duration || 30)));
+      const warnBlink = activeOverdrive.life <= 5.0 && Math.floor(nowMs / 110) % 2 === 0;
+      const bw = 134;
+      const by = 41;
+      ctx.fillStyle = 'rgba(10, 8, 22, 0.92)';
+      ctx.fillRect(badgeX, by, bw, 11);
+      ctx.fillStyle = warnBlink ? '#ff5252' : oTheme.secondary;
+      ctx.fillRect(badgeX + 1, by + 1, Math.floor((bw - 2) * oRatio), 9);
+      ctx.fillStyle = warnBlink ? '#ffeb3b' : oTheme.primary;
+      ctx.fillRect(badgeX + 1, by + 1, Math.floor((bw - 2) * oRatio), 4);
+      ctx.strokeStyle = warnBlink ? '#ffffff' : oTheme.primary;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(badgeX + 0.5, by + 0.5, bw - 1, 10);
+      ctx.font = 'bold 7px monospace';
+      const tag =
+        activeOverdrive.activeCatId === 'skunk'
+          ? 'INVINCIBLE • TITAN DORÉ'
+          : activeOverdrive.activeCatId === 'poppy'
+          ? 'INVINCIBLE • MODE FOUDRE'
+          : 'INVINCIBLE • 2 CLONES';
+      ctx.fillStyle = '#09090b';
+      ctx.fillText(tag, badgeX + 5, by + 9);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(tag, badgeX + 4, by + 8);
+      badgeX += bw + 4;
+    } else if (player.fatModeTimer > 0) {
       const isCoco = activeCatCfg?.id === 'coco';
       drawBadge(
         isCoco ? `TURBO ${player.fatModeTimer.toFixed(1)}s` : `GÉANT ${player.fatModeTimer.toFixed(1)}s`,

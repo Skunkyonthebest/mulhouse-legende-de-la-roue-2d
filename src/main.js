@@ -949,9 +949,9 @@ class MulhouseGame {
       this.boss.render(ctx, this.assets);
     }
 
-    // Couche Rush Éclair (voile sombre, ruban électrique, silhouettes rémanentes) juste derrière Poppy
+    // Couche Rush Éclair & Aura Overdrive 30 s juste derrière le chat actif
     for (const sz of this.stormZones) {
-      if (sz.type === 'poppy_dash') {
+      if (sz.type === 'poppy_dash' || (sz.type === 'super_overdrive' && !(this.bob && this.bob.mounted))) {
         sz.render(ctx, this.level.groundY, this.assets, this.camera);
       }
     }
@@ -971,7 +971,7 @@ class MulhouseGame {
     );
     this.particles.groundY = this.level.groundY;
     for (const sz of this.stormZones) {
-      if (sz.type !== 'poppy_dash') {
+      if (sz.type !== 'poppy_dash' && sz.type !== 'super_overdrive') {
         sz.render(ctx, this.level.groundY, this.assets, this.camera);
       }
     }
@@ -1000,6 +1000,14 @@ class MulhouseGame {
     }
 
     const inChapterTransition = Boolean(this.finale?.meio?.isChapterTransition?.());
+
+    // 3a. Vignette lumineuse dynamique sur les 4 bords pendant l'Overdrive Super (30 s)
+    if (!inChapterTransition && !inPoeModal && !(this.bob && this.bob.mounted)) {
+      const activeOverdrive = this.stormZones.find((z) => z.alive && z.type === 'super_overdrive');
+      if (activeOverdrive?.renderScreenVignette) {
+        activeOverdrive.renderScreenVignette(ctx, this.viewW, this.viewH);
+      }
+    }
 
     // 3b. Overlays de la séquence de fin Acte 1A (masqués quand la modale RPG Poe est ouverte)
     if (this.finale && !inPoeModal) {

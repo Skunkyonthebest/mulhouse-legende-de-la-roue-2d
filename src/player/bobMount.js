@@ -444,10 +444,10 @@ export class BobMount {
         ctx.filter = 'none';
       }
 
-      // Gros halo de tir devant le museau assorti à l'arme active
+      // Halo de tir affiné devant le museau assorti à l'arme active
       if (this.fireAnim > 0) {
         const muzzleY = -Math.floor((vImg ? vImg.height : 62) / 2) - 2;
-        const flareR = (isChaos ? 13 : 8) + this.fireLevel * 2.5;
+        const flareR = (isChaos ? 9 : 6) + this.fireLevel * 1.5;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.fillStyle = auraColor;

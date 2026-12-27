@@ -244,7 +244,7 @@ function createInput(overrides = {}) {
   game.bob.updateMounted(0.05, createInput({ attack: true }), game.player, game);
   assert.equal(game.projectiles.length, 3, 'Méga Feu Niv. 3 doit tirer 3 boules solaires');
   assert.equal(game.projectiles[0].type, 'dragon_fireball');
-  assert.equal(game.projectiles[0].w, 44, 'La boule centrale Méga Feu Niv. 3 doit mesurer 44 px');
+  assert.equal(game.projectiles[0].w, 28, 'La boule centrale Méga Feu Niv. 3 doit mesurer 28 px');
 
   // Ramassage orbe Laser : change l'arme en permanent, conserve fireLevel 3 (ne se perd pas sur dégât !)
   const laserOrb = new Collectible(game.bob.x + 16, game.bob.y + 12, 'laser_orb');
@@ -256,7 +256,7 @@ function createInput(overrides = {}) {
   assert.equal(game.bob.weaponType, 'laser', 'Prendre un dégât ne doit pas faire perdre l’arme Dragon Spirit');
   assert.equal(game.bob.fireLevel, 3, 'Prendre un dégât ne doit pas faire baisser le niveau de tir');
 
-  // Tir Méga Laser Niv. 3 : 1 méga-canon central 36 px + 2 faisceaux inclinés dans stormZones, blesse le Boss calibré
+  // Tir Méga Laser Niv. 3 : 1 méga-canon central 20 px + 2 faisceaux inclinés dans stormZones, blesse le Boss calibré
   game.bob.fireTimer = 0;
   game.stormZones = [];
   game.bob.x = 4800 + 210;
@@ -267,8 +267,8 @@ function createInput(overrides = {}) {
   game.bob.updateMounted(0.05, createInput({ attack: true }), game.player, game);
   const beam = game.stormZones.find((z) => z.type === 'dragon_mega_laser');
   assert.ok(beam, 'Méga Laser doit activer un DragonMegaLaserBeam dans stormZones');
-  assert.equal(beam.getBeamSpecs().length, 3, 'Méga Laser Niv. 3 doit projeter 3 faisceaux (central 36 px + 2 latéraux)');
-  assert.equal(beam.getBeamSpecs()[0].width, 36, 'Le faisceau central Méga Laser Niv. 3 doit faire 36 px de large');
+  assert.equal(beam.getBeamSpecs().length, 3, 'Méga Laser Niv. 3 doit projeter 3 faisceaux (central 20 px + 2 latéraux)');
+  assert.equal(beam.getBeamSpecs()[0].width, 20, 'Le faisceau central Méga Laser Niv. 3 doit faire 20 px de large');
   beam.update(0.05, game);
   assert.ok(
     game.boss.hp < bossHpBeforeLaser && bossHpBeforeLaser - game.boss.hp <= 40,

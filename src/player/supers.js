@@ -572,6 +572,500 @@ export class PoppyLightningDash {
   }
 }
 
+export const SUPER_OVERDRIVE_DURATION = 30.0;
+
+export const SUPER_OVERDRIVE_THEMES = {
+  skunk: {
+    id: 'skunk',
+    label: 'BAWAWWW !',
+    primary: '#ffca28',
+    secondary: '#ff6f00',
+    glow: '#fff59d',
+    vignetteRgb: '255, 193, 7',
+  },
+  poppy: {
+    id: 'poppy',
+    label: 'DASH !',
+    primary: '#4fc3f7',
+    secondary: '#0288d1',
+    glow: '#e1f5fe',
+    vignetteRgb: '79, 195, 247',
+  },
+  coco: {
+    id: 'coco',
+    label: 'ZOOMIE !',
+    primary: '#80deea',
+    secondary: '#e040fb',
+    glow: '#ffffff',
+    vignetteRgb: '224, 64, 251',
+  },
+};
+
+/**
+ * Mode Overdrive Super (30 s) partagé par le trio :
+ * - Invincibilité totale pendant 30 s pour les 3 chats (mode Super Saiyan / Étoile arcade)
+ * - Jauge Statique figée à 0 pendant les 30 s (reprend à la fin du chrono)
+ * - Transfert instantané au switch 1/2/3 avec onde colorée et pouvoir propre au chat actif
+ * - Aura géante pulsante + effets actifs puissants propres à Skunk, Poppy et Coco + vignette lumineuse d'écran
+ */
+export class SuperOverdriveZone {
+  constructor(player, { duration = SUPER_OVERDRIVE_DURATION, mult = 1 } = {}) {
+    this.type = 'super_overdrive';
+    this.player = player;
+    this.duration = duration;
+    this.life = duration;
+    this.elapsed = 0;
+    this.mult = mult;
+    this.alive = true;
+    this.activeCatId = player.getActiveConfig().id;
+
+    this.pulseTimer = 0.45;
+    this.sparkTimer = 0;
+    this.afterimageTimer = 0;
+    this.afterimages = [];
+    this.lastBolts = [];
+    this.boltFlash = 0;
+    this.transferFlash = 0;
+    this.endingWarned = false;
+
+    this._syncNativeTimers(player, this.activeCatId);
+    player.invulnTimer = Math.max(player.invulnTimer || 0, 0.5);
+  }
+
+  getTheme() {
+    return SUPER_OVERDRIVE_THEMES[this.activeCatId] || SUPER_OVERDRIVE_THEMES.skunk;
+  }
+
+  isWarningPhase() {
+    return this.life <= 5.0;
+  }
+
+  _syncNativeTimers(player, catId) {
+    if (catId === 'skunk') {
+      player.goldenArmorTimer = this.life;
+      player.ninjaModeTimer = 0;
+    } else if (catId === 'coco') {
+      player.ninjaModeTimer = this.life;
+      player.goldenArmorTimer = 0;
+    } else {
+      player.goldenArmorTimer = 0;
+      player.ninjaModeTimer = 0;
+    }
+  }
+
+  update(dt, game) {
+    const player = this.player || game.player;
+    if (!player) {
+      this.alive = false;
+      return;
+    }
+
+    this.elapsed += dt;
+    this.life -= dt;
+    if (this.boltFlash > 0) this.boltFlash = Math.max(0, this.boltFlash - dt);
+    if (this.transferFlash > 0) this.transferFlash = Math.max(0, this.transferFlash - dt);
+
+    // Fin propre des 30 secondes
+    if (this.life <= 0) {
+      this.life = 0;
+      this.alive = false;
+      player.goldenArmorTimer = 0;
+      player.ninjaModeTimer = 0;
+      player.invulnTimer = Math.max(player.invulnTimer || 0, 0.55);
+      const theme = this.getTheme();
+      game.particles?.spawnHitSparks?.(player.x + player.w / 2, player.y + player.h / 2, theme.primary, 10);
+      return;
+    }
+
+    // Alerte douce à l'entrée dans les 5 dernières secondes
+    if (this.life <= 5.0 && !this.endingWarned) {
+      this.endingWarned = true;
+      game.audio?.playPickup?.();
+    }
+
+    // Jauge statique figée pendant les 30 s + invincibilité totale garantie
+    player.staticEnergy = 0;
+    player.invulnTimer = Math.max(player.invulnTimer || 0, 0.35);
+
+    // Transfert instantané au switch 1/2/3 sur le temps restant !
+    const curCat = player.getActiveConfig();
+    if (curCat.id !== this.activeCatId) {
+      this.activeCatId = curCat.id;
+      this.transferFlash = 0.35;
+      this.afterimages = [];
+      this.lastBolts = [];
+      this.pulseTimer = 0.28;
+      const newTheme = this.getTheme();
+      const cx = player.x + player.w / 2;
+      const cy = player.y + player.h / 2;
+      game.particles?.spawnShockwave?.(cx, cy, newTheme.primary, 78);
+      game.particles?.spawnHitSparks?.(cx, cy, newTheme.glow, 12);
+      game.camera?.shake?.(2.6, 0.12);
+    }
+
+    // Synchronise les timers natifs du chat (Armure d'or Skunk / Mode Ninja 2 clones Coco)
+    this._syncNativeTimers(player, this.activeCatId);
+
+    // Si monté sur Bob (ascension verticale), on maintient juste le timer sans perturber Bob
+    if (game.bob && game.bob.mounted) {
+      return;
+    }
+
+    // Amplifie les attaques lancées par le joueur pendant l'Overdrive (dégâts +45 %, fort recul, brise-tirs)
+    for (const p of game.projectiles || []) {
+      if (!p.alive || p._overdriveBoosted) continue;
+      p._overdriveBoosted = true;
+      p.damage = Math.round(p.damage * 1.45);
+      p.knockback = Math.round((p.knockback || 110) * 1.45);
+      p.clearsEnemyProjectiles = true;
+    }
+
+    // Si le dash éclair initial de Poppy est encore en train de sprinter (0,56 s), on attend sa fin pour éviter tout doublon
+    const dashingNow = (game.stormZones || []).some((z) => z.alive && z.type === 'poppy_dash');
+    if (dashingNow) return;
+
+    const cx = player.x + player.w / 2;
+    const cy = player.y + player.h / 2;
+    const theme = this.getTheme();
+
+    // 1. Destruction automatique des projectiles ennemis au contact de l'aura Overdrive
+    const auraClearRadius = this.activeCatId === 'skunk' ? 86 : this.activeCatId === 'poppy' ? 78 : 64;
+    for (const ep of game.enemyProjectiles || []) {
+      if (!ep.alive) continue;
+      const d = Math.hypot(ep.x + (ep.w || 10) / 2 - cx, ep.y + (ep.h || 8) / 2 - cy);
+      if (d <= auraClearRadius) {
+        ep.alive = false;
+        game.particles?.spawnHitSparks?.(ep.x + 5, ep.y + 5, theme.primary, 5);
+      }
+    }
+
+    // 2. Bonus de vitesse électrique pour Poppy en Mode Foudre (sans modifier catController.js)
+    if (this.activeCatId === 'poppy' && Math.abs(player.vx) > 20) {
+      const leftB = game.camera?.getLeftBound ? game.camera.getLeftBound() : 0;
+      const rightB = game.camera?.getRightBound
+        ? game.camera.getRightBound()
+        : game.level?.width || 8640;
+      player.x = Math.max(
+        leftB,
+        Math.min(rightB - player.w, player.x + Math.sign(player.vx) * 52 * dt)
+      );
+    }
+
+    // 3. Traînées de silhouettes fantômes néon (Coco supersonique + Poppy en sprint)
+    for (const g of this.afterimages) g.alpha -= dt * 3.8;
+    this.afterimages = this.afterimages.filter((g) => g.alpha > 0.04);
+
+    if (this.activeCatId === 'coco' || (this.activeCatId === 'poppy' && Math.abs(player.vx) > 40)) {
+      this.afterimageTimer -= dt;
+      if (this.afterimageTimer <= 0 && (Math.abs(player.vx) > 25 || !player.onGround)) {
+        this.afterimageTimer = this.activeCatId === 'coco' ? 0.048 : 0.075;
+        const runFrames = curCat.sprites?.run;
+        const runSprite =
+          Array.isArray(runFrames) && runFrames.length > 0
+            ? runFrames[Math.floor(this.elapsed * 14) % runFrames.length]
+            : curCat.sprites.idle;
+        this.afterimages.push({
+          x: player.x,
+          y: player.y,
+          w: player.w,
+          h: player.h,
+          facing: player.facing,
+          spriteKey: Math.abs(player.vx) > 20 ? runSprite : curCat.sprites.idle,
+          alpha: 0.76,
+          tint: this.activeCatId === 'coco' ? (this.afterimages.length % 2 === 0 ? '#80deea' : '#e040fb') : '#4fc3f7',
+        });
+        if (this.afterimages.length > 6) this.afterimages.shift();
+      }
+    }
+
+    // 4. Particules d'aura ambiantes autour du chat
+    this.sparkTimer -= dt;
+    if (this.sparkTimer <= 0) {
+      this.sparkTimer = 0.11;
+      game.particles?.spawnHitSparks?.(
+        cx + (Math.random() * 28 - 14),
+        cy + (Math.random() * 20 - 10),
+        Math.random() < 0.5 ? theme.primary : theme.glow,
+        2
+      );
+    }
+
+    // 5. Effet actif périodique propre à chaque chat (impression de puissance très marquée !)
+    this.pulseTimer -= dt;
+    if (this.pulseTimer <= 0) {
+      if (this.activeCatId === 'skunk') {
+        // SKUNK : Pulsation sismique dorée toutes les 1,05 s qui repousse & écrase les ennemis proches
+        this.pulseTimer = 1.05;
+        const r = 112;
+        let hitAny = false;
+        for (const e of game.enemies || []) {
+          if (!e.alive || e.transformed) continue;
+          const dist = Math.hypot(e.x + e.w / 2 - cx, e.y + e.h / 2 - cy);
+          if (dist <= r) {
+            hitAny = true;
+            const dir = Math.sign(e.x + e.w / 2 - cx) || player.facing || 1;
+            e.takeDamage(28 * this.mult, dir * 240, -150, game, { ignoreShield: true });
+          }
+        }
+        for (const d of game.destructibles || []) {
+          if (d.alive && Math.hypot(d.x + d.w / 2 - cx, d.y + d.h / 2 - cy) <= r) {
+            d.takeDamage(45 * this.mult, game);
+            hitAny = true;
+          }
+        }
+        game.particles?.spawnShockwave?.(cx, cy, '#ffca28', hitAny ? 96 : 56);
+        if (hitAny) {
+          game.audio?.playHit?.();
+          game.camera?.shake?.(3.2, 0.12);
+          game.loop?.triggerHitStop?.(0.025);
+        }
+      } else if (this.activeCatId === 'poppy') {
+        // POPPY : Éclairs automatiques toutes les 0,55 s sur jusqu'à 2 ennemis proches + étourdissement !
+        this.pulseTimer = 0.55;
+        this.lastBolts = [];
+        const targets = [];
+        for (const e of game.enemies || []) {
+          if (!e.alive || e.transformed) continue;
+          const dist = Math.hypot(e.x + e.w / 2 - cx, e.y + e.h / 2 - cy);
+          if (dist <= 190 && (!game.camera || game.camera.isVisible(e.x, e.w))) {
+            targets.push({ e, dist });
+          }
+        }
+        targets.sort((a, b) => a.dist - b.dist);
+        const struck = targets.slice(0, 2);
+        for (const item of struck) {
+          const e = item.e;
+          const tx = e.x + e.w / 2;
+          const ty = e.y + e.h * 0.45;
+          this.lastBolts.push({ x1: cx, y1: cy - 6, x2: tx, y2: ty });
+          e.takeDamage(26 * this.mult, Math.sign(tx - cx || 1) * 110, -90, game, {
+            ignoreShield: true,
+            stunDuration: 0.65,
+          });
+          game.particles?.spawnLightningTrail?.(cx, cy - 4, tx, ty);
+          game.particles?.spawnHitSparks?.(tx, ty, '#4fc3f7', 6);
+        }
+        if (game.boss && game.boss.alive && !game.boss.dying) {
+          const hb = game.boss.getHitbox();
+          const bx = hb.x + hb.w / 2;
+          const by = hb.y + hb.h / 2;
+          if (Math.hypot(bx - cx, by - cy) <= 215) {
+            this.lastBolts.push({ x1: cx, y1: cy - 6, x2: bx, y2: by });
+            game.boss.takeDamage(Math.round(22 * this.mult), game);
+            game.particles?.spawnLightningTrail?.(cx, cy - 4, bx, by);
+          }
+        }
+        if (this.lastBolts.length > 0) {
+          this.boltFlash = 0.2;
+          game.audio?.playHit?.();
+          game.camera?.shake?.(2.4, 0.09);
+        }
+      } else {
+        // COCO : Éclats supersoniques toutes les 0,62 s qui tailladent les ennemis traversés
+        this.pulseTimer = 0.62;
+        const r = 84;
+        let hitAny = false;
+        for (const e of game.enemies || []) {
+          if (!e.alive || e.transformed) continue;
+          const dist = Math.hypot(e.x + e.w / 2 - cx, e.y + e.h / 2 - cy);
+          if (dist <= r) {
+            hitAny = true;
+            const dir = Math.sign(e.x + e.w / 2 - cx) || player.facing || 1;
+            e.takeDamage(24 * this.mult, dir * 135, -105, game, { ignoreShield: true });
+            game.particles?.spawnHitSparks?.(e.x + e.w / 2, e.y + e.h / 2, '#e040fb', 6);
+          }
+        }
+        if (hitAny) {
+          game.particles?.spawnShockwave?.(cx, cy, '#80deea', 64);
+          game.audio?.playHit?.();
+          game.camera?.shake?.(2.2, 0.08);
+        }
+      }
+    }
+  }
+
+  /**
+   * Rendu monde : aura géante Super Saiyan + traînées fantômes + arcs électriques derrière le chat actif.
+   */
+  render(ctx, groundY = 232, assets = null) {
+    if (!this.alive || !this.player) return;
+    const player = this.player;
+    const cx = Math.round(player.x + player.w / 2);
+    const cy = Math.round(player.y + player.h / 2);
+    const feetY = Math.round(player.y + player.h);
+    const theme = this.getTheme();
+
+    // Clignotement rapide dans les 5 dernières secondes
+    const warnBlink = this.life <= 5.0 ? (Math.floor(this.elapsed * 16) % 2 === 0 ? 1.0 : 0.42) : 1.0;
+    const fade = Math.min(1, this.life / 0.5) * warnBlink;
+    const pulse = 1 + Math.sin(this.elapsed * 18) * 0.14;
+
+    ctx.save();
+
+    // 1. Traînées fantômes néon (Coco / Poppy)
+    for (const g of this.afterimages) {
+      const img = assets?.get?.(g.spriteKey);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = g.alpha * fade * 0.72;
+      if (img) {
+        const gcx = Math.round(g.x + g.w / 2);
+        const gby = Math.round(g.y + g.h);
+        ctx.translate(gcx, gby);
+        if (g.facing < 0) ctx.scale(-1, 1);
+        ctx.drawImage(img, Math.floor(-img.width / 2), Math.floor(-img.height));
+      } else {
+        ctx.fillStyle = g.tint;
+        ctx.fillRect(Math.round(g.x), Math.round(g.y), g.w, g.h);
+      }
+      // Halo néon de silhouette
+      ctx.fillStyle = g.tint;
+      ctx.globalAlpha = g.alpha * fade * 0.35;
+      ctx.beginPath();
+      ctx.ellipse(Math.round(g.x + g.w / 2), Math.round(g.y + g.h / 2), 18, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 2. Aura géante Super Saiyan autour du chat actif
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = fade * 0.44;
+    ctx.fillStyle = theme.secondary;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - 2, Math.round(28 * pulse), Math.round(32 * pulse), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Flammes / pointes d'énergie montantes (style Super Saiyan 16-bit)
+    ctx.globalAlpha = fade * 0.72;
+    ctx.fillStyle = theme.primary;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + this.elapsed * (this.activeCatId === 'coco' ? 7 : 4.2);
+      const fx = cx + Math.cos(a) * (15 + (i % 2) * 5);
+      const fy = feetY - 8 - ((this.elapsed * 75 + i * 11) % 34);
+      const fh = 10 + (i % 3) * 4;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy - fh);
+      ctx.lineTo(fx + 5, fy);
+      ctx.lineTo(fx - 5, fy);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Anneau lumineux au sol sous les pattes
+    ctx.globalAlpha = fade * 0.78;
+    ctx.strokeStyle = theme.primary;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(cx, Math.min(groundY + 1, feetY + 1), Math.round(26 * pulse), 6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Éclairs crépitants permanents autour de Poppy en Mode Foudre
+    if (this.activeCatId === 'poppy') {
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.4;
+      for (let k = 0; k < 3; k++) {
+        const ang = this.elapsed * 9 + k * 2.1;
+        const sx = cx + Math.cos(ang) * 16;
+        const sy = cy + Math.sin(ang) * 14;
+        const ex = cx + Math.cos(ang + 1.1) * 28;
+        const ey = cy + Math.sin(ang + 1.1) * 22;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo((sx + ex) / 2 + Math.sin(this.elapsed * 45 + k) * 5, (sy + ey) / 2 - 4);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+      }
+    }
+
+    // Onde d'éclat lors du transfert 1/2/3
+    if (this.transferFlash > 0) {
+      const p = 1 - this.transferFlash / 0.35;
+      ctx.strokeStyle = '#ffffff';
+      ctx.globalAlpha = (1 - p) * 0.9;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.round(14 + p * 44), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 3. Éclairs automatiques actifs de Poppy vers les ennemis
+    if (this.boltFlash > 0 && this.lastBolts.length > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const b of this.lastBolts) {
+        const mx = (b.x1 + b.x2) / 2 + Math.sin(this.elapsed * 60) * 10;
+        const my = (b.y1 + b.y2) / 2 - 6;
+        ctx.strokeStyle = '#00b0ff';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(b.x1, b.y1);
+        ctx.lineTo(mx, my);
+        ctx.lineTo(b.x2, b.y2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(b.x1, b.y1);
+        ctx.lineTo(mx, my);
+        ctx.lineTo(b.x2, b.y2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Rendu écran : vignette lumineuse dynamique sur les 4 bords (discrète, ne gêne jamais l'action).
+   */
+  renderScreenVignette(ctx, viewW, viewH) {
+    if (!this.alive) return;
+    const theme = this.getTheme();
+    const warnPulse = this.life <= 5.0 ? 0.55 + 0.45 * Math.abs(Math.sin(this.elapsed * 10)) : 0.78 + 0.22 * Math.sin(this.elapsed * 5);
+    const alpha = Math.min(0.32, 0.24 * warnPulse * Math.min(1, this.life / 0.5));
+    const edge = 24;
+
+    ctx.save();
+    // Bord haut
+    const topG = ctx.createLinearGradient(0, 0, 0, edge);
+    topG.addColorStop(0, `rgba(${theme.vignetteRgb}, ${alpha.toFixed(3)})`);
+    topG.addColorStop(1, `rgba(${theme.vignetteRgb}, 0)`);
+    ctx.fillStyle = topG;
+    ctx.fillRect(0, 0, viewW, edge);
+
+    // Bord bas
+    const botG = ctx.createLinearGradient(0, viewH, 0, viewH - edge);
+    botG.addColorStop(0, `rgba(${theme.vignetteRgb}, ${alpha.toFixed(3)})`);
+    botG.addColorStop(1, `rgba(${theme.vignetteRgb}, 0)`);
+    ctx.fillStyle = botG;
+    ctx.fillRect(0, viewH - edge, viewW, edge);
+
+    // Bord gauche
+    const leftG = ctx.createLinearGradient(0, 0, edge, 0);
+    leftG.addColorStop(0, `rgba(${theme.vignetteRgb}, ${(alpha * 0.9).toFixed(3)})`);
+    leftG.addColorStop(1, `rgba(${theme.vignetteRgb}, 0)`);
+    ctx.fillStyle = leftG;
+    ctx.fillRect(0, 0, edge, viewH);
+
+    // Bord droit
+    const rightG = ctx.createLinearGradient(viewW, 0, viewW - edge, 0);
+    rightG.addColorStop(0, `rgba(${theme.vignetteRgb}, ${(alpha * 0.9).toFixed(3)})`);
+    rightG.addColorStop(1, `rgba(${theme.vignetteRgb}, 0)`);
+    ctx.fillStyle = rightG;
+    ctx.fillRect(viewW - edge, 0, edge, viewH);
+
+    // Fin liseré lumineux intérieur
+    ctx.strokeStyle = `rgba(${theme.vignetteRgb}, ${(alpha * 1.4).toFixed(3)})`;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, viewW - 2, viewH - 2);
+    ctx.restore();
+  }
+}
+
 export function triggerCatSuper(player, game) {
   const cat = player.getActiveConfig();
   const mult = player.fatModeTimer > 0 ? 2 : 1;
@@ -586,8 +1080,14 @@ export function triggerCatSuper(player, game) {
   game.superCutIn?.trigger?.(cat.id);
   game.loop?.triggerHitStop?.(0.14);
 
+  // Active l'Overdrive partagé de 30 s (invincibilité totale + aura géante + transfert au switch 1/2/3)
+  if (!game.stormZones) game.stormZones = [];
+  game.stormZones = game.stormZones.filter((z) => z.type !== 'super_overdrive');
+  const overdrive = new SuperOverdriveZone(player, { duration: SUPER_OVERDRIVE_DURATION, mult });
+  game.stormZones.push(overdrive);
+
   if (cat.id === 'skunk') {
-    // 1. SKUNK — BAWAWWW ! : éjection géante + efface TOUS les tirs ennemis + 3 s d'Armure Dorée
+    // 1. SKUNK — BAWAWWW ! : déflagration sonore + efface TOUS les tirs ennemis + 30 s Titan Doré
     game.camera?.shake?.(7, 0.4);
     if (aimUp) {
       game.particles?.spawnSonicRingsUp?.(player.x + player.w / 2, player.y - 6);
@@ -599,9 +1099,9 @@ export function triggerCatSuper(player, game) {
       );
     }
 
-    // Active 3 s d'armure dorée incassable
-    player.goldenArmorTimer = 3.0;
-    player.invulnTimer = Math.max(player.invulnTimer, 3.0);
+    // Active 30 s d'armure dorée incassable
+    player.goldenArmorTimer = SUPER_OVERDRIVE_DURATION;
+    player.invulnTimer = Math.max(player.invulnTimer, 1.0);
 
     // Efface TOUS les projectiles ennemis à l'écran
     for (const ep of game.enemyProjectiles || []) {
@@ -640,10 +1140,9 @@ export function triggerCatSuper(player, game) {
   }
 
   if (cat.id === 'poppy') {
-    // 2. POPPY — DASH ! : dash fulgurant traversant tout l'écran qui élimine tous les ennemis visibles !
+    // 2. POPPY — DASH ! : dash éclair plein écran + 30 s Mode Foudre (aura + éclairs auto + vitesse boostée)
     game.camera?.shake?.(6, 0.3);
 
-    if (!game.stormZones) game.stormZones = [];
     game.stormZones = game.stormZones.filter((z) => z.type !== 'poppy_dash');
     const dash = new PoppyLightningDash(player, game, { mult });
     game.stormZones.push(dash);
@@ -651,10 +1150,10 @@ export function triggerCatSuper(player, game) {
     return;
   }
 
-  // 3. COCO — ZOOMIE ! : 4 s de vitesse extrême + 2 clones ninja qui répliquent ses attaques
+  // 3. COCO — ZOOMIE ! : 30 s de vitesse supersonique + 2 clones ninja + traînée fantôme néon
   game.camera?.shake?.(4, 0.22);
   game.particles?.spawnShockwave?.(player.x + player.w / 2, player.y + player.h / 2, '#80deea', 85);
-  player.ninjaModeTimer = 4.0;
+  player.ninjaModeTimer = SUPER_OVERDRIVE_DURATION;
   player.airJumpsLeft = Math.max(player.airJumpsLeft || 0, 1);
   if (aimUp) {
     player.vy = -250;

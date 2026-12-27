@@ -116,19 +116,19 @@ export class DragonMegaLaserBeam {
     const cx = this.bob.x + this.bob.w / 2;
     const muzzleY = this.bob.y - 2;
     if (this.level <= 1) {
-      return [{ ox: cx, oy: muzzleY, width: 18, angle: 0 }];
+      return [{ ox: cx, oy: muzzleY, width: 10, angle: 0 }];
     }
     if (this.level === 2) {
       return [
-        { ox: cx - 15, oy: muzzleY + 2, width: 16, angle: 0 },
-        { ox: cx + 15, oy: muzzleY + 2, width: 16, angle: 0 },
+        { ox: cx - 13, oy: muzzleY + 2, width: 9, angle: 0 },
+        { ox: cx + 13, oy: muzzleY + 2, width: 9, angle: 0 },
       ];
     }
-    // Niveau 3 : Méga-canon central 36 px + 2 faisceaux latéraux inclinés !
+    // Niveau 3 : Méga-canon central affiné (20 px) + 2 faisceaux latéraux effilés (±15°) !
     return [
-      { ox: cx, oy: muzzleY - 2, width: 36, angle: 0 },
-      { ox: cx - 18, oy: muzzleY + 6, width: 10, angle: -0.27 },
-      { ox: cx + 18, oy: muzzleY + 6, width: 10, angle: 0.27 },
+      { ox: cx, oy: muzzleY - 2, width: 20, angle: 0 },
+      { ox: cx - 15, oy: muzzleY + 6, width: 6, angle: -0.26 },
+      { ox: cx + 15, oy: muzzleY + 6, width: 6, angle: 0.26 },
     ];
   }
 
@@ -142,7 +142,7 @@ export class DragonMegaLaserBeam {
     for (const enemy of game.enemies || []) {
       if (!enemy.alive || enemy.transformed) continue;
       for (const b of specs) {
-        if (rectIntersectsBeam(enemy, b.ox, b.oy, topY, b.width * 0.5, b.angle)) {
+        if (rectIntersectsBeam(enemy, b.ox, b.oy, topY, Math.max(8, b.width * 0.62), b.angle)) {
           enemy.takeDamage(enemyDmg, 0, -90, game, { ignoreShield: true });
           game.particles?.spawnHitSparks?.(
             enemy.x + enemy.w / 2,
@@ -159,7 +159,7 @@ export class DragonMegaLaserBeam {
     for (const ep of game.enemyProjectiles || []) {
       if (!ep.alive) continue;
       for (const b of specs) {
-        if (rectIntersectsBeam(ep, b.ox, b.oy, topY, b.width * 0.42, b.angle)) {
+        if (rectIntersectsBeam(ep, b.ox, b.oy, topY, Math.max(6, b.width * 0.5), b.angle)) {
           ep.alive = false;
           game.particles?.spawnHitSparks?.(ep.x + ep.w / 2, ep.y + ep.h / 2, '#80deea', 3);
           break;
@@ -172,7 +172,7 @@ export class DragonMegaLaserBeam {
       const hb = game.boss.getHitbox();
       let hitCount = 0;
       for (const b of specs) {
-        if (rectIntersectsBeam(hb, b.ox, b.oy, topY, b.width * 0.48, b.angle)) {
+        if (rectIntersectsBeam(hb, b.ox, b.oy, topY, Math.max(7, b.width * 0.55), b.angle)) {
           hitCount++;
         }
       }
@@ -211,7 +211,7 @@ export class DragonMegaLaserBeam {
     if (!this.alive || !this.bob) return;
     const specs = this.getBeamSpecs();
     const fade = Math.min(1, this.life / 0.14);
-    const pulse = 1 + Math.sin(this.age * 46) * 0.11 + this.pulseBurst * 0.18;
+    const pulse = 1 + Math.sin(this.age * 46) * 0.08 + this.pulseBurst * 0.12;
     const outerCol = this.isChaos
       ? `hsl(${Math.floor(this.age * 360) % 360}, 95%, 56%)`
       : '#00b0ff';
@@ -230,41 +230,41 @@ export class DragonMegaLaserBeam {
       ctx.translate(Math.round(b.ox), Math.round(b.oy));
       if (b.angle) ctx.rotate(b.angle);
 
-      // Halo externe colossal
+      // Halo externe affiné mais intense
       ctx.fillStyle = outerCol;
-      ctx.globalAlpha = fade * 0.34;
-      ctx.fillRect(Math.round(-w * 0.85), -beamLen, Math.round(w * 1.7), beamLen);
+      ctx.globalAlpha = fade * 0.32;
+      ctx.fillRect(Math.round(-w * 0.68), -beamLen, Math.round(w * 1.36), beamLen);
 
       // Corps néon principal
       ctx.fillStyle = midCol;
-      ctx.globalAlpha = fade * 0.82;
+      ctx.globalAlpha = fade * 0.84;
       ctx.fillRect(Math.round(-w * 0.5), -beamLen, Math.round(w), beamLen);
 
-      // Cœur blanc incandescent pulsant
+      // Cœur blanc incandescent net
       ctx.fillStyle = coreCol;
       ctx.globalAlpha = fade * 0.96;
-      const coreW = Math.max(4, Math.round(w * 0.42));
+      const coreW = Math.max(2, Math.round(w * 0.36));
       ctx.fillRect(Math.round(-coreW / 2), -beamLen, coreW, beamLen);
 
-      // Anneaux d'énergie qui remontent à toute vitesse le long du faisceau
-      const scroll = Math.floor(this.age * 520) % 42;
+      // Anneaux d'énergie fins qui remontent à toute vitesse
+      const scroll = Math.floor(this.age * 540) % 44;
       ctx.fillStyle = '#ffffff';
-      ctx.globalAlpha = fade * 0.72;
-      for (let ry = -scroll; ry > -beamLen; ry -= 42) {
-        ctx.fillRect(Math.round(-w * 0.66), ry, Math.round(w * 1.32), 3);
+      ctx.globalAlpha = fade * 0.68;
+      for (let ry = -scroll; ry > -beamLen; ry -= 44) {
+        ctx.fillRect(Math.round(-w * 0.58), ry, Math.round(w * 1.16), 2);
       }
 
-      // Boule d'énergie démesurée à la sortie de la gueule de Bob
-      const flareR = Math.round(w * 0.58 + 5);
+      // Noyau d'énergie net à la sortie de la gueule de Bob
+      const flareR = Math.round(w * 0.44 + 3);
       ctx.fillStyle = outerCol;
-      ctx.globalAlpha = fade * 0.55;
+      ctx.globalAlpha = fade * 0.52;
       ctx.beginPath();
-      ctx.arc(0, 0, flareR + 5, 0, Math.PI * 2);
+      ctx.arc(0, 0, flareR + 3, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.globalAlpha = fade * 0.95;
       ctx.beginPath();
-      ctx.arc(0, 0, Math.max(5, Math.round(flareR * 0.6)), 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(3, Math.round(flareR * 0.55)), 0, Math.PI * 2);
       ctx.fill();
 
       ctx.restore();
@@ -275,7 +275,7 @@ export class DragonMegaLaserBeam {
 }
 
 /**
- * Tire les Méga Boules de Feu solaires (Niv 1 -> 2 -> 3).
+ * Tire les Méga Boules de Feu solaires affinées (Niv 1 -> 2 -> 3).
  */
 function fireMegaFireballs(bob, game, level, isChaos) {
   const cx = bob.x + bob.w / 2;
@@ -283,69 +283,69 @@ function fireMegaFireballs(bob, game, level, isChaos) {
   const bossMult = isChaos ? 0.30 : level >= 3 ? 0.42 : level === 2 ? 0.50 : 0.62;
 
   if (level <= 1) {
-    const size = 30;
+    const size = 20;
     game.projectiles.push(
-      new PlayerProjectile(cx - size / 2, sy - size / 2 + 4, 0, -345, 'dragon_fireball', 46, {
+      new PlayerProjectile(cx - size / 2, sy - size / 2 + 4, 0, -355, 'dragon_fireball', 46, {
         w: size,
         h: size,
         life: 1.3,
         color: '#ff7043',
-        aoeRadius: 58,
+        aoeRadius: 56,
         bossDamageMult: bossMult,
         clearsEnemyProjectiles: true,
       })
     );
   } else if (level === 2) {
-    const size = 32;
+    const size = 20;
     game.projectiles.push(
-      new PlayerProjectile(cx - 17 - size / 2, sy - size / 2 + 6, -24, -352, 'dragon_fireball', 44, {
+      new PlayerProjectile(cx - 14 - size / 2, sy - size / 2 + 6, -22, -360, 'dragon_fireball', 44, {
         w: size,
         h: size,
         life: 1.3,
         color: '#ff7043',
-        aoeRadius: 64,
+        aoeRadius: 62,
         bossDamageMult: bossMult,
         clearsEnemyProjectiles: true,
       }),
-      new PlayerProjectile(cx + 17 - size / 2, sy - size / 2 + 6, 24, -352, 'dragon_fireball', 44, {
+      new PlayerProjectile(cx + 14 - size / 2, sy - size / 2 + 6, 22, -360, 'dragon_fireball', 44, {
         w: size,
         h: size,
         life: 1.3,
         color: '#ff7043',
-        aoeRadius: 64,
+        aoeRadius: 62,
         bossDamageMult: bossMult,
         clearsEnemyProjectiles: true,
       })
     );
   } else {
-    // Niveau 3 : Soleil colossal central (44 px) + 2 grosses boules latérales en éventail (28 px) !
-    const sunSize = 44;
-    const flankSize = 28;
+    // Niveau 3 : Soleil central puissant (28 px) + 2 boules latérales affinées en éventail (18 px) !
+    const sunSize = 28;
+    const flankSize = 18;
     game.projectiles.push(
-      new PlayerProjectile(cx - sunSize / 2, sy - sunSize / 2 + 2, 0, -365, 'dragon_fireball', 60, {
+      new PlayerProjectile(cx - sunSize / 2, sy - sunSize / 2 + 2, 0, -372, 'dragon_fireball', 60, {
         w: sunSize,
         h: sunSize,
         life: 1.35,
         color: '#ffca28',
-        aoeRadius: 86,
+        aoeRadius: 82,
         bossDamageMult: bossMult,
         clearsEnemyProjectiles: true,
       }),
-      new PlayerProjectile(cx - 22 - flankSize / 2, sy - flankSize / 2 + 10, -98, -332, 'dragon_fireball', 40, {
+      new PlayerProjectile(cx - 18 - flankSize / 2, sy - flankSize / 2 + 10, -96, -340, 'dragon_fireball', 40, {
         w: flankSize,
         h: flankSize,
         life: 1.25,
         color: '#ff7043',
-        aoeRadius: 56,
+        aoeRadius: 54,
         bossDamageMult: bossMult * 0.85,
         clearsEnemyProjectiles: true,
       }),
-      new PlayerProjectile(cx + 22 - flankSize / 2, sy - flankSize / 2 + 10, 98, -332, 'dragon_fireball', 40, {
+      new PlayerProjectile(cx + 18 - flankSize / 2, sy - flankSize / 2 + 10, 96, -340, 'dragon_fireball', 40, {
         w: flankSize,
         h: flankSize,
         life: 1.25,
         color: '#ff7043',
-        aoeRadius: 56,
+        aoeRadius: 54,
         bossDamageMult: bossMult * 0.85,
         clearsEnemyProjectiles: true,
       })
@@ -368,7 +368,7 @@ function fireMegaLaser(bob, game, level, isChaos) {
 }
 
 /**
- * Lance un essaim de têtes chercheuses plasma façon Macross (3 -> 6 -> 10 missiles).
+ * Lance un essaim de têtes chercheuses plasma effilées façon Macross (3 -> 6 -> 10 missiles).
  */
 function fireHomingSwarm(bob, game, level, isChaos) {
   const cx = bob.x + bob.w / 2;
@@ -392,23 +392,23 @@ function fireHomingSwarm(bob, game, level, isChaos) {
     const ratio = count === 1 ? 0 : (i / (count - 1)) * 2 - 1; // -1 .. +1
     // Éventail spectaculaire gauche/droite façon Itano Circus avant le verrouillage vers le haut
     const launchAngle = -Math.PI / 2 + ratio * (level >= 3 ? 1.48 : level === 2 ? 1.22 : 0.85);
-    const launchSpeed = 240 + (i % 3) * 28;
+    const launchSpeed = 248 + (i % 3) * 28;
     const vx = Math.cos(launchAngle) * launchSpeed;
     const vy = Math.sin(launchAngle) * launchSpeed;
-    const ox = cx + ratio * 20;
-    const oy = sy + Math.abs(ratio) * 8;
+    const ox = cx + ratio * 18;
+    const oy = sy + Math.abs(ratio) * 7;
     const isAltColor = i % 2 === 0;
 
     game.projectiles.push(
-      new PlayerProjectile(ox - 7, oy - 7, vx, vy, 'dragon_homing', dmg, {
-        w: 14,
-        h: 14,
+      new PlayerProjectile(ox - 5, oy - 5, vx, vy, 'dragon_homing', dmg, {
+        w: 10,
+        h: 10,
         life: 2.1,
         color: isAltColor ? '#e040fb' : '#76ff03',
         bossDamageMult: bossMult,
         homingDelay: 0.06 + Math.abs(ratio) * 0.07,
         homingTurnRate: 13.5,
-        homingMaxSpeed: 440,
+        homingMaxSpeed: 445,
         clearsEnemyProjectiles: false,
       })
     );

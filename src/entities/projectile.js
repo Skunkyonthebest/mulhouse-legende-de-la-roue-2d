@@ -696,26 +696,26 @@ export class PlayerProjectile {
       ctx.fill();
       ctx.restore();
     } else if (this.type === 'dragon_fireball') {
-      // Méga Boule de Feu solaire démesurée (30 -> 44 px de diamètre !)
-      const r = Math.max(13, Math.round(this.w * 0.5));
-      this._renderLuminousTrail(ctx, '#ff7043', Math.round(r * 1.15));
-      const pulse = Math.sin(this.phase * 1.7) * 2.2;
+      // Méga Boule de Feu solaire affinée et nerveuse (18 -> 28 px)
+      const r = Math.max(8, Math.round(this.w * 0.5));
+      this._renderLuminousTrail(ctx, '#ff7043', Math.round(r * 0.72));
+      const pulse = Math.sin(this.phase * 1.7) * 1.4;
       ctx.save();
-      // Couronne externe sombre/rouge pour un contraste explosif sur les vitraux
-      ctx.fillStyle = 'rgba(183, 28, 28, 0.55)';
+      // Couronne externe sombre/rouge compacte
+      ctx.fillStyle = 'rgba(183, 28, 28, 0.52)';
       ctx.beginPath();
-      ctx.arc(cx, cy, r + 5 + pulse * 0.6, 0, Math.PI * 2);
+      ctx.arc(cx, cy, r + 3 + pulse * 0.5, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.globalCompositeOperation = 'lighter';
-      // Sillage de flammes crépitantes vers l'arrière
+      // Queue cométaire effilée vers l'arrière
       ctx.fillStyle = 'rgba(255, 87, 34, 0.72)';
       ctx.beginPath();
       ctx.ellipse(
-        cx - Math.cos(angle) * (r * 0.55),
-        cy - Math.sin(angle) * (r * 0.55),
-        r * 0.85,
-        r * 1.28 + pulse,
+        cx - Math.cos(angle) * (r * 0.65),
+        cy - Math.sin(angle) * (r * 0.65),
+        r * 0.62,
+        r * 1.18 + pulse,
         angle + Math.PI / 2,
         0,
         Math.PI * 2
@@ -725,34 +725,34 @@ export class PlayerProjectile {
       // Sphère solaire orange flamboyante
       ctx.fillStyle = '#ff5722';
       ctx.beginPath();
-      ctx.arc(cx, cy, r + pulse * 0.5, 0, Math.PI * 2);
+      ctx.arc(cx, cy, r + pulse * 0.4, 0, Math.PI * 2);
       ctx.fill();
 
-      // Langues solaires tournantes autour de la boule
+      // Langues solaires tournantes plus fines
       ctx.fillStyle = '#ffab00';
       for (let k = 0; k < 4; k++) {
         const a = this.phase * 0.55 + (k * Math.PI) / 2;
-        const fx = cx + Math.cos(a) * (r * 0.62);
-        const fy = cy + Math.sin(a) * (r * 0.62);
+        const fx = cx + Math.cos(a) * (r * 0.56);
+        const fy = cy + Math.sin(a) * (r * 0.56);
         ctx.beginPath();
-        ctx.arc(fx, fy, Math.max(4, Math.round(r * 0.36)), 0, Math.PI * 2);
+        ctx.arc(fx, fy, Math.max(2.5, Math.round(r * 0.28)), 0, Math.PI * 2);
         ctx.fill();
       }
 
       // Anneau doré incandescent
       ctx.fillStyle = '#ffea00';
       ctx.beginPath();
-      ctx.arc(cx, cy, Math.round(r * 0.68), 0, Math.PI * 2);
+      ctx.arc(cx, cy, Math.round(r * 0.64), 0, Math.PI * 2);
       ctx.fill();
 
       // Noyau blanc brûlant
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(cx + Math.cos(angle) * 2, cy + Math.sin(angle) * 2, Math.round(r * 0.4), 0, Math.PI * 2);
+      ctx.arc(cx + Math.cos(angle) * 1.5, cy + Math.sin(angle) * 1.5, Math.round(r * 0.38), 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     } else if (this.type === 'dragon_homing') {
-      // Essaim Tête Chercheuse plasma façon Macross (longue traînée courbe néon + ogive brillante)
+      // Essaim Tête Chercheuse plasma effilé façon Macross (ruban néon fin + flèche acérée)
       const col = this.color || '#e040fb';
       const altCol = col === '#76ff03' ? '#e040fb' : '#76ff03';
       if (this.trail.length >= 2) {
@@ -761,17 +761,17 @@ export class PlayerProjectile {
         ctx.lineCap = 'round';
         for (let i = 1; i < this.trail.length; i++) {
           const ratio = i / this.trail.length;
-          ctx.globalAlpha = ratio * 0.72;
+          ctx.globalAlpha = ratio * 0.7;
           ctx.strokeStyle = i % 2 === 0 ? col : altCol;
-          ctx.lineWidth = Math.max(1.5, 6.5 * ratio);
+          ctx.lineWidth = Math.max(1, 3.6 * ratio);
           ctx.beginPath();
           ctx.moveTo(Math.round(this.trail[i - 1].x), Math.round(this.trail[i - 1].y));
           ctx.lineTo(Math.round(this.trail[i].x), Math.round(this.trail[i].y));
           ctx.stroke();
-          // Fil blanc central de la traînée
-          ctx.globalAlpha = ratio * 0.85;
+          // Fil blanc central fin
+          ctx.globalAlpha = ratio * 0.88;
           ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = Math.max(1, 2.2 * ratio);
+          ctx.lineWidth = Math.max(0.8, 1.35 * ratio);
           ctx.stroke();
         }
         ctx.restore();
@@ -781,28 +781,28 @@ export class PlayerProjectile {
       ctx.translate(cx, cy);
       ctx.rotate(angle);
       ctx.globalCompositeOperation = 'lighter';
-      // Halo néon de verrouillage
+      // Halo néon fin de verrouillage
       ctx.fillStyle = col;
-      ctx.globalAlpha = 0.55;
+      ctx.globalAlpha = 0.5;
       ctx.beginPath();
-      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
       ctx.fill();
-      // Ogive flèche plasma démesurée
+      // Ogive flèche plasma effilée
       ctx.globalAlpha = 1;
       ctx.fillStyle = col;
       ctx.beginPath();
-      ctx.moveTo(9, 0);
-      ctx.lineTo(-5, -5.5);
-      ctx.lineTo(-2, 0);
-      ctx.lineTo(-5, 5.5);
+      ctx.moveTo(7.5, 0);
+      ctx.lineTo(-4, -3.5);
+      ctx.lineTo(-1.5, 0);
+      ctx.lineTo(-4, 3.5);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.moveTo(7, 0);
-      ctx.lineTo(-2, -2.8);
-      ctx.lineTo(-1, 0);
-      ctx.lineTo(-2, 2.8);
+      ctx.moveTo(6, 0);
+      ctx.lineTo(-2, -1.8);
+      ctx.lineTo(-0.8, 0);
+      ctx.lineTo(-2, 1.8);
       ctx.closePath();
       ctx.fill();
       ctx.restore();

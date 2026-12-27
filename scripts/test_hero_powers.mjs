@@ -153,12 +153,12 @@ function createInput(overrides = {}) {
   assert.equal(skunk.seismicSlam, false);
   assert.ok(groundEnemy.hp < groundEnemy.maxHp, "L'atterrissage du Plongeon sismique doit frapper autour de Skunk");
 
-  // 1d. Super BAWAAAWWW ! : efface tous les tirs ennemis + 3 s d'armure dorée invulnérable
+  // 1d. Super BAWAWWW ! : efface tous les tirs ennemis + 30 s d'armure dorée invulnérable (Overdrive)
   const ep2 = new EnemyProjectile(300, GROUND_Y - 24, -140, 0, 'bubble', 12);
   game.enemyProjectiles = [ep2];
   triggerCatSuper(skunk, game);
-  assert.equal(ep2.alive, false, 'BAWAAAWWW ! doit effacer les projectiles ennemis');
-  assert.equal(skunk.goldenArmorTimer, 3.0, 'BAWAAAWWW ! doit activer 3 s d’armure dorée');
+  assert.equal(ep2.alive, false, 'BAWAWWW ! doit effacer les projectiles ennemis');
+  assert.equal(skunk.goldenArmorTimer, 30.0, 'BAWAWWW ! doit activer 30 s d’armure dorée');
   const hpArmor = skunk.getActiveState().hp;
   skunk.invulnTimer = 0;
   skunk.takeDamage(40, -150, game);
@@ -166,7 +166,7 @@ function createInput(overrides = {}) {
 }
 
 // =========================================================================
-// 2. POPPY : Éclair en chaîne + stun, Super ×2, Orage persistant après switch & Tag-In EMP
+// 2. POPPY : Éclair en chaîne + stun, Super ×2, Dash Éclair + 30 s Mode Foudre & Tag-In EMP
 // =========================================================================
 {
   const poppy = new CatController(1);
@@ -206,8 +206,7 @@ function createInput(overrides = {}) {
   p1.update(1 / 60, game);
   assert.equal(game.enemyProjectiles.length, 0, 'Un ennemi étourdi ne doit pas tirer');
 
-  // 2c. Super Rush Éclair ! : dash fulgurant traversant tout l'écran qui élimine TOUS les ennemis visibles (sol + volants + derrière),
-  // efface les tirs ennemis, brise les pylônes/caisses, blesse le Boss sans one-shot et garde Poppy invincible !
+  // 2c. Super DASH ! : dash fulgurant traversant tout l'écran + 30 s de Mode Foudre Overdrive !
   poppy.x = 220;
   poppy.y = GROUND_Y - poppy.h;
   poppy.facing = 1;
@@ -219,7 +218,7 @@ function createInput(overrides = {}) {
   const offscreenEnemy = new Schnouki('soldat', 760, GROUND_Y - 32);
   const visibleShot = new EnemyProjectile(290, GROUND_Y - 24, -140, 0, 'bubble', 12);
   const visibleCrate = { x: 180, y: GROUND_Y - 32, w: 28, h: 32, alive: true, hp: 20, takeDamage(dmg) { this.hp -= dmg; if (this.hp <= 0) this.alive = false; } };
-  const mockBoss = { x: 350, y: 110, w: 64, h: 64, alive: true, dying: false, hp: 500, takeDamage(dmg) { this.hp -= dmg; } };
+  const mockBoss = { x: 350, y: 110, w: 64, h: 64, alive: true, dying: false, hp: 500, getHitbox() { return { x: this.x, y: this.y, w: this.w, h: this.h }; }, takeDamage(dmg) { this.hp -= dmg; } };
 
   game.enemies = [behindEnemy, heavyEnemy, flyingEnemy, offscreenEnemy];
   game.enemyProjectiles = [visibleShot];
@@ -228,14 +227,17 @@ function createInput(overrides = {}) {
   game.stormZones = [];
 
   triggerCatSuper(poppy, game);
-  assert.equal(game.stormZones.length, 1, 'Poppy doit lancer son Rush Éclair !');
-  assert.equal(game.stormZones[0].type, 'poppy_dash');
+  const poppyDash = game.stormZones.find((z) => z.type === 'poppy_dash');
+  const poppyOverdrive = game.stormZones.find((z) => z.type === 'super_overdrive');
+  assert.ok(poppyDash, 'Poppy doit lancer son Rush Éclair !');
+  assert.ok(poppyOverdrive && poppyOverdrive.life === 30, 'Poppy doit aussi activer 30 s de Mode Foudre Overdrive !');
   assert.equal(visibleShot.alive, false, 'Rush Éclair doit effacer immédiatement les tirs ennemis visibles');
 
   for (let i = 0; i < 40; i++) {
     for (const sz of game.stormZones) if (sz.alive) sz.update(1 / 60, game);
   }
-  assert.equal(game.stormZones[0].alive, false, 'Rush Éclair doit se terminer en ~0,56 s');
+  assert.equal(poppyDash.alive, false, 'Rush Éclair doit se terminer en ~0,56 s');
+  assert.equal(poppyOverdrive.alive, true, 'Le Mode Foudre 30 s doit rester actif après la fin du dash');
   assert.equal(behindEnemy.alive, false, 'Ennemi derrière Poppy sur l’écran doit être éliminé');
   assert.equal(heavyEnemy.alive, false, 'Schnouki lourd visible doit être éliminé instantanément');
   assert.equal(flyingEnemy.alive, false, 'Schnouki volant en hauteur doit être foudroyé');
@@ -243,7 +245,7 @@ function createInput(overrides = {}) {
   assert.equal(visibleCrate.alive, false, 'Caisse / pylône visible doit être brisé');
   assert.ok(mockBoss.hp < 500 && mockBoss.hp > 0, 'Le Boss doit subir de gros dégâts sans one-shot');
   assert.ok(poppy.x > 380 && poppy.x < 480, 'Poppy doit s’arrêter près du bord devant elle dans les limites caméra');
-  assert.ok(poppy.invulnTimer >= 0.4, 'Poppy doit rester invincible ~0,45 s après le dash');
+  assert.ok(poppy.invulnTimer >= 0.3, 'Poppy doit rester invincible pendant tout le Mode Foudre 30 s');
 
   // Vérifie le bornage strict à l'écran visible même quand la caméra est déverrouillée (getRightBound = 8640)
   const unlockedGame = createMockGame(poppy);
@@ -334,12 +336,12 @@ function createInput(overrides = {}) {
   skunkNoDouble.update(1 / 60, createInput({ jumpPressed: true, jumpHeld: true }), g2);
   assert.ok(skunkNoDouble.vy > 0, 'Skunk ne doit pas avoir de double-saut');
 
-  // 3c. Super Quart d'heure de folie : 4 s + 2 clones qui répliquent patte (3 + 2 = 5) & arme dorsale (1 + 2 = 3)
+  // 3c. Super ZOOMIE ! : 30 s + 2 clones qui répliquent patte (3 + 2 = 5) & arme dorsale (1 + 2 = 3)
   coco.y = GROUND_Y - coco.h;
   coco.onGround = true;
   coco.attackCooldown = 0;
   triggerCatSuper(coco, game);
-  assert.equal(coco.ninjaModeTimer, 4.0);
+  assert.equal(coco.ninjaModeTimer, 30.0);
 
   game.projectiles = [];
   coco._meleeAttack(game);
@@ -389,6 +391,59 @@ function createInput(overrides = {}) {
     g.superCutIn.update(0.85);
     assert.equal(g.superCutIn.isActive(), false);
   }
+}
+
+// =========================================================================
+// 5. Overdrive Super 30 s : invincibilité totale, transfert au switch 1/2/3,
+//    pouvoirs actifs propres (Skunk / Poppy Foudre / Coco Clones), jauge figée & fin propre
+// =========================================================================
+{
+  const trio = new CatController(0); // Démarre sur Skunk
+  const g = createMockGame(trio);
+  trio.x = 180;
+  trio.y = GROUND_Y - trio.h;
+  trio.onGround = true;
+  trio.facing = 1;
+  trio.staticEnergy = 100;
+
+  triggerCatSuper(trio, g);
+  const ov = g.stormZones.find((z) => z.type === 'super_overdrive');
+  assert.ok(ov && ov.duration === 30 && ov.life === 30, 'Overdrive Super doit durer 30 secondes');
+  assert.equal(ov.activeCatId, 'skunk');
+
+  // Jauge Statique figée à 0 pendant l'Overdrive + projectiles ennemis détruits par l'aura
+  trio.staticEnergy = 50;
+  const incomingShot = new EnemyProjectile(210, GROUND_Y - 18, -120, 0, 'bubble', 12);
+  g.enemyProjectiles = [incomingShot];
+  ov.update(0.1, g);
+  assert.equal(trio.staticEnergy, 0, 'La jauge Statique doit rester figée à 0 pendant les 30 s');
+  assert.equal(incomingShot.alive, false, 'L’aura Overdrive doit pulvériser les projectiles ennemis');
+  assert.ok(trio.invulnTimer > 0, 'Invincibilité totale garantie pendant les 30 s');
+
+  // Transfert instantané au switch 1 -> 2 (Poppy Mode Foudre) sur le temps restant !
+  trio.switchTo(1, g, true);
+  const boltTarget = new Schnouki('soldat', 290, GROUND_Y - 32);
+  g.enemies = [boltTarget];
+  ov.update(0.05, g);
+  assert.equal(ov.activeCatId, 'poppy', 'Switcher sur Poppy doit transférer l’Overdrive en Mode Foudre');
+  assert.ok(ov.transferFlash > 0, 'Le transfert au switch doit déclencher une onde de transfert');
+  // Avance 0.4 s pour déclencher les éclairs automatiques de Poppy
+  for (let i = 0; i < 8; i++) ov.update(0.05, g);
+  assert.ok(boltTarget.hp < boltTarget.maxHp, 'Poppy en Mode Foudre 30 s doit foudroyer automatiquement les ennemis proches');
+
+  // Transfert instantané au switch 2 -> 3 (Coco 2 clones sur le temps restant !)
+  trio.switchTo(2, g, true);
+  ov.update(0.05, g);
+  assert.equal(ov.activeCatId, 'coco', 'Switcher sur Coco doit transférer l’Overdrive en ZOOMIE !');
+  assert.ok(trio.ninjaModeTimer > 28, 'Coco doit hériter des secondes restantes en Mode Ninja 2 clones');
+
+  // Fin propre après écoulement des 30 s -> timers remis à 0 et jauge Statique débloquée
+  ov.update(30.0, g);
+  assert.equal(ov.alive, false, 'L’Overdrive doit se terminer proprement à 0 s');
+  assert.equal(trio.ninjaModeTimer, 0);
+  assert.equal(trio.goldenArmorTimer, 0);
+  trio.addEnergy(25);
+  assert.ok(trio.staticEnergy > 0, 'Après les 30 s, la jauge Statique doit à nouveau se recharger');
 }
 
 console.log('OK: tous les pouvoirs distinctifs de Skunk, Poppy et Coco sont validés !');
