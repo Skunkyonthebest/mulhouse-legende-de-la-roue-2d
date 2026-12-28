@@ -652,6 +652,7 @@ class MulhouseGame {
       });
     } else if (
       dbg === 'sainte-odile' ||
+      dbg === 'intro-odile' ||
       dbg === 'escalade' ||
       dbg === 'pompe' ||
       dbg === 'sanctuaire'
@@ -664,6 +665,7 @@ class MulhouseGame {
         tab: defaultTab,
         demoSeed: params.get('seed') === 'demo',
         cliffAscent: dbg === 'escalade',
+        skipIntro: params.get('skipIntro') === '1',
       });
     }
   }

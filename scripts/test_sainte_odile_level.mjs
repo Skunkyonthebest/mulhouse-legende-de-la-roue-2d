@@ -19,10 +19,13 @@ for (const file of [
   'src/levels/legends/sainte-odile/sainteOdileStage.js',
   'src/levels/legends/sainte-odile/hydroDrillBoss.js',
   'src/levels/legends/sainte-odile/cliffAscentPhase.js',
+  'src/levels/legends/sainte-odile/sainteOdileIntro.js',
 ]) {
   assert.equal(fs.readFileSync(file, 'utf8').includes('MSO'), false, `MSO interdit dans ${file}`);
 }
 for (const png of [
+  'public/assets/sprites/sainte-odile/intro-01-panorama-mont.png',
+  'public/assets/sprites/sainte-odile/intro-02-schnoukis-sabotage.png',
   'public/assets/sprites/sainte-odile/climb-01-pied-falaise.png',
   'public/assets/sprites/sainte-odile/climb-02-paroi-gres.png',
   'public/assets/sprites/sainte-odile/climb-03-crete-arche.png',
@@ -79,7 +82,7 @@ function createMockGame() {
   };
 }
 
-// 2. Entrée Tableau 01 + 20 tableaux 9 600 px + parois d'escalade Coco
+// 2. Entrée Tableau 01 + cinématique d'intro 6 écrans + 20 tableaux 9 600 px
 const game = createMockGame();
 const stage = new SainteOdileStage();
 stage.enter(game, { tab: 1, demoSeed: true });
@@ -88,6 +91,23 @@ assert.equal(game.level.width, 9600);
 assert.equal(stage.scenes.length, 20);
 assert.ok(stage.climbWalls.length >= 2, 'Doit contenir les parois d’escalade Coco (Tabs 04, 15)');
 assert.equal(stage.sourceGauge, 0);
+assert.equal(stage.intro.active, true, 'La cinématique d’intro 6 écrans doit se lancer sur Tab 01');
+assert.equal(stage.intro.slideIndex, 0);
+
+// Parcours les 6 écrans d'intro jusqu'à la prise en main sur Tab 01
+for (let s = 0; s < 6; s++) {
+  assert.equal(stage.intro.slideIndex, s);
+  stage.intro.revealedChars = 999; // Texte affiché complet
+  game.input.justPressed.add('Enter');
+  stage.update(0.016, game);
+  game.input.endFrame();
+}
+for (let f = 0; f < 30 && stage.intro.active; f++) {
+  stage.update(0.02, game);
+  game.input.endFrame();
+}
+assert.equal(stage.intro.active, false, 'La fin du 6e écran doit rendre la main sur Tab 01');
+assert.equal(stage.intro.completed, true);
 
 // Exécute quelques frames réelles sur Tab 01
 for (let f = 0; f < 5; f++) {

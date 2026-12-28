@@ -14,6 +14,7 @@ import { MastermindArcheModal, drawArchGlyphIcon } from './mastermindArche.js';
 import { PipeDreamSourceModal } from './pipeDreamSource.js';
 import { MachineExtractionSchnouki } from './hydroDrillBoss.js';
 import { CliffAscentPhase } from './cliffAscentPhase.js';
+import { SainteOdileIntroSequence } from './sainteOdileIntro.js';
 
 export const SAINTE_ODILE_STAGE = 'SAINTE_ODILE_STAGE';
 
@@ -41,7 +42,8 @@ export class SainteOdileStage {
       rows: scene12?.puzzle?.rows || 4,
     });
 
-    // Phase d'ascension verticale dédiée (3 écrans peints empilés) entre Tab 07 et Tab 08 (L'Arche)
+    // Cinématique d'introduction illustrée (6 écrans) + Phase d'ascension verticale 3 écrans
+    this.intro = new SainteOdileIntroSequence();
     this.cliffAscent = new CliffAscentPhase();
     this.cliffAscentCompleted = false;
     this._savedWorldState = null;
@@ -257,7 +259,7 @@ export class SainteOdileStage {
     return { enemies, destructibles, collectibles };
   }
 
-  enter(game, { tab = 1, demoSeed = false, cliffAscent = false } = {}) {
+  enter(game, { tab = 1, demoSeed = false, cliffAscent = false, skipIntro = false } = {}) {
     this._preloadAllTableaux();
     this.active = true;
     this.animTime = 0;
@@ -286,6 +288,8 @@ export class SainteOdileStage {
     this.flashTimer = 0;
     this.goArrowTimer = 2.4;
     this.cocoSwitchCooldown = 0;
+    this.intro.active = false;
+    this.intro.completed = false;
     this.cliffAscent.active = false;
     this.cliffAscent.completed = false;
     this.cliffAscentCompleted = false;
@@ -352,6 +356,8 @@ export class SainteOdileStage {
     const targetTab = Math.max(1, Math.min(totalTabs, Number(tab) || 1));
     if (targetTab > 1) {
       this.warpToTableau(targetTab, game);
+    } else if (!skipIntro) {
+      this.intro.start();
     }
   }
 
@@ -418,6 +424,7 @@ export class SainteOdileStage {
 
   exit() {
     this.active = false;
+    this.intro.active = false;
     this.cliffAscent.active = false;
     this.mastermind.close(false);
     this.pipeDream.close(false);
@@ -428,7 +435,7 @@ export class SainteOdileStage {
   }
 
   isAnyModalOpen() {
-    return this.active && (this.mastermind.isOpen() || this.pipeDream.isOpen());
+    return this.active && (this.intro.active || this.mastermind.isOpen() || this.pipeDream.isOpen());
   }
 
   showToast(text, duration = 3.5) {
@@ -445,6 +452,7 @@ export class SainteOdileStage {
    */
   warpToTableau(tabOrder, game) {
     if (!this.active) return null;
+    this.intro.active = false;
     if (this.cliffAscent.active) {
       this.cliffAscent.active = false;
       if (this._savedWorldState) {
@@ -779,6 +787,7 @@ export class SainteOdileStage {
 
   handleClick(ux, uy, game) {
     if (!this.active) return false;
+    if (this.intro.active) return this.intro.handleClick(ux, uy, game.audio);
     if (this.mastermind.isOpen()) return this.mastermind.handleClick(ux, uy, game.audio);
     if (this.pipeDream.isOpen()) return this.pipeDream.handleClick(ux, uy, game.audio);
 
@@ -813,6 +822,17 @@ export class SainteOdileStage {
   update(dt, game) {
     if (!this.active) return;
     this.animTime += dt;
+
+    // 0. Cinématique d'introduction illustrée (6 écrans) avant la prise en main sur Tab 01
+    if (this.intro.active) {
+      const done = this.intro.update(dt, game.input, game.audio);
+      game.touchUI?.updateVisualState?.('paused', game.player);
+      if (done) {
+        this.goArrowTimer = 2.6;
+        this.showToast('EN ROUTE ! OUVRE L’ARCHE, RÉTABLIS LA SOURCE & DÉTRUIS LA MACHINE ->', 4.2);
+      }
+      return;
+    }
 
     if (this.cocoSwitchCooldown > 0) this.cocoSwitchCooldown = Math.max(0, this.cocoSwitchCooldown - dt);
     if (this.flashTimer > 0) this.flashTimer = Math.max(0, this.flashTimer - dt);
@@ -1053,6 +1073,17 @@ export class SainteOdileStage {
   }
 
   render(ctx, game) {
+    // 0. Cinématique d'introduction illustrée (6 écrans) en 480x270 pixel-perfect
+    if (this.intro.active) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      game._renderUiScaled((c) => {
+        this.intro.render(c, game);
+      });
+      ctx.restore();
+      return;
+    }
+
     // Phase dédiée d'ascension verticale (3 écrans peints 480x810 vers l'Arche)
     if (this.cliffAscent.active) {
       this.cliffAscent.render(ctx, game, this);
