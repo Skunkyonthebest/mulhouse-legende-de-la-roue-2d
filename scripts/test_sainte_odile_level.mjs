@@ -20,6 +20,7 @@ for (const file of [
   'src/levels/legends/sainte-odile/hydroDrillBoss.js',
   'src/levels/legends/sainte-odile/cliffAscentPhase.js',
   'src/levels/legends/sainte-odile/sainteOdileIntro.js',
+  'src/levels/legends/sainte-odile/sceneFluidity.js',
 ]) {
   assert.equal(fs.readFileSync(file, 'utf8').includes('MSO'), false, `MSO interdit dans ${file}`);
 }
@@ -266,4 +267,38 @@ for (let i = 0; i < 90 && stage.finalePhase !== 'chapter_complete'; i++) {
 assert.equal(stage.finalePhase, 'chapter_complete');
 assert.ok(game.unlocked.includes('source-sainte-odile'));
 
-console.log('✓ Niveau complet Mont Sainte-Odile (20 tableaux + falaise 3 écrans, Sas, Source libérée, Boss Machine d’Extraction + Bob, Délivrance d’Odile & Envol Bob) validé !');
+// 8. Fluidité & zones bornées : zéro débordement entre ambiances opposées + fondus inter-zones
+stage.warpToTableau(8, game);
+stage.archUnlocked = true;
+stage.triggeredPoeStops.add('poe_mur_paien');
+assert.equal(stage.currentZone.id, 'zone_arche');
+game.player.x = 3810;
+stage.update(0.016, game);
+assert.equal(stage.zoneTransition.active, true, 'Sortir de l’Arche déverrouillée doit déclencher un fondu doux vers le Sas');
+assert.equal(game.camera.x, 3360, 'La caméra sur Tab 08 ne doit jamais déborder sur le Sas avant le fondu');
+for (let i = 0; i < 40 && stage.zoneTransition.active; i++) stage.update(0.02, game);
+assert.equal(stage.currentZone.id, 'zone_sas', 'Le fondu de l’Arche doit basculer proprement dans la zone du Sas (Tab 09)');
+assert.equal(stage.sasOpened, true);
+
+// Passage Tab 09 (Sas) -> Tab 10 (Sentier escarpé) par fondu doux
+game.player.x = 4290;
+stage.update(0.016, game);
+assert.equal(stage.zoneTransition.active, true, 'Sortir du Sas doit déclencher un fondu doux vers le Sentier (Tab 10)');
+for (let i = 0; i < 40 && stage.zoneTransition.active; i++) stage.update(0.02, game);
+assert.equal(stage.currentZone.id, 'zone_source');
+
+// Passage Tab 13 (Source libérée, jour) -> Tab 14 (Salle de la Pompe, crépuscule) : zéro débordement avant fondu
+stage.warpToTableau(13, game);
+stage.sourceRestored = true;
+assert.equal(stage.currentZone.id, 'zone_source');
+game.player.x = 6100;
+for (let i = 0; i < 10; i++) stage.update(0.02, game);
+assert.ok(game.camera.x <= 5760, 'La caméra sur Tab 13 ne doit jamais laisser apparaître la Salle de la Pompe crépusculaire');
+game.player.x = 6212;
+stage.update(0.016, game);
+assert.equal(stage.zoneTransition.active, true, 'Sortir de Tab 13 doit déclencher le fondu crépusculaire vers la Pompe');
+for (let i = 0; i < 45 && stage.zoneTransition.active; i++) stage.update(0.02, game);
+assert.equal(stage.currentZone.id, 'zone_pompe');
+assert.equal(stage.bossSpawned, true);
+
+console.log('✓ Niveau complet Mont Sainte-Odile (20 tableaux + falaise 3 écrans, fluidité 7 zones bornées & fondus doux, Boss + Bob & épilogue) validé !');

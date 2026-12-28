@@ -10,6 +10,9 @@ import { Schnouki } from '../../../entities/schnouki.js';
 import { Collectible } from '../../../entities/collectible.js';
 
 let cachedBossSprite = null;
+export function preloadBossSprite() {
+  return getBossSprite();
+}
 function getBossSprite() {
   if (typeof Image === 'undefined') return null;
   if (!cachedBossSprite) {

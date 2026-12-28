@@ -5,6 +5,10 @@
 import { VIEW_W, VIEW_H } from '../../../core/camera2d.js';
 import { Schnouki } from '../../../entities/schnouki.js';
 import { Collectible } from '../../../entities/collectible.js';
+import {
+  SainteOdileFluidityRenderer,
+  ZoneTransitionController,
+} from './sceneFluidity.js';
 
 export const CLIMB_W = 480;
 export const CLIMB_H = 810; // 3 x 270 px
@@ -58,6 +62,7 @@ export class CliffAscentPhase {
     this.completed = false;
     this.animTime = 0;
     this.camY = CLIMB_H - VIEW_H; // Démarre en bas (540)
+    this.camLookAheadY = 0;
     this.fadeTimer = 0;
     this.exitTransition = 0;
     this.summitReached = false;
@@ -65,6 +70,8 @@ export class CliffAscentPhase {
 
     this.images = new Map();
     this._imagesRequested = false;
+    this.fluidity = new SainteOdileFluidityRenderer();
+    this.entryTransition = new ZoneTransitionController();
 
     this.enemies = [];
     this.collectibles = [];
@@ -109,16 +116,21 @@ export class CliffAscentPhase {
     };
   }
 
-  enter(game, stage) {
+  enter(game, stage, { prevImage = null } = {}) {
     this._ensureImagesLoaded();
     this.active = true;
     this.completed = false;
     this.animTime = 0;
-    this.fadeTimer = 0.45;
+    this.fadeTimer = prevImage ? 0 : 0.45;
     this.exitTransition = 0;
     this.summitReached = false;
     this.volantActivated = false;
     this.camY = CLIMB_H - VIEW_H;
+    this.camLookAheadY = 0;
+    this.entryTransition.reset();
+    if (prevImage) {
+      this.entryTransition.startCrossfade('forest_mist', prevImage, 0.58);
+    }
 
     game.level = this.buildLevel();
     game.enemies = [];
@@ -181,6 +193,7 @@ export class CliffAscentPhase {
     if (!this.active) return false;
     this.animTime += dt;
     if (this.fadeTimer > 0) this.fadeTimer = Math.max(0, this.fadeTimer - dt);
+    if (this.entryTransition.active) this.entryTransition.update(dt);
 
     // Transition dorée finale vers Tab 08 (Arche du Mur païen)
     if (this.exitTransition > 0) {
@@ -282,9 +295,11 @@ export class CliffAscentPhase {
       game.particles?.spawnShockwave?.(462, CLIMB_SUMMIT_Y - 22, '#fff59d', 64);
     }
 
-    // Suivi caméra vertical fluide sur les 3 écrans (540 -> 0)
-    const desiredCamY = Math.max(0, Math.min(CLIMB_H - VIEW_H, p.y - 126));
-    this.camY += (desiredCamY - this.camY) * Math.min(1, dt * 7.5);
+    // Suivi caméra vertical amorti (exponentiel + léger look-ahead selon la montée/descente)
+    const targetLookY = Math.max(-16, Math.min(14, p.vy * 0.055));
+    this.camLookAheadY += (targetLookY - this.camLookAheadY) * (1 - Math.exp(-5.5 * dt));
+    const desiredCamY = Math.max(0, Math.min(CLIMB_H - VIEW_H, p.y - 126 + this.camLookAheadY));
+    this.camY += (desiredCamY - this.camY) * (1 - Math.exp(-7.2 * dt));
     game.camera.x = 0;
     game.camera.y = this.camY;
 
@@ -316,16 +331,8 @@ export class CliffAscentPhase {
       }
     }
 
-    // Voiles de brume alpine très légers aux 2 raccords verticaux (y=270 & y=540) pour un scroll sans couture
-    for (const seamY of [270, 540]) {
-      if (seamY < this.camY - 24 || seamY > this.camY + VIEW_H + 24) continue;
-      const g = ctx.createLinearGradient(0, seamY - 18, 0, seamY + 18);
-      g.addColorStop(0, 'rgba(218, 232, 224, 0)');
-      g.addColorStop(0.5, 'rgba(218, 232, 224, 0.42)');
-      g.addColorStop(1, 'rgba(218, 232, 224, 0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, seamY - 18, CLIMB_W, 36);
-    }
+    // Raccords verticaux tramés 16-bit (48 px) + brume alpine animée aux coutures y=270 & y=540
+    this.fluidity.renderVerticalSeamBridges(ctx, this.images, this.camY, this.animTime);
 
     // Minuscules éclats scintillants discrets (2-3 px) le long des faces rocheuses de wall-jump
     for (const s of this.glintSeeds) {
@@ -384,12 +391,15 @@ export class CliffAscentPhase {
 
     ctx.restore();
 
-    // 2. HUD 480x270 (compact, sans coupure)
+    // 2. HUD 480x270 (compact, sans coupure) + fondu d'entrée enchaîné depuis Tab 07
     game._renderUiScaled((c) => {
       this._renderHud(c, game, stage);
+      if (this.entryTransition.active) {
+        this.entryTransition.render(c);
+      }
     });
 
-    // Fondu d'entrée / sortie dorée vers l'Arche
+    // Fondu d'entrée secours / sortie dorée vers l'Arche
     if (this.fadeTimer > 0) {
       const a = Math.min(1, this.fadeTimer / 0.45);
       ctx.fillStyle = `rgba(14, 18, 22, ${a.toFixed(2)})`;

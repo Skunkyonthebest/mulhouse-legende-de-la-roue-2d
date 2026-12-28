@@ -12,9 +12,16 @@ import { POE_PATRIMOINE_MODAL } from '../../../ui/poePatrimoineModal.js';
 import manifest from './manifest.json' with { type: 'json' };
 import { MastermindArcheModal, drawArchGlyphIcon } from './mastermindArche.js';
 import { PipeDreamSourceModal } from './pipeDreamSource.js';
-import { MachineExtractionSchnouki } from './hydroDrillBoss.js';
+import { MachineExtractionSchnouki, preloadBossSprite } from './hydroDrillBoss.js';
 import { CliffAscentPhase } from './cliffAscentPhase.js';
 import { SainteOdileIntroSequence } from './sainteOdileIntro.js';
+import {
+  SainteOdileFluidityRenderer,
+  ZoneTransitionController,
+  getZoneForOrder,
+  getZoneForX,
+  clampCameraToZone,
+} from './sceneFluidity.js';
 
 export const SAINTE_ODILE_STAGE = 'SAINTE_ODILE_STAGE';
 
@@ -47,6 +54,12 @@ export class SainteOdileStage {
     this.cliffAscent = new CliffAscentPhase();
     this.cliffAscentCompleted = false;
     this._savedWorldState = null;
+
+    // Fluidité visuelle : bandes tramées 16-bit, parallaxe d'avant-plan, 7 zones bornées & fondus doux
+    this.fluidity = new SainteOdileFluidityRenderer();
+    this.zoneTransition = new ZoneTransitionController();
+    this.currentZone = getZoneForOrder(1);
+    this.camLookAhead = 0;
 
     this.active = false;
     this.animTime = 0;
@@ -106,6 +119,7 @@ export class SainteOdileStage {
 
   _preloadAllTableaux() {
     if (typeof Image === 'undefined') return;
+    preloadBossSprite();
     for (const sc of this.scenes) {
       if (this.images.has(sc.id)) continue;
       const img = new Image();
@@ -294,6 +308,9 @@ export class SainteOdileStage {
     this.cliffAscent.completed = false;
     this.cliffAscentCompleted = false;
     this._savedWorldState = null;
+    this.zoneTransition.reset();
+    this.currentZone = getZoneForOrder(1);
+    this.camLookAhead = 0;
 
     this.mastermind.resetPuzzle(
       this.demoSeed ? { secret: ['feuille', 'eau', 'pierre', 'soleil'] } : {}
@@ -370,7 +387,9 @@ export class SainteOdileStage {
       collectibles: game.collectibles,
     };
     this.activeArena = null;
-    this.cliffAscent.enter(game, this);
+    this.zoneTransition.reset();
+    const prevImg = this.images.get('07-steles-gravees') || null;
+    this.cliffAscent.enter(game, this, { prevImage: prevImg });
     return true;
   }
 
@@ -395,6 +414,8 @@ export class SainteOdileStage {
       }
     }
     this.activeArena = null;
+    this.currentZone = getZoneForOrder(8);
+    this.camLookAhead = 0;
 
     const groundY = game.level.groundY;
     game.player.x = 3424;
@@ -410,22 +431,54 @@ export class SainteOdileStage {
       game.camera.reset(game.level.width);
     }
     game.camera.unlock();
-    game.camera.minX = 3360;
-    game.camera.x = 3360;
+    game.camera.minX = this.currentZone.minX;
+    game.camera.x = this.currentZone.minX;
     game.camera.y = 0;
     game.camera.zoom = game.isMobileView ? 1.2 : 1.0;
     game.camera.targetZoom = game.camera.zoom;
 
-    this.flashTimer = 0.8;
+    // Fondu doré prolongeant l'éclat sommital de la falaise jusque devant l'Arche
+    this.zoneTransition.startCrossfade('golden_arch', null, 0.56);
+    this.flashTimer = 0.65;
     this.flashColor = '255, 245, 180';
     this.goArrowTimer = 2.6;
     this.showToast('★ SOMMET ATTEINT ! VOICI L’ARCHE DU MUR PAÏEN ★', 4.2);
+  }
+
+  /**
+   * Bascule proprement vers une nouvelle zone visuelle au point médian d'un fondu 2 temps
+   * (empêche toute juxtaposition jour/crépuscule ou Arche/Sas).
+   */
+  _enterZonePortal(targetOrder, spawnX, game, onArrive = null) {
+    const zone = getZoneForOrder(targetOrder);
+    this.currentZone = zone;
+    this.camLookAhead = 0;
+    this.activeArena = null;
+
+    const groundY = game.level?.groundY ?? this.manifest.floorY ?? 236;
+    game.player.x = spawnX;
+    game.player.y = groundY - game.player.h;
+    game.player.vx = 0;
+    game.player.vy = 0;
+    game.player.facing = 1;
+    game.player.onGround = true;
+    game.projectiles = [];
+    game.enemyProjectiles = [];
+
+    const visW = game.camera.getVisibleWidth ? game.camera.getVisibleWidth() : VIEW_W;
+    game.camera.unlock();
+    game.camera.minX = zone.minX;
+    game.camera.x = clampCameraToZone(zone.minX, zone, visW);
+    game.camera.y = 0;
+
+    if (typeof onArrive === 'function') onArrive();
   }
 
   exit() {
     this.active = false;
     this.intro.active = false;
     this.cliffAscent.active = false;
+    this.zoneTransition.reset();
     this.mastermind.close(false);
     this.pipeDream.close(false);
   }
@@ -453,6 +506,7 @@ export class SainteOdileStage {
   warpToTableau(tabOrder, game) {
     if (!this.active) return null;
     this.intro.active = false;
+    this.zoneTransition.reset();
     if (this.cliffAscent.active) {
       this.cliffAscent.active = false;
       if (this._savedWorldState) {
@@ -509,6 +563,10 @@ export class SainteOdileStage {
     }
     this.activeArena = null;
 
+    const zone = getZoneForOrder(order);
+    this.currentZone = zone;
+    this.camLookAhead = 0;
+
     const spawnX = sc.worldX + 68;
     game.player.x = spawnX;
     game.player.y = game.level.groundY - game.player.h;
@@ -520,9 +578,10 @@ export class SainteOdileStage {
     game.boss = null;
     this.finalePhase = 'explore';
 
+    const visW = game.camera.getVisibleWidth ? game.camera.getVisibleWidth() : VIEW_W;
     game.camera.unlock();
-    game.camera.minX = Math.max(0, sc.worldX);
-    game.camera.x = Math.max(0, Math.min(game.level.width - VIEW_W, sc.worldX));
+    game.camera.minX = zone.minX;
+    game.camera.x = clampCameraToZone(sc.worldX, zone, visW);
     game.camera.y = 0;
     this.cliffAscentCompleted = order >= 8;
 
@@ -752,6 +811,8 @@ export class SainteOdileStage {
     this.statueFreed = true;
     this.finalePhase = 'bob_exit';
     this.finaleTimer = 0;
+    this.currentZone = getZoneForOrder(20);
+    this.camLookAhead = 0;
     this.bobExitX = 9152;
     this.bobExitY = 122;
     game.camera.lockAt(9120);
@@ -762,6 +823,9 @@ export class SainteOdileStage {
     game.player.vx = 0;
     game.player.vy = 0;
     game.audio?.playGo?.();
+    // Fondu coucher de soleil doré depuis Tab 19 (Délivrance d'Odile) vers Tab 20 (Envol Bob)
+    const prevSanctuary = this.images.get('19-delivrance-odile') || null;
+    this.zoneTransition.startCrossfade('sunset_flight', prevSanctuary, 0.78);
     this.showToast('★ L’ENVOL AVEC BOB AU-DESSUS DES VOSGES ! ★', 4.0);
   }
 
@@ -861,6 +925,15 @@ export class SainteOdileStage {
         d.y += d.vy * 1.7 * dt;
         if (d.zone === 'basin' && d.y > 212) d.y = 180;
         if (d.zone === 'cascade' && d.y > 234) d.y = 176;
+      }
+    }
+
+    // Transition douce inter-zones en cours (fondu 2 temps ou fondu enchaîné)
+    if (this.zoneTransition.active) {
+      this.zoneTransition.update(dt);
+      if (this.zoneTransition.isBlockingInput()) {
+        game.particles.update(dt);
+        return;
       }
     }
 
@@ -965,12 +1038,21 @@ export class SainteOdileStage {
     // 6. Contrôleur joueur + combat complet (zéro modif de catController.js / physics.js)
     game.player.update(dt, game.input, game);
 
+    // Synchronisation de sécurité si le joueur a été téléporté directement dans une autre zone
+    if (
+      !this.currentZone ||
+      game.player.x < this.currentZone.minX - 140 ||
+      game.player.x > this.currentZone.maxX + 140
+    ) {
+      this.currentZone = getZoneForX(game.player.x + game.player.w / 2);
+    }
+
     // Barrières douces tant que l'Arche (Tab 08) ou la Source (Tab 12) ne sont pas résolues
-    if (!this.archUnlocked && game.player.x + game.player.w > 3668) {
+    if (!this.archUnlocked && game.player.x + game.player.w > 3668 && this.currentZone.id === 'zone_arche') {
       game.player.x = 3668 - game.player.w;
       game.player.vx = Math.min(0, game.player.vx);
     }
-    if (!this.sourceRestored && game.player.x + game.player.w > 5726) {
+    if (!this.sourceRestored && game.player.x + game.player.w > 5726 && this.currentZone.id === 'zone_source') {
       game.player.x = 5726 - game.player.w;
       game.player.vx = Math.min(0, game.player.vx);
     }
@@ -1007,6 +1089,68 @@ export class SainteOdileStage {
     ) {
       this.startCliffAscent(game);
       return;
+    }
+
+    // 7b-bis. Portails inter-zones avec fondus doux thématiques (zéro couture jour/crépuscule ni Arche/Sas)
+    if (!this.zoneTransition.active && this.finalePhase === 'explore') {
+      const pRight = game.player.x + game.player.w;
+      const zId = this.currentZone?.id;
+
+      if (zId === 'zone_arche' && this.archUnlocked && pRight >= 3824) {
+        game.player.x = 3824 - game.player.w;
+        game.player.vx = 0;
+        this.zoneTransition.startTwoStage(
+          'golden_arch',
+          () => this._enterZonePortal(9, 3876, game, () => this._triggerSasOpening(game)),
+          { outDuration: 0.24, inDuration: 0.30 }
+        );
+        return;
+      }
+      if (zId === 'zone_sas' && pRight >= 4304) {
+        game.player.x = 4304 - game.player.w;
+        game.player.vx = 0;
+        this.zoneTransition.startTwoStage(
+          'sunlit_exit',
+          () => this._enterZonePortal(10, 4360, game),
+          { outDuration: 0.22, inDuration: 0.28 }
+        );
+        return;
+      }
+      if (zId === 'zone_source' && this.sourceRestored && pRight >= 6224) {
+        game.player.x = 6224 - game.player.w;
+        game.player.vx = 0;
+        this.zoneTransition.startTwoStage(
+          'twilight_pump',
+          () => this._enterZonePortal(14, 6282, game, () => this._startBossEncounter(game)),
+          { outDuration: 0.28, inDuration: 0.32 }
+        );
+        return;
+      }
+      if (zId === 'zone_pompe' && this.bossDefeated && pRight >= 6704) {
+        game.player.x = 6704 - game.player.w;
+        game.player.vx = 0;
+        this.zoneTransition.startTwoStage(
+          'dawn_sanctuary',
+          () => this._enterZonePortal(15, 6764, game),
+          { outDuration: 0.26, inDuration: 0.32 }
+        );
+        return;
+      }
+    }
+
+    // Maintien souple du joueur à l'intérieur de la zone active (empêche de traverser sans fondu)
+    if (this.currentZone) {
+      if (game.player.x < this.currentZone.minX) {
+        game.player.x = this.currentZone.minX;
+        game.player.vx = Math.max(0, game.player.vx);
+      }
+      if (
+        this.currentZone.id !== 'zone_foret_mur' &&
+        game.player.x + game.player.w > this.currentZone.maxX
+      ) {
+        game.player.x = this.currentZone.maxX - game.player.w;
+        game.player.vx = Math.min(0, game.player.vx);
+      }
     }
 
     // 7c. Battements visuels traversables : Tab 09 (Ouverture du Sas) & Tab 13 (La Source libérée)
@@ -1061,13 +1205,36 @@ export class SainteOdileStage {
     game.particles.update(dt);
     game.superCutIn?.update?.(dt);
 
-    // 10. Suivi caméra fluide sur les 7 200 px
+    // 10. Suivi caméra fluide & borné par zone (amortissement exponentiel + léger look-ahead)
+    const prevCamX = game.camera.x;
     game.camera.update(game.player.x, dt, {
       targetY: game.player.y + game.player.h / 2,
       facing: game.player.facing,
       isMobile: game.isMobileView,
       groundY: game.level.groundY,
     });
+
+    const activeZone = this.currentZone || getZoneForX(game.player.x);
+    const visW = game.camera.getVisibleWidth ? game.camera.getVisibleWidth() : VIEW_W;
+    if (!game.camera.locked) {
+      const anchorRatio = visW < 280 ? 0.38 : 0.34;
+      const targetLook = game.player.facing * (game.isMobileView ? 18 : 14);
+      this.camLookAhead += (targetLook - this.camLookAhead) * (1 - Math.exp(-5.5 * dt));
+      const desiredX = clampCameraToZone(
+        game.player.x + this.camLookAhead - visW * anchorRatio,
+        activeZone,
+        visW
+      );
+      const smoothFactor = 1 - Math.exp(-7.5 * dt);
+      game.camera.x = clampCameraToZone(
+        prevCamX + (desiredX - prevCamX) * smoothFactor,
+        activeZone,
+        visW
+      );
+      game.camera.minX = activeZone.minX;
+    } else {
+      game.camera.x = clampCameraToZone(game.camera.x, activeZone, visW);
+    }
 
     game.touchUI?.updateVisualState?.('playing', game.player);
   }
@@ -1093,7 +1260,9 @@ export class SainteOdileStage {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
 
-    // 1. Monde 2D avec caméra & culling strict sur les 15 tableaux 480x270
+    const activeZone = this.currentZone || getZoneForX(game.player?.x || 0);
+
+    // 1. Monde 2D avec caméra bornée à la zone active (zéro fuite d'ambiance adjacente)
     ctx.save();
     game.camera.apply(ctx);
 
@@ -1101,13 +1270,15 @@ export class SainteOdileStage {
     const visW = game.camera.getVisibleWidth ? game.camera.getVisibleWidth() : VIEW_W;
     const groundY = game.level.groundY;
 
-    // Bandeau de ciel/sol de sécurité pour écrans mobiles panoramiques
-    ctx.fillStyle = '#c9dfec';
+    // Bandeaux ciel/sol de sécurité assortis à la palette de la zone active
+    ctx.fillStyle = activeZone.skyFill || '#c9dfec';
     ctx.fillRect(Math.floor(camX - 64), -120, Math.ceil(visW + 128), 130);
-    ctx.fillStyle = '#3b2b22';
+    ctx.fillStyle = activeZone.groundFill || '#3b2b22';
     ctx.fillRect(Math.floor(camX - 64), VIEW_H - 4, Math.ceil(visW + 128), 160);
 
+    // Dessine uniquement les tableaux appartenant à la zone active
     for (const sc of this.scenes) {
+      if (sc.order < activeZone.startOrder || sc.order > activeZone.endOrder) continue;
       if (sc.worldX + sc.width < camX - 64 || sc.worldX > camX + visW + 64) continue;
       const img = this.images.get(sc.id);
       if (img && img.naturalWidth > 0) {
@@ -1117,6 +1288,10 @@ export class SainteOdileStage {
         ctx.fillRect(Math.floor(sc.worldX), 0, sc.width, sc.height);
       }
     }
+
+    // Raccords 16-bit tramés (Bayer 4x4) + éléments naturels de plan moyen aux coutures intra-zone
+    this.fluidity.renderHorizontalSeamBridges(ctx, this.scenes, this.images, activeZone, camX, visW);
+    this.fluidity.renderMidgroundSeamProps(ctx, activeZone, camX, visW, groundY, this.animTime);
 
     // Effets de décor dynamiques sur les lieux clés (Tabs 03, 04/12, 08, 11, 14, 15)
     this._renderWorldLandmarks(ctx, game, camX, visW, groundY);
@@ -1174,8 +1349,9 @@ export class SainteOdileStage {
 
     ctx.restore();
 
-    // 2. HUD & Overlays en espace 480x270 pixel-perfect
+    // 2. Avant-plan parallaxe léger + HUD + Overlays + Fondu de zone en espace 480x270 pixel-perfect
     game._renderUiScaled((c) => {
+      this.fluidity.renderForegroundParallax(c, activeZone, camX, this.animTime);
       this._renderStageHud(c, game);
       if (game.superCutIn?.isActive?.() && !this.isAnyModalOpen()) {
         game.superCutIn.syncDuringFreeze();
@@ -1193,6 +1369,9 @@ export class SainteOdileStage {
       }
       if (this.finalePhase === 'chapter_complete') {
         this._renderChapterCompleteOverlay(c, game);
+      }
+      if (this.zoneTransition.active) {
+        this.zoneTransition.render(c);
       }
     });
 
@@ -1647,6 +1826,8 @@ export class SainteOdileStage {
       active: this.active,
       tableauOrder: sc?.order || 1,
       sceneId: sc?.id || '01-oree-sapins',
+      zoneId: this.currentZone?.id || 'zone_foret_mur',
+      transitioning: this.zoneTransition.active,
       catId: p?.getActiveConfig?.()?.id || 'skunk',
       sourceGauge: Math.round(this.sourceGauge),
       sourceGaugeTarget: this.sourceGaugeTarget,
