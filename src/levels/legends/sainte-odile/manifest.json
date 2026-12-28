@@ -9,9 +9,9 @@
     "height": 270
   },
   "floorY": 236,
-  "worldWidth": 7200,
+  "worldWidth": 9600,
   "noFailTimer": true,
-  "status": "assets_ready",
+  "status": "playable",
   "sourceGaugeMilestones": [
     {
       "id": "vanne-foret",
@@ -22,13 +22,19 @@
     {
       "id": "arche-glyphes",
       "sceneId": "08-arche-glyphes",
-      "label": "Arche du Mur païen ouverte",
+      "label": "Arche du Mur païen & Sas ouverts",
       "percent": 50
     },
     {
       "id": "source-sainte-odile",
       "sceneId": "11-grotte-source",
       "label": "Source de Sainte-Odile rétablie",
+      "percent": 75
+    },
+    {
+      "id": "machine-extraction",
+      "sceneId": "14-salle-pompe",
+      "label": "Machine d'Extraction détruite",
       "percent": 100
     }
   ],
@@ -148,65 +154,19 @@
       "id": "06-cretes-escalade",
       "order": 6,
       "zone": "Mur païen & Arche",
-      "label": "Grande Falaise",
+      "label": "Crêtes du Mur païen",
       "file": "06-cretes-escalade.png",
       "worldX": 2400,
       "width": 480,
       "height": 270,
       "floorY": 236,
-      "verticalClimb": {
-        "minCamY": -330,
-        "summitY": -240,
-        "summitX": 2746,
-        "autoSwitchX": 2445
-      },
       "platforms": [
-        { "offsetX": 36, "y": 172, "w": 108, "h": 10, "style": "stone" },
-        { "offsetX": 154, "y": 112, "w": 78, "h": 10, "style": "stone" },
-        { "offsetX": 234, "y": 42, "w": 32, "h": 8, "style": "stone" },
-        { "offsetX": 156, "y": -36, "w": 96, "h": 10, "style": "stone" },
-        { "offsetX": 262, "y": -36, "w": 98, "h": 10, "style": "balustrade" },
-        { "offsetX": 258, "y": -136, "w": 40, "h": 8, "style": "stone" },
-        { "offsetX": 330, "y": -188, "w": 40, "h": 8, "style": "stone" },
-        { "offsetX": 224, "y": -240, "w": 64, "h": 10, "style": "stone" },
-        { "offsetX": 346, "y": -240, "w": 124, "h": 12, "style": "balustrade" }
+        { "offsetX": 20, "y": 176, "w": 134, "h": 10, "style": "stone" },
+        { "offsetX": 144, "y": 132, "w": 84, "h": 10, "style": "stone" },
+        { "offsetX": 224, "y": 86, "w": 116, "h": 10, "style": "balustrade" }
       ],
-      "climbWalls": [
-        {
-          "id": "paroi-cheminee-basse-gauche",
-          "offsetX": 136,
-          "y": -28,
-          "w": 20,
-          "h": 104,
-          "autoSwitchCat": "coco"
-        },
-        {
-          "id": "paroi-cheminee-basse-droite",
-          "offsetX": 266,
-          "y": -28,
-          "w": 22,
-          "h": 264,
-          "autoSwitchCat": "coco"
-        },
-        {
-          "id": "paroi-cheminee-haute-gauche",
-          "offsetX": 236,
-          "y": -232,
-          "w": 22,
-          "h": 172,
-          "autoSwitchCat": "coco"
-        },
-        {
-          "id": "paroi-falaise-bloquante",
-          "offsetX": 370,
-          "y": -232,
-          "w": 74,
-          "h": 468,
-          "autoSwitchCat": "coco",
-          "blockingCliff": true
-        }
-      ],
-      "events": ["coco_climb_ridge", "flying_patrol"]
+      "climbWalls": [],
+      "events": ["coco_climb_ridge"]
     },
     {
       "id": "07-steles-gravees",
@@ -230,7 +190,7 @@
       "id": "08-arche-glyphes",
       "order": 8,
       "zone": "Mur païen & Arche",
-      "label": "Arche du Mur païen",
+      "label": "Le Seuil de grès (Arche)",
       "file": "08-arche-glyphes.png",
       "worldX": 3360,
       "width": 480,
@@ -241,6 +201,14 @@
         { "offsetX": 318, "y": 142, "w": 32, "h": 10, "style": "stele" }
       ],
       "climbWalls": [],
+      "poeStop": {
+        "id": "poe_mur_paien",
+        "triggerOffsetX": 145,
+        "perchOffsetX": 334,
+        "perchY": 142,
+        "title": "Le Mur païen du Hohenbourg",
+        "carnetId": "source-sainte-odile"
+      },
       "puzzle": {
         "id": "mastermind-arche",
         "type": "mastermind",
@@ -252,15 +220,29 @@
         "poeHintAfterTries": 3,
         "gaugePercent": 50
       },
-      "events": ["puzzle_mastermind_arche"]
+      "events": ["poe_stop_1", "puzzle_mastermind_arche"]
+    },
+    {
+      "id": "09-ouverture-sas",
+      "order": 9,
+      "zone": "Mur païen & Arche",
+      "label": "Ouverture du Sas",
+      "file": "09-ouverture-sas.png",
+      "worldX": 3840,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [],
+      "climbWalls": [],
+      "events": ["sas_opening_sequence"]
     },
     {
       "id": "09-corniche-vallee",
-      "order": 9,
-      "zone": "Aqueducs & Source",
-      "label": "Corniche sur la vallée",
+      "order": 10,
+      "zone": "Sentier escarpé & Source",
+      "label": "Le Sentier escarpé",
       "file": "09-corniche-vallee.png",
-      "worldX": 3840,
+      "worldX": 4320,
       "width": 480,
       "height": 270,
       "floorY": 236,
@@ -269,15 +251,15 @@
         { "offsetX": 340, "y": 152, "w": 112, "h": 10, "style": "aqueduct" }
       ],
       "climbWalls": [],
-      "events": ["dry_aqueduct_view"]
+      "events": ["steep_path_scouts"]
     },
     {
       "id": "10-aqueduc-cascade",
-      "order": 10,
-      "zone": "Aqueducs & Source",
+      "order": 11,
+      "zone": "Sentier escarpé & Source",
       "label": "Aqueduc en terrasses",
       "file": "10-aqueduc-cascade.png",
-      "worldX": 4320,
+      "worldX": 4800,
       "width": 480,
       "height": 270,
       "floorY": 236,
@@ -291,11 +273,11 @@
     },
     {
       "id": "11-grotte-source",
-      "order": 11,
-      "zone": "Aqueducs & Source",
-      "label": "Source de Sainte-Odile (683 m)",
+      "order": 12,
+      "zone": "Sentier escarpé & Source",
+      "label": "La Source en contrebas (683 m)",
       "file": "11-grotte-source.png",
-      "worldX": 4800,
+      "worldX": 5280,
       "width": 480,
       "height": 270,
       "floorY": 236,
@@ -306,7 +288,7 @@
       "climbWalls": [],
       "poeStop": {
         "id": "poe_source_sainte_odile",
-        "triggerOffsetX": 180,
+        "triggerOffsetX": 148,
         "title": "La Source de Sainte-Odile",
         "carnetId": "source-sainte-odile"
       },
@@ -318,17 +300,55 @@
         "cols": 5,
         "rows": 4,
         "noFailTimer": true,
-        "gaugePercent": 100
+        "gaugePercent": 75
       },
       "events": ["poe_stop_2", "puzzle_pipedream_source"]
     },
     {
+      "id": "13-source-liberee",
+      "order": 13,
+      "zone": "Sentier escarpé & Source",
+      "label": "La Source libérée",
+      "file": "13-source-liberee.png",
+      "worldX": 5760,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [],
+      "climbWalls": [],
+      "events": ["source_unleashed_sequence"]
+    },
+    {
+      "id": "14-salle-pompe",
+      "order": 14,
+      "zone": "Salle de la Pompe",
+      "label": "Salle de la Pompe",
+      "file": "14-salle-pompe.png",
+      "worldX": 6240,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [
+        { "offsetX": 54, "y": 178, "w": 84, "h": 10, "style": "stone" },
+        { "offsetX": 184, "y": 162, "w": 84, "h": 10, "style": "stone" }
+      ],
+      "climbWalls": [],
+      "bossArena": {
+        "id": "machine-extraction-schnouki",
+        "bossName": "MACHINE D'EXTRACTION SCHNOUKI",
+        "lockX": 6240,
+        "triggerOffsetX": 82,
+        "bobAutoInterval": 10
+      },
+      "events": ["boss_machine_extraction", "bob_fire_support", "machine_destruction"]
+    },
+    {
       "id": "12-escalier-falaise",
-      "order": 12,
-      "zone": "Aqueducs & Source",
+      "order": 15,
+      "zone": "Montée du Sanctuaire",
       "label": "Escalier de la falaise",
       "file": "12-escalier-falaise.png",
-      "worldX": 5280,
+      "worldX": 6720,
       "width": 480,
       "height": 270,
       "floorY": 236,
@@ -351,11 +371,11 @@
     },
     {
       "id": "13-remparts-couvent",
-      "order": 13,
-      "zone": "Terrasse & Couvent du Hohenbourg",
+      "order": 16,
+      "zone": "Sanctuaire de Hohenbourg",
       "label": "Remparts panoramiques",
       "file": "13-remparts-couvent.png",
-      "worldX": 5760,
+      "worldX": 7200,
       "width": 480,
       "height": 270,
       "floorY": 236,
@@ -368,11 +388,11 @@
     },
     {
       "id": "14-esplanade-statue",
-      "order": 14,
-      "zone": "Terrasse & Couvent du Hohenbourg",
-      "label": "Cour du Couvent & cadran solaire",
+      "order": 17,
+      "zone": "Sanctuaire de Hohenbourg",
+      "label": "Cour du Couvent & cadran",
       "file": "14-esplanade-statue.png",
-      "worldX": 6240,
+      "worldX": 7680,
       "width": 480,
       "height": 270,
       "floorY": 236,
@@ -391,11 +411,11 @@
     },
     {
       "id": "15-terrasse-hohenbourg",
-      "order": 15,
-      "zone": "Terrasse & Couvent du Hohenbourg",
-      "label": "Terrasse du Hohenbourg",
+      "order": 18,
+      "zone": "Sanctuaire de Hohenbourg",
+      "label": "Sanctuaire de Hohenbourg",
       "file": "15-terrasse-hohenbourg.png",
-      "worldX": 6720,
+      "worldX": 8160,
       "width": 480,
       "height": 270,
       "floorY": 236,
@@ -404,22 +424,41 @@
         { "offsetX": 216, "y": 168, "w": 84, "h": 10, "style": "balustrade" }
       ],
       "climbWalls": [],
-      "bossArena": {
-        "id": "foreuse-hydro-schnouki",
-        "bossName": "FOREUSE HYDRO-SCHNOUKI",
-        "lockX": 6720,
-        "triggerOffsetX": 88,
-        "statuePedestalOffsetX": 424,
-        "bobWaitOffsetX": 366
-      },
+      "events": ["sanctuary_walk"]
+    },
+    {
+      "id": "19-delivrance-odile",
+      "order": 19,
+      "zone": "Sanctuaire de Hohenbourg",
+      "label": "Délivrance d'Odile",
+      "file": "19-delivrance-odile.png",
+      "worldX": 8640,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [],
+      "climbWalls": [],
       "poeStop": {
         "id": "poe_couvent_hohenbourg",
-        "triggerOffsetX": 340,
-        "afterBoss": true,
-        "title": "Le Couvent du Hohenbourg",
+        "triggerOffsetX": 210,
+        "title": "Le Sanctuaire de Sainte Odile",
         "carnetId": "source-sainte-odile"
       },
-      "events": ["boss_foreuse_hydro", "free_sainte_odile", "poe_stop_3", "bob_exit_flight"]
+      "events": ["free_sainte_odile", "poe_stop_3"]
+    },
+    {
+      "id": "20-envol-bob",
+      "order": 20,
+      "zone": "Épilogue — Vosges",
+      "label": "L'Envol avec Bob",
+      "file": "20-envol-bob.png",
+      "worldX": 9120,
+      "width": 480,
+      "height": 270,
+      "floorY": 236,
+      "platforms": [],
+      "climbWalls": [],
+      "events": ["bob_sunset_flight"]
     }
   ]
 }

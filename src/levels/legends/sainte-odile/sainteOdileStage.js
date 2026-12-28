@@ -12,7 +12,8 @@ import { POE_PATRIMOINE_MODAL } from '../../../ui/poePatrimoineModal.js';
 import manifest from './manifest.json' with { type: 'json' };
 import { MastermindArcheModal, drawArchGlyphIcon } from './mastermindArche.js';
 import { PipeDreamSourceModal } from './pipeDreamSource.js';
-import { ForeuseHydroSchnouki } from './hydroDrillBoss.js';
+import { MachineExtractionSchnouki } from './hydroDrillBoss.js';
+import { CliffAscentPhase } from './cliffAscentPhase.js';
 
 export const SAINTE_ODILE_STAGE = 'SAINTE_ODILE_STAGE';
 
@@ -29,27 +30,37 @@ export class SainteOdileStage {
 
     // 2 mini-jeux sans chrono intégrés directement au parcours
     const scene08 = this.scenes.find((s) => s.id === '08-arche-glyphes');
-    const scene11 = this.scenes.find((s) => s.id === '11-grotte-source');
+    const scene12 = this.scenes.find((s) => s.id === '11-grotte-source');
     this.mastermind = new MastermindArcheModal({
       slots: scene08?.puzzle?.slots || 4,
       symbols: scene08?.puzzle?.symbols,
       poeHintAfterTries: scene08?.puzzle?.poeHintAfterTries ?? 3,
     });
     this.pipeDream = new PipeDreamSourceModal({
-      cols: scene11?.puzzle?.cols || 5,
-      rows: scene11?.puzzle?.rows || 4,
+      cols: scene12?.puzzle?.cols || 5,
+      rows: scene12?.puzzle?.rows || 4,
     });
+
+    // Phase d'ascension verticale dédiée (3 écrans peints empilés) entre Tab 07 et Tab 08 (L'Arche)
+    this.cliffAscent = new CliffAscentPhase();
+    this.cliffAscentCompleted = false;
+    this._savedWorldState = null;
 
     this.active = false;
     this.animTime = 0;
     this.demoSeed = false;
 
-    // Progression Source de Sainte-Odile : 0 % -> 25 % (Vanne) -> 50 % (Arche) -> 100 % (Source)
+    // Progression Source de Sainte-Odile : 0 % -> 25 % (Vanne) -> 50 % (Arche/Sas) -> 75 % (Source) -> 100 % (Pompe détruite)
     this.sourceGauge = 0;
     this.sourceGaugeTarget = 0;
     this.valveOpened = false;
     this.archUnlocked = false;
     this.sourceRestored = false;
+    this.sasOpened = false;
+    this.sasAnimTimer = 0;
+    this.sourceWavePlayed = false;
+    this.sourceWaveTimer = 0;
+    this.pumpDestroyed = false;
 
     // État des 3 haltes Poe RPG 16-bit et des arènes
     this.triggeredPoeStops = new Set();
@@ -57,7 +68,7 @@ export class SainteOdileStage {
     this.activeArena = null;
     this.climbWalls = [];
 
-    // Climax Tableau 15 : Boss -> Libération Statue -> Halte Poe #3 -> Envol Bob -> Fin chapitre
+    // Boss Tab 14 (Machine d'Extraction + Bob) & Épilogue Tabs 18-20 (Sanctuaire -> Délivrance d'Odile -> Envol Bob)
     this.bossSpawned = false;
     this.bossDefeated = false;
     this.statueFreed = false;
@@ -186,69 +197,67 @@ export class SainteOdileStage {
       },
       {
         id: 'arena_aqueduc',
-        triggerX: 4385,
-        lockX: 4320,
+        triggerX: 4865,
+        lockX: 4800,
         label: 'AQUEDUC EN TERRASSES',
         started: false,
         cleared: false,
         spawns: [
-          { type: 'technicien', x: 4540, y: groundY - 32 },
-          { type: 'lourd', x: 4680, y: groundY - 40 },
-          { type: 'soldat', x: 4460, y: groundY - 32 },
+          { type: 'technicien', x: 5020, y: groundY - 32 },
+          { type: 'lourd', x: 5160, y: groundY - 40 },
+          { type: 'soldat', x: 4940, y: groundY - 32 },
         ],
       },
       {
         id: 'arena_remparts',
-        triggerX: 5830,
-        lockX: 5760,
+        triggerX: 7270,
+        lockX: 7200,
         label: 'REMPARTS DU COUVENT',
         started: false,
         cleared: false,
         spawns: [
-          { type: 'volant', x: 5940, y: 86 },
-          { type: 'kamikaze', x: 6100, y: groundY - 32 },
-          { type: 'soldat', x: 6040, y: groundY - 32 },
-          { type: 'volant', x: 6140, y: 102 },
+          { type: 'volant', x: 7380, y: 86 },
+          { type: 'kamikaze', x: 7540, y: groundY - 32 },
+          { type: 'soldat', x: 7480, y: groundY - 32 },
+          { type: 'volant', x: 7580, y: 102 },
         ],
       },
     ];
 
     const enemies = [
-      // Patrouilles forestières & crêtes (hors arènes)
+      // Patrouilles forestières, crêtes & sentier escarpé (hors arènes)
       new Schnouki('soldat', 340, groundY - 32),
       new Schnouki('soldat', 760, groundY - 32),
-      new Schnouki('volant', 2765, -282),
-      new Schnouki('soldat', 4060, groundY - 32),
+      new Schnouki('volant', 2660, 74),
+      new Schnouki('volant', 4510, 82),
+      new Schnouki('soldat', 4620, groundY - 32),
     ];
 
     const destructibles = [
       new DestructibleCrate(246, groundY - 32, 'bretzel'),
       new DestructibleCrate(680, groundY - 32, 'weapon_bretzel'),
       new DestructibleCrate(1620, groundY - 32, 'kougelhopf'),
-      new DestructibleCrate(2472, 140, 'bretzel'),
+      new DestructibleCrate(2472, 144, 'bretzel'),
       new DestructibleCrate(3060, groundY - 32, 'weapon_laser'),
-      new DestructibleCrate(4140, groundY - 32, 'choucroute'),
-      new DestructibleCrate(4600, groundY - 32, 'weapon_rockets'),
-      new DestructibleCrate(5460, groundY - 32, 'munster'),
-      new DestructibleCrate(6020, groundY - 32, 'kougelhopf'),
+      new DestructibleCrate(4560, groundY - 32, 'choucroute'),
+      new DestructibleCrate(5080, groundY - 32, 'weapon_rockets'),
+      new DestructibleCrate(6040, groundY - 32, 'kougelhopf'),
+      new DestructibleCrate(6900, groundY - 32, 'munster'),
+      new DestructibleCrate(7460, groundY - 32, 'kougelhopf'),
     ];
 
-    // Collectibles guidant l'ascension verticale sur la Grande Falaise (Tab 06) + Esplanade
+    // Collectibles sur le belvédère de Tab 06, Salle de la Pompe & Cour du Couvent
     const collectibles = [
-      new Collectible(2608, 62, 'bretzel'),
-      new Collectible(2608, -12, 'bretzel'),
-      new Collectible(2718, -62, 'kougelhopf'),
-      new Collectible(2706, -110, 'bretzel'),
-      new Collectible(2706, -176, 'bretzel'),
-      new Collectible(2798, -268, 'kougelhopf'),
-      new Collectible(6480, groundY - 26, 'bretzel'),
-      new Collectible(6610, groundY - 26, 'kougelhopf'),
+      new Collectible(2680, 56, 'bretzel'),
+      new Collectible(6120, groundY - 26, 'bretzel'),
+      new Collectible(7920, groundY - 26, 'bretzel'),
+      new Collectible(8050, groundY - 26, 'kougelhopf'),
     ];
 
     return { enemies, destructibles, collectibles };
   }
 
-  enter(game, { tab = 1, demoSeed = false } = {}) {
+  enter(game, { tab = 1, demoSeed = false, cliffAscent = false } = {}) {
     this._preloadAllTableaux();
     this.active = true;
     this.animTime = 0;
@@ -259,6 +268,11 @@ export class SainteOdileStage {
     this.valveOpened = false;
     this.archUnlocked = false;
     this.sourceRestored = false;
+    this.sasOpened = false;
+    this.sasAnimTimer = 0;
+    this.sourceWavePlayed = false;
+    this.sourceWaveTimer = 0;
+    this.pumpDestroyed = false;
     this.triggeredPoeStops.clear();
     this.activeArena = null;
 
@@ -267,13 +281,15 @@ export class SainteOdileStage {
     this.statueFreed = false;
     this.finalePhase = 'explore';
     this.finaleTimer = 0;
-    this.bobExitX = 7076;
-    this.bobExitY = 174;
+    this.bobExitX = 9150;
+    this.bobExitY = 124;
     this.flashTimer = 0;
     this.goArrowTimer = 2.4;
     this.cocoSwitchCooldown = 0;
-    this.climbCameraY = 0;
-    this.cliffSummitReached = false;
+    this.cliffAscent.active = false;
+    this.cliffAscent.completed = false;
+    this.cliffAscentCompleted = false;
+    this._savedWorldState = null;
 
     this.mastermind.resetPuzzle(
       this.demoSeed ? { secret: ['feuille', 'eau', 'pierre', 'soleil'] } : {}
@@ -318,14 +334,91 @@ export class SainteOdileStage {
     game.mode = SAINTE_ODILE_STAGE;
     this.showToast('LÉGENDE I — MONT SAINTE-ODILE : REMETTRE LA SOURCE & DÉLIVRER SAINTE ODILE', 4.5);
 
-    const targetTab = Math.max(1, Math.min(15, Number(tab) || 1));
+    if (cliffAscent) {
+      this.valveOpened = true;
+      this.sourceGauge = 25;
+      this.sourceGaugeTarget = 25;
+      for (const ar of this.arenas) {
+        if (ar.lockX <= 2880) {
+          ar.started = true;
+          ar.cleared = true;
+        }
+      }
+      this.startCliffAscent(game);
+      return;
+    }
+
+    const totalTabs = this.scenes.length || 20;
+    const targetTab = Math.max(1, Math.min(totalTabs, Number(tab) || 1));
     if (targetTab > 1) {
       this.warpToTableau(targetTab, game);
     }
   }
 
+  startCliffAscent(game) {
+    if (this.cliffAscent.active) return false;
+    this._savedWorldState = {
+      level: game.level,
+      enemies: game.enemies,
+      destructibles: game.destructibles,
+      collectibles: game.collectibles,
+    };
+    this.activeArena = null;
+    this.cliffAscent.enter(game, this);
+    return true;
+  }
+
+  _finishCliffAscentToArch(game) {
+    this.cliffAscentCompleted = true;
+    const saved = this._savedWorldState;
+    this._savedWorldState = null;
+
+    if (saved) {
+      game.level = saved.level;
+      game.enemies = saved.enemies;
+      game.destructibles = saved.destructibles;
+      game.collectibles = saved.collectibles;
+    } else {
+      game.level = this.buildWorldLevel();
+    }
+
+    for (const ar of this.arenas) {
+      if (ar.lockX < 3360) {
+        ar.started = true;
+        ar.cleared = true;
+      }
+    }
+    this.activeArena = null;
+
+    const groundY = game.level.groundY;
+    game.player.x = 3424;
+    game.player.y = groundY - game.player.h;
+    game.player.vx = 0;
+    game.player.vy = 0;
+    game.player.facing = 1;
+    game.player.onGround = true;
+    game.projectiles = [];
+    game.enemyProjectiles = [];
+
+    if (typeof game.camera.reset === 'function') {
+      game.camera.reset(game.level.width);
+    }
+    game.camera.unlock();
+    game.camera.minX = 3360;
+    game.camera.x = 3360;
+    game.camera.y = 0;
+    game.camera.zoom = game.isMobileView ? 1.2 : 1.0;
+    game.camera.targetZoom = game.camera.zoom;
+
+    this.flashTimer = 0.8;
+    this.flashColor = '255, 245, 180';
+    this.goArrowTimer = 2.6;
+    this.showToast('★ SOMMET ATTEINT ! VOICI L’ARCHE DU MUR PAÏEN ★', 4.2);
+  }
+
   exit() {
     this.active = false;
+    this.cliffAscent.active = false;
     this.mastermind.close(false);
     this.pipeDream.close(false);
   }
@@ -348,11 +441,22 @@ export class SainteOdileStage {
   }
 
   /**
-   * Téléporte directement sur l'un des 15 tableaux (1..15) en cohérence avec la progression.
+   * Téléporte directement sur l'un des 20 tableaux (1..20) en cohérence avec la progression.
    */
   warpToTableau(tabOrder, game) {
     if (!this.active) return null;
-    const order = Math.max(1, Math.min(15, Math.floor(Number(tabOrder) || 1)));
+    if (this.cliffAscent.active) {
+      this.cliffAscent.active = false;
+      if (this._savedWorldState) {
+        game.level = this._savedWorldState.level;
+        game.enemies = this._savedWorldState.enemies;
+        game.destructibles = this._savedWorldState.destructibles;
+        game.collectibles = this._savedWorldState.collectibles;
+        this._savedWorldState = null;
+      }
+    }
+    const totalTabs = this.scenes.length || 20;
+    const order = Math.max(1, Math.min(totalTabs, Math.floor(Number(tabOrder) || 1)));
     const sc = this.scenes[order - 1];
     if (!sc) return null;
 
@@ -362,19 +466,30 @@ export class SainteOdileStage {
       this.sourceGauge = Math.max(this.sourceGauge, 25);
       this.sourceGaugeTarget = Math.max(this.sourceGaugeTarget, 25);
     }
-    if (order > 5) this.triggeredPoeStops.add('poe_mur_paien');
-    if (order > 8 && !this.archUnlocked) {
-      this.archUnlocked = true;
-      this.sourceGauge = Math.max(this.sourceGauge, 50);
-      this.sourceGaugeTarget = Math.max(this.sourceGaugeTarget, 50);
+    if (order > 8) {
+      this.triggeredPoeStops.add('poe_mur_paien');
+      if (!this.archUnlocked) {
+        this.archUnlocked = true;
+        this.sourceGauge = Math.max(this.sourceGauge, 50);
+        this.sourceGaugeTarget = Math.max(this.sourceGaugeTarget, 50);
+      }
     }
-    if (order > 11) {
+    if (order > 9) this.sasOpened = true;
+    if (order > 12) {
       this.triggeredPoeStops.add('poe_source_sainte_odile');
       if (!this.sourceRestored) {
         this.sourceRestored = true;
-        this.sourceGauge = 100;
-        this.sourceGaugeTarget = 100;
+        this.sourceGauge = Math.max(this.sourceGauge, 75);
+        this.sourceGaugeTarget = Math.max(this.sourceGaugeTarget, 75);
       }
+    }
+    if (order > 13) this.sourceWavePlayed = true;
+    if (order > 14) {
+      this.bossSpawned = true;
+      this.bossDefeated = true;
+      this.pumpDestroyed = true;
+      this.sourceGauge = 100;
+      this.sourceGaugeTarget = 100;
     }
 
     // Nettoie les arènes situées avant le tableau cible
@@ -394,23 +509,26 @@ export class SainteOdileStage {
     game.player.facing = 1;
     game.projectiles = [];
     game.enemyProjectiles = [];
+    game.boss = null;
+    this.finalePhase = 'explore';
 
     game.camera.unlock();
     game.camera.minX = Math.max(0, sc.worldX);
     game.camera.x = Math.max(0, Math.min(game.level.width - VIEW_W, sc.worldX));
     game.camera.y = 0;
-    this.climbCameraY = 0;
-    this.cliffSummitReached = order > 6;
+    this.cliffAscentCompleted = order >= 8;
 
-    if (order === 6) {
-      game.player.switchTo(2, game, true);
-      this.showToast('ESCALADE COCO ! REBONDIS SUR LES PAROIS (WALL-JUMP) JUSQU’AU SOMMET !', 4.6);
-      return this.getSnapshot(game);
-    }
-    if (order === 15) {
+    if (order === 9 && !this.sasOpened) {
+      this._triggerSasOpening(game);
+    } else if (order === 13 && !this.sourceWavePlayed) {
+      this._triggerSourceUnleashed(game);
+    } else if (order === 14 && !this.bossDefeated) {
       this._startBossEncounter(game);
+    } else if (order === 20) {
+      this._startBobSunsetFlight(game);
+    } else {
+      this.showToast(`TAB ${String(order).padStart(2, '0')} — ${sc.label.toUpperCase()}`, 3.2);
     }
-    this.showToast(`TAB ${String(order).padStart(2, '0')} — ${sc.label.toUpperCase()}`, 3.2);
     return this.getSnapshot(game);
   }
 
@@ -452,16 +570,6 @@ export class SainteOdileStage {
     const pBottom = p.y + p.h;
     const pTop = p.y;
     const pcx = p.x + p.w / 2;
-
-    // Entrée sur la Grande Falaise verticale (Tab 06) : Coco prend aussitôt le relais
-    if (!this.cliffSummitReached && pcx >= 2445 && pcx <= 2840) {
-      p.switchTo(2, game, true);
-      this.cocoSwitchCooldown = 0.8;
-      game.particles?.spawnHitSparks?.(pcx, p.y + p.h / 2, '#80deea', 10);
-      game.particles?.emitFloatingText?.(pcx, p.y - 10, 'COCO ESCALADE !', '#80deea');
-      this.showToast('GRANDE FALAISE : WALL-JUMP + DOUBLE-SAUT AVEC COCO !', 3.6);
-      return true;
-    }
 
     const moveAxis = game.input?.getMoveAxis ? game.input.getMoveAxis() : 0;
     const tryingClimb = !p.onGround || Math.abs(moveAxis) > 0.1 || p.touchingWall !== 0;
@@ -553,15 +661,39 @@ export class SainteOdileStage {
     this.pipeDream.open({
       onSolved: () => {
         this.sourceRestored = true;
-        this.sourceGaugeTarget = 100;
+        this.sourceGaugeTarget = Math.max(this.sourceGaugeTarget, 75);
         this.flashTimer = 1.2;
         this.flashColor = '179, 229, 252';
         this.goArrowTimer = 3.2;
         game.carnet?.unlock?.('source-sainte-odile');
-        this.showToast('★ SOURCE DE SAINTE-ODILE RÉTABLIE • 100 % ★', 4.5);
+        this.showToast('★ SOURCE RÉTABLIE • 75 % ! SUIS LE TORRENT À DROITE -> ★', 4.4);
       },
     });
     return true;
+  }
+
+  _triggerSasOpening(game) {
+    if (this.sasOpened) return;
+    this.sasOpened = true;
+    this.sasAnimTimer = 2.4;
+    this.flashTimer = 0.85;
+    this.flashColor = '255, 244, 178';
+    this.goArrowTimer = 3.2;
+    game.audio?.playGo?.();
+    game.particles?.spawnShockwave?.(4080, 176, '#ffdf80', 96);
+    this.showToast('★ OUVERTURE DU SAS ! LE PASSAGE VERS LA SOURCE S’ILLUMINE -> ★', 4.0);
+  }
+
+  _triggerSourceUnleashed(game) {
+    if (this.sourceWavePlayed) return;
+    this.sourceWavePlayed = true;
+    this.sourceWaveTimer = 2.5;
+    this.flashTimer = 0.85;
+    this.flashColor = '129, 212, 250';
+    this.goArrowTimer = 3.2;
+    game.audio?.playPickup?.();
+    game.particles?.spawnShockwave?.(5900, 148, '#4fc3f7', 96);
+    this.showToast('★ LA SOURCE LIBÉRÉE JAILLIT ! EN ROUTE VERS LA POMPE -> ★', 4.0);
   }
 
   _startBossEncounter(game) {
@@ -569,14 +701,32 @@ export class SainteOdileStage {
     this.bossSpawned = true;
     this.finalePhase = 'boss';
     this.activeArena = null;
-    game.camera.lockAt(6720);
-    game.boss = new ForeuseHydroSchnouki(6720, 7200, game.level.groundY);
-    this.showToast('ALERTE ! FOREUSE HYDRO-SCHNOUKI SUR LA TERRASSE !', 4.0);
+    game.camera.lockAt(6240);
+    game.boss = new MachineExtractionSchnouki(6240, 6720, game.level.groundY);
+    this.showToast('ALERTE ! LA MACHINE D’EXTRACTION SIPHONNE LA SOURCE — BOB ARRIVE EN SOUTIEN !', 4.6);
     game.audio?.playExplosion?.();
   }
 
-  _beginStatueLiberation(game) {
+  _onPumpBossDestroyed(game) {
     this.bossDefeated = true;
+    this.pumpDestroyed = true;
+    this.finalePhase = 'explore';
+    this.sourceGaugeTarget = 100;
+    this.flashTimer = 1.3;
+    this.flashColor = '179, 229, 252';
+    this.goArrowTimer = 4.0;
+    game.enemies = [];
+    game.enemyProjectiles = [];
+    game.boss = null;
+    game.camera.unlock();
+    game.carnet?.unlock?.('source-sainte-odile');
+    game.particles?.spawnShockwave?.(6580, 176, '#4fc3f7', 120);
+    game.particles?.emitFloatingText?.(6580, 138, 'MACHINE DÉTRUITE • SOURCE 100 % !', '#b9f6ca');
+    this.showToast('★ MACHINE D’EXTRACTION DÉTRUITE ! SOURCE 100 % — MONTE AU SANCTUAIRE -> ★', 4.8);
+  }
+
+  _beginStatueLiberation(game) {
+    if (this.statueFreed) return;
     this.statueFreed = true;
     this.finalePhase = 'statue_freed';
     this.finaleTimer = 0;
@@ -584,11 +734,27 @@ export class SainteOdileStage {
     this.flashColor = '255, 245, 180';
     game.enemies = [];
     game.enemyProjectiles = [];
-    game.boss = null;
     game.carnet?.unlock?.('source-sainte-odile');
-    game.particles?.spawnShockwave?.(7144, 186, '#ffdf80', 120);
-    game.particles?.emitFloatingText?.(7144, 152, 'SAINTE ODILE DÉLIVRÉE !', '#fff59d');
-    this.showToast('★ SAINTE ODILE DÉLIVRÉE ! LA TERRASSE RAYONNE ! ★', 4.2);
+    game.particles?.spawnShockwave?.(8880, 152, '#ffdf80', 120);
+    game.particles?.emitFloatingText?.(8880, 118, '★ SAINTE ODILE DÉLIVRÉE ! ★', '#fff59d');
+    this.showToast('★ SAINTE ODILE DÉLIVRÉE ! LE SANCTUAIRE RAYONNE ! ★', 4.2);
+  }
+
+  _startBobSunsetFlight(game) {
+    this.statueFreed = true;
+    this.finalePhase = 'bob_exit';
+    this.finaleTimer = 0;
+    this.bobExitX = 9152;
+    this.bobExitY = 122;
+    game.camera.lockAt(9120);
+    game.camera.x = 9120;
+    game.camera.y = 0;
+    game.player.x = this.bobExitX + 18;
+    game.player.y = this.bobExitY - 6;
+    game.player.vx = 0;
+    game.player.vy = 0;
+    game.audio?.playGo?.();
+    this.showToast('★ L’ENVOL AVEC BOB AU-DESSUS DES VOSGES ! ★', 4.0);
   }
 
   _getNearbyPrompt(player) {
@@ -604,8 +770,8 @@ export class SainteOdileStage {
     if (!this.archUnlocked && cx >= 3495 && cx <= 3680) {
       return { id: 'arche', label: "[ENTRÉE / CLIC] EXAMINER L'ARCHE" };
     }
-    // 3. Bassin Source de Sainte-Odile (Tab 11 : 4800 + 220 = 5020)
-    if (!this.sourceRestored && cx >= 4920 && cx <= 5150) {
+    // 3. Bassin Source de Sainte-Odile (Tab 12 : 5280 + 220 = 5500)
+    if (!this.sourceRestored && cx >= 5400 && cx <= 5630) {
       return { id: 'source', label: '[ENTRÉE / CLIC] RÉTABLIR LA SOURCE' };
     }
     return null;
@@ -651,6 +817,8 @@ export class SainteOdileStage {
     if (this.cocoSwitchCooldown > 0) this.cocoSwitchCooldown = Math.max(0, this.cocoSwitchCooldown - dt);
     if (this.flashTimer > 0) this.flashTimer = Math.max(0, this.flashTimer - dt);
     if (this.goArrowTimer > 0) this.goArrowTimer = Math.max(0, this.goArrowTimer - dt);
+    if (this.sasAnimTimer > 0) this.sasAnimTimer = Math.max(0, this.sasAnimTimer - dt);
+    if (this.sourceWaveTimer > 0) this.sourceWaveTimer = Math.max(0, this.sourceWaveTimer - dt);
     if (this.toast) {
       this.toast.timer -= dt;
       if (this.toast.timer <= 0) this.toast = null;
@@ -703,18 +871,23 @@ export class SainteOdileStage {
       return;
     }
 
-    // 3. Séquences de fin après Boss (Libération -> Halte Poe #3 -> Envol Bob -> Fin chapitre)
+    // 2b. Phase dédiée d'ascension verticale vers l'Arche (3 écrans peints 480x810 entre Tab 07 et Tab 08)
+    if (this.cliffAscent.active) {
+      const finished = this.cliffAscent.update(dt, game, this);
+      if (finished) {
+        this._finishCliffAscentToArch(game);
+      }
+      return;
+    }
+
+    // 3. Épilogue Sanctuaire (Tab 19 Délivrance d'Odile + Poe #3 -> Tab 20 Envol Bob -> Fin chapitre)
     if (this.finalePhase === 'statue_freed') {
       this.finaleTimer += dt;
       game.particles.update(dt);
-      if (this.finaleTimer >= 1.5) {
+      if (this.finaleTimer >= 1.4) {
         this.finalePhase = 'poe_finale';
         this._triggerPoeStop('poe_couvent_hohenbourg', game, () => {
-          this.finalePhase = 'bob_exit';
-          this.finaleTimer = 0;
-          this.bobExitX = 7076;
-          this.bobExitY = 174;
-          game.audio?.playGo?.();
+          this._startBobSunsetFlight(game);
         });
       }
       return;
@@ -723,24 +896,17 @@ export class SainteOdileStage {
     if (this.finalePhase === 'bob_exit') {
       this.finaleTimer += dt;
       game.particles.update(dt);
-      // Bob plane jusqu'au chat puis s'envole majestueusement vers le haut-droite
-      if (this.finaleTimer < 0.85) {
-        const t = this.finaleTimer / 0.85;
-        this.bobExitX = 7076 + (game.player.x - 7076) * t;
-        this.bobExitY = 174 + (game.player.y - 12 - 174) * t;
-      } else {
-        const ft = this.finaleTimer - 0.85;
-        this.bobExitX += 115 * dt;
-        this.bobExitY -= 72 * dt;
-        game.player.x = this.bobExitX + 12;
-        game.player.y = this.bobExitY - 12;
-        if (Math.random() < 0.5) {
-          game.particles.spawnHitSparks(this.bobExitX, this.bobExitY + 14, '#ffdf80', 2);
-        }
-        if (ft >= 2.2) {
-          this.finalePhase = 'chapter_complete';
-          this.finaleTimer = 0;
-        }
+      // Tab 20 : Bob plane majestueusement vers la droite avec le trio sur son dos dans le ciel crépusculaire
+      this.bobExitX += 108 * dt;
+      this.bobExitY = 114 - this.finaleTimer * 12 + Math.sin(this.finaleTimer * 4.5) * 6;
+      game.player.x = this.bobExitX + 18;
+      game.player.y = this.bobExitY - 6;
+      if (Math.random() < 0.55) {
+        game.particles.spawnHitSparks(this.bobExitX + 4, this.bobExitY + 24, '#ffdf80', 2);
+      }
+      if (this.finaleTimer >= 3.2 || this.bobExitX >= 9560) {
+        this.finalePhase = 'chapter_complete';
+        this.finaleTimer = 0;
       }
       return;
     }
@@ -773,19 +939,19 @@ export class SainteOdileStage {
       }
     }
 
-    // 5. Auto-switch Coco sur parois d'escalade (Tabs 04, 06, 12)
+    // 5. Auto-switch Coco sur parois d'escalade (Tabs 04, 15)
     this._checkCocoClimbAutoSwitch(game);
 
     // 6. Contrôleur joueur + combat complet (zéro modif de catController.js / physics.js)
     game.player.update(dt, game.input, game);
 
-    // Barrières douces tant que l'Arche (Tab 08) ou la Source (Tab 11) ne sont pas résolues
+    // Barrières douces tant que l'Arche (Tab 08) ou la Source (Tab 12) ne sont pas résolues
     if (!this.archUnlocked && game.player.x + game.player.w > 3668) {
       game.player.x = 3668 - game.player.w;
       game.player.vx = Math.min(0, game.player.vx);
     }
-    if (!this.sourceRestored && game.player.x + game.player.w > 5246) {
-      game.player.x = 5246 - game.player.w;
+    if (!this.sourceRestored && game.player.x + game.player.w > 5726) {
+      game.player.x = 5726 - game.player.w;
       game.player.vx = Math.min(0, game.player.vx);
     }
 
@@ -799,20 +965,47 @@ export class SainteOdileStage {
       this._openForestValve(game);
     }
 
-    // 7. Déclenchement des haltes Poe RPG 16-bit #1 (Mur païen, Tab 05) & #2 (Source, Tab 11)
+    // 7. Haltes Poe RPG 16-bit #1 (Arche / Mur païen, Tab 08) & #2 (Source 683 m, Tab 12)
     const pcx = game.player.x + game.player.w / 2;
-    if (pcx >= 2110 && pcx <= 2400 && !this.triggeredPoeStops.has('poe_mur_paien')) {
+    if (pcx >= 3465 && pcx <= 3660 && !this.triggeredPoeStops.has('poe_mur_paien')) {
       this._triggerPoeStop('poe_mur_paien', game);
       return;
     }
-    if (pcx >= 4930 && pcx <= 5280 && !this.triggeredPoeStops.has('poe_source_sainte_odile')) {
+    if (pcx >= 5395 && pcx <= 5620 && !this.triggeredPoeStops.has('poe_source_sainte_odile')) {
       this._triggerPoeStop('poe_source_sainte_odile', game);
       return;
     }
 
-    // 8. Arènes Schnoukis & Boss Tableau 15
+    // 7b. Sortie droite de Tab 07 (Allée des stèles libérée) -> ascension verticale vers l'Arche (Tab 08)
+    const stelesArena = this.arenas.find((a) => a.id === 'arena_steles');
+    if (
+      !this.cliffAscentCompleted &&
+      pcx >= 3336 &&
+      pcx <= 3375 &&
+      (!this.activeArena || this.activeArena.id !== 'arena_steles') &&
+      (!stelesArena || stelesArena.cleared)
+    ) {
+      this.startCliffAscent(game);
+      return;
+    }
+
+    // 7c. Battements visuels traversables : Tab 09 (Ouverture du Sas) & Tab 13 (La Source libérée)
+    if (!this.sasOpened && pcx >= 3875 && pcx <= 4280) {
+      this._triggerSasOpening(game);
+    }
+    if (!this.sourceWavePlayed && pcx >= 5795 && pcx <= 6200) {
+      this._triggerSourceUnleashed(game);
+    }
+
+    // 7d. Épilogue Tab 19 (Délivrance d'Odile) -> Tab 20 (Envol Bob)
+    if (!this.statueFreed && pcx >= 8785 && pcx <= 9120) {
+      this._beginStatueLiberation(game);
+      return;
+    }
+
+    // 8. Arènes Schnoukis & Boss Tableau 14 (La Machine d'Extraction + soutien aérien Bob)
     this._updateArenas(game);
-    if (!this.bossSpawned && pcx >= 6805) {
+    if (!this.bossSpawned && pcx >= 6322 && pcx <= 6720) {
       this._startBossEncounter(game);
     }
 
@@ -823,7 +1016,7 @@ export class SainteOdileStage {
     if (game.boss && game.boss.alive) {
       game.boss.update(dt, game);
     } else if (this.bossSpawned && !this.bossDefeated && (!game.boss || !game.boss.alive)) {
-      this._beginStatueLiberation(game);
+      this._onPumpBossDestroyed(game);
     }
     for (const c of game.destructibles) c.update(dt);
     for (const col of game.collectibles) {
@@ -848,7 +1041,7 @@ export class SainteOdileStage {
     game.particles.update(dt);
     game.superCutIn?.update?.(dt);
 
-    // 10. Suivi caméra fluide sur les 7 200 px + suivi vertical dédié sur la Grande Falaise (Tab 06)
+    // 10. Suivi caméra fluide sur les 7 200 px
     game.camera.update(game.player.x, dt, {
       targetY: game.player.y + game.player.h / 2,
       facing: game.player.facing,
@@ -856,40 +1049,16 @@ export class SainteOdileStage {
       groundY: game.level.groundY,
     });
 
-    const inCliffShaft = pcx >= 2395 && pcx <= 2875;
-    if (inCliffShaft && !this.cliffSummitReached && game.player.x >= 2746 && game.player.y + game.player.h <= -230) {
-      this.cliffSummitReached = true;
-      game.score = (game.score || 0) + 500;
-      game.player.staticEnergy = Math.min(100, (game.player.staticEnergy || 0) + 40);
-      this.flashTimer = 0.9;
-      this.flashColor = '255, 245, 180';
-      this.goArrowTimer = 3.5;
-      game.audio?.playGo?.();
-      game.particles?.spawnShockwave?.(2800, -252, '#ffdf80', 88);
-      game.particles?.emitFloatingText?.(2800, -276, '★ SOMMET DU MUR PAÏEN ! ★', '#fff59d');
-      this.showToast('★ SOMMET ATTEINT ! SAUTE À DROITE VERS LES STÈLES -> ★', 4.5);
-    }
-
-    if (inCliffShaft || game.player.y < 36) {
-      // Garde les deux parois de la cheminée parfaitement cadrées sur Tab 06 pendant la montée
-      if (inCliffShaft && !game.isMobileView && !this.cliffSummitReached) {
-        const targetCamX = 2400;
-        game.camera.x += (targetCamX - game.camera.x) * Math.min(1, dt * 6);
-      }
-      const desiredCamY = Math.min(0, Math.max(-335, game.player.y - 118));
-      this.climbCameraY += (desiredCamY - this.climbCameraY) * Math.min(1, dt * 7);
-    } else {
-      this.climbCameraY += (0 - this.climbCameraY) * Math.min(1, dt * 6);
-      if (Math.abs(this.climbCameraY) < 0.5) this.climbCameraY = 0;
-    }
-    if (this.climbCameraY < -0.25) {
-      game.camera.y = this.climbCameraY;
-    }
-
     game.touchUI?.updateVisualState?.('playing', game.player);
   }
 
   render(ctx, game) {
+    // Phase dédiée d'ascension verticale (3 écrans peints 480x810 vers l'Arche)
+    if (this.cliffAscent.active) {
+      this.cliffAscent.render(ctx, game, this);
+      return;
+    }
+
     ctx.save();
     ctx.imageSmoothingEnabled = false;
 
@@ -901,20 +1070,11 @@ export class SainteOdileStage {
     const visW = game.camera.getVisibleWidth ? game.camera.getVisibleWidth() : VIEW_W;
     const groundY = game.level.groundY;
 
-    // Ciel panoramique Vosges étendu vers le haut (jusqu'à y = -420 pour la Grande Falaise Tab 06)
-    const skyGrad = ctx.createLinearGradient(0, -400, 0, 12);
-    skyGrad.addColorStop(0, '#6c9ec8');
-    skyGrad.addColorStop(0.55, '#9ec6df');
-    skyGrad.addColorStop(1, '#c3dfeb');
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(Math.floor(camX - 64), -420, Math.ceil(visW + 128), 432);
+    // Bandeau de ciel/sol de sécurité pour écrans mobiles panoramiques
+    ctx.fillStyle = '#c9dfec';
+    ctx.fillRect(Math.floor(camX - 64), -120, Math.ceil(visW + 128), 130);
     ctx.fillStyle = '#3b2b22';
     ctx.fillRect(Math.floor(camX - 64), VIEW_H - 4, Math.ceil(visW + 128), 160);
-
-    // Nuages dorés & cimes lointaines des Vosges visibles au-dessus de la Grande Falaise (y < 0)
-    if (game.camera.y < -4) {
-      this._renderUpperVosgesBackdrop(ctx, camX, visW);
-    }
 
     for (const sc of this.scenes) {
       if (sc.worldX + sc.width < camX - 64 || sc.worldX > camX + visW + 64) continue;
@@ -927,17 +1087,7 @@ export class SainteOdileStage {
       }
     }
 
-    // Voile de brume alpine discret à y = 0 pour fondre la transition entre le tableau peint et le ciel haut
-    if (game.camera.y < -4 && 2400 + 480 >= camX - 40 && 2400 <= camX + visW + 40) {
-      const seamGrad = ctx.createLinearGradient(0, -24, 0, 20);
-      seamGrad.addColorStop(0, 'rgba(195, 223, 235, 0)');
-      seamGrad.addColorStop(0.52, 'rgba(208, 226, 224, 0.72)');
-      seamGrad.addColorStop(1, 'rgba(208, 226, 224, 0)');
-      ctx.fillStyle = seamGrad;
-      ctx.fillRect(2390, -24, 500, 44);
-    }
-
-    // Effets de décor dynamiques sur les lieux clés (Tabs 03, 04/06/12, 08, 11, 14, 15)
+    // Effets de décor dynamiques sur les lieux clés (Tabs 03, 04/12, 08, 11, 14, 15)
     this._renderWorldLandmarks(ctx, game, camX, visW, groundY);
 
     // Entités destructibles, collectibles, ennemis, Boss
@@ -961,10 +1111,9 @@ export class SainteOdileStage {
       }
     }
 
-    // Ombre + Chat actif (ou Bob en vol de sortie)
+    // Ombre + Chat actif (ou Envol crépusculaire Tab 20 avec le trio sur le dos de Bob)
     if (this.finalePhase === 'bob_exit' || this.finalePhase === 'chapter_complete') {
-      this._renderBobDragon(ctx, game.assets, this.bobExitX, this.bobExitY, true);
-      game.player.render(ctx, game.assets);
+      this._renderBobWithTrio(ctx, game.assets, this.bobExitX, this.bobExitY);
     } else {
       const p = game.player;
       ctx.fillStyle = 'rgba(18, 14, 12, 0.42)';
@@ -1019,190 +1168,17 @@ export class SainteOdileStage {
     ctx.restore();
   }
 
-  _renderUpperVosgesBackdrop(ctx, camX, visW) {
-    ctx.save();
-    // Nuages pixel-art dorés en altitude
-    const clouds = [
-      { x: 2430, y: -294, w: 96, h: 16 },
-      { x: 2630, y: -332, w: 124, h: 20 },
-      { x: 2770, y: -206, w: 88, h: 14 },
-      { x: 2460, y: -146, w: 86, h: 14 },
-    ];
-    for (const cl of clouds) {
-      if (cl.x + cl.w < camX - 40 || cl.x > camX + visW + 40) continue;
-      ctx.fillStyle = '#fff5dc';
-      ctx.fillRect(cl.x, cl.y, cl.w, cl.h);
-      ctx.fillRect(cl.x + 12, cl.y - 7, cl.w - 24, 9);
-      ctx.fillStyle = '#ead9be';
-      ctx.fillRect(cl.x + 4, cl.y + cl.h - 4, cl.w - 8, 4);
-    }
-
-    // Crêtes lointaines bleutées des Vosges qui s'estompent dans le ciel de Tab 06
-    if (2400 + 480 >= camX - 40 && 2400 <= camX + visW + 40) {
-      ctx.fillStyle = '#a4c4d0';
-      ctx.beginPath();
-      ctx.moveTo(2340, 14);
-      ctx.lineTo(2470, -112);
-      ctx.lineTo(2605, -52);
-      ctx.lineTo(2725, -134);
-      ctx.lineTo(2865, -62);
-      ctx.lineTo(2960, 14);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = '#89ada0';
-      ctx.beginPath();
-      ctx.moveTo(2340, 14);
-      ctx.lineTo(2448, -68);
-      ctx.lineTo(2560, -24);
-      ctx.lineTo(2690, -76);
-      ctx.lineTo(2830, -30);
-      ctx.lineTo(2960, 14);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  _drawSandstoneClimbWall(ctx, cw, pulse) {
-    const x = Math.round(cw.x);
-    const y = Math.round(cw.y);
-    const w = Math.round(cw.w);
-    const h = Math.round(cw.h);
-
-    // Corps de paroi en grès rose cyclopéen (blocs empilés 16-bit)
-    ctx.fillStyle = '#36211d';
-    ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
-    ctx.fillStyle = '#8a5d47';
-    ctx.fillRect(x, y, w, h);
-
-    // Assises de blocs en quinconce variées
-    for (let by = y; by < y + h; by += 14) {
-      const bh = Math.min(13, y + h - by);
-      const rowIdx = Math.floor((by - y) / 14);
-      const rowAlt = rowIdx % 2;
-      ctx.fillStyle = rowAlt === 0 ? '#a87458' : '#94634b';
-      ctx.fillRect(x + 1, by + 1, w - 2, bh - 1);
-      // Reflet haut-gauche & ombre bas-droite
-      ctx.fillStyle = '#cb9a7a';
-      ctx.fillRect(x + 1, by + 1, w - 3, 2);
-      ctx.fillStyle = '#5a392c';
-      ctx.fillRect(x + 1, by + bh - 1, w - 2, 1);
-
-      if (w >= 48) {
-        // Multiples blocs cyclopéens pour la grande falaise bloquante
-        const s1 = x + (rowAlt === 0 ? 22 : 14);
-        const s2 = x + (rowAlt === 0 ? 50 : 42);
-        ctx.fillStyle = rowIdx % 3 === 0 ? '#83543e' : '#b27d60';
-        ctx.fillRect(s1 + 1, by + 3, Math.max(4, s2 - s1 - 2), Math.max(2, bh - 4));
-        ctx.fillStyle = '#5a392c';
-        ctx.fillRect(s1, by + 1, 1, bh - 1);
-        ctx.fillRect(s2, by + 1, 1, bh - 1);
-        if (rowIdx % 4 === 1) {
-          ctx.fillStyle = '#558b2f';
-          ctx.fillRect(s1 - 2, by + 1, 5, 3);
-        }
-      } else if (w >= 36) {
-        const splitX = x + (rowAlt === 0 ? Math.floor(w * 0.45) : Math.floor(w * 0.62));
-        ctx.fillRect(splitX, by + 1, 1, bh - 1);
-      }
-    }
-
-    // Mousse verte au sommet & touffes sur les flancs
-    ctx.fillStyle = '#558b2f';
-    ctx.fillRect(x, y, w, 4);
-    ctx.fillStyle = '#8bc34a';
-    ctx.fillRect(x + 2, y, Math.max(4, w - 4), 2);
-
-    // Prises d'escalade Coco (encoches cyan lumineuses sur les faces de wall-jump)
-    const glowAlpha = (0.55 + 0.35 * pulse).toFixed(2);
-    ctx.fillStyle = `rgba(128, 222, 234, ${glowAlpha})`;
-    for (let gy = y + 14; gy < y + h - 12; gy += 22) {
-      // Face gauche
-      ctx.fillRect(x, gy, 3, 6);
-      // Face droite (sauf mur bloquant à l'extrême droite)
-      if (!cw.blockingCliff) {
-        ctx.fillRect(x + w - 3, gy + 8, 3, 6);
-      }
-    }
-  }
-
-  _drawSandstonePlatform(ctx, p) {
-    const x = Math.round(p.x);
-    const y = Math.round(p.y);
-    const w = Math.round(p.w);
-    const h = Math.round(p.h);
-
-    // Ombre portée sous la corniche
-    ctx.fillStyle = 'rgba(22, 16, 14, 0.38)';
-    ctx.fillRect(x + 2, y + h, w - 2, 4);
-
-    // Corniche en grès rose
-    ctx.fillStyle = '#3e2723';
-    ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
-    ctx.fillStyle = '#a8785e';
-    ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = '#dfb592';
-    ctx.fillRect(x + 1, y + 1, w - 2, 2);
-    ctx.fillStyle = '#6d4738';
-    ctx.fillRect(x + 1, y + h - 2, w - 2, 2);
-
-    // Joints de dalles + mousse
-    for (let sx = x + 16; sx < x + w - 6; sx += 18) {
-      ctx.fillRect(sx, y + 2, 1, h - 3);
-    }
-    ctx.fillStyle = '#689f38';
-    ctx.fillRect(x + 3, y, Math.min(14, Math.floor(w * 0.28)), 2);
-
-    // Balustrade sculptée sur les belvédères (style === 'balustrade')
-    if (p.style === 'balustrade') {
-      ctx.fillStyle = '#5c3b2e';
-      ctx.fillRect(x + 4, y - 14, w - 8, 3);
-      ctx.fillStyle = '#c99778';
-      ctx.fillRect(x + 4, y - 13, w - 8, 2);
-      for (let bx = x + 8; bx < x + w - 8; bx += 10) {
-        ctx.fillStyle = '#8c5d49';
-        ctx.fillRect(bx, y - 11, 4, 11);
-        ctx.fillStyle = '#dfb592';
-        ctx.fillRect(bx + 1, y - 11, 1, 11);
-      }
-    }
-  }
-
   _renderWorldLandmarks(ctx, game, camX, visW, groundY) {
     const pulse = 0.65 + Math.sin(this.animTime * 4.2) * 0.35;
 
-    // 1. Parois d'escalade : maçonnerie cyclopéenne complète sur Tab 06, repères discrets sur Tabs 04/12
+    // 1. Repères discrets sur les parois d'escalade (Tabs 04, 15)
     for (const cw of this.climbWalls) {
       if (cw.x + cw.w < camX - 24 || cw.x > camX + visW + 24) continue;
-      if (cw.sceneId === '06-cretes-escalade') {
-        this._drawSandstoneClimbWall(ctx, cw, pulse);
-      } else {
-        ctx.fillStyle = 'rgba(128, 222, 234, 0.22)';
-        ctx.fillRect(Math.round(cw.x), Math.round(cw.y), cw.w, cw.h);
-        ctx.fillStyle = '#80deea';
-        for (let gy = cw.y + 10; gy < cw.y + cw.h - 10; gy += 16) {
-          ctx.fillRect(Math.round(cw.x + 2), Math.round(gy), 4, 2);
-        }
-      }
-    }
-
-    // 2. Plateformes & belvédères sculptés de la Grande Falaise (Tab 06)
-    if (2400 + 480 >= camX - 40 && 2400 <= camX + visW + 40) {
-      for (const p of game.level.platforms || []) {
-        if (p.sceneId === '06-cretes-escalade') {
-          this._drawSandstonePlatform(ctx, p);
-        }
-      }
-      // Panneau d'invitation discret au pied de la cheminée + flèche au sommet
-      ctx.fillStyle = `rgba(128, 222, 234, ${(0.55 + 0.35 * pulse).toFixed(2)})`;
-      ctx.font = 'bold 7px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('▲ WALL-JUMP ▲', 2608, 22);
-      ctx.fillText('▲ SOMMET ▲', 2712, -158);
-      if (this.cliffSummitReached) {
-        ctx.fillStyle = '#ffdf80';
-        ctx.fillText('SAUTE À DROITE ->', 2812, -260);
+      ctx.fillStyle = 'rgba(128, 222, 234, 0.22)';
+      ctx.fillRect(Math.round(cw.x), Math.round(cw.y), cw.w, cw.h);
+      ctx.fillStyle = '#80deea';
+      for (let gy = cw.y + 10; gy < cw.y + cw.h - 10; gy += 16) {
+        ctx.fillRect(Math.round(cw.x + 2), Math.round(gy), 4, 2);
       }
     }
 
@@ -1219,9 +1195,10 @@ export class SainteOdileStage {
       }
     }
 
-    // Tab 08 — Arche du Mur païen (worldX 3360)
+    // Tab 08 — Le Seuil de grès : Arche du Mur païen + Poe perché sur la stèle droite (worldX 3360)
     if (3360 + 480 >= camX - 40 && 3360 <= camX + visW + 40) {
       const ax = 3360;
+      this._renderPoeBird(ctx, ax + 334, 134, false);
       if (this.archUnlocked) {
         const grad = ctx.createRadialGradient(ax + 240, 186, 6, ax + 240, 186, 52);
         grad.addColorStop(0, `rgba(255, 245, 157, ${(0.52 * pulse).toFixed(2)})`);
@@ -1243,9 +1220,31 @@ export class SainteOdileStage {
       }
     }
 
-    // Tab 11 — Source de Sainte-Odile (worldX 4800)
-    if (4800 + 480 >= camX - 40 && 4800 <= camX + visW + 40) {
-      const sx = 4800;
+    // Tab 09 — Ouverture du Sas (worldX 3840) : faisceau doré rayonnant & poussières lumineuses sur le portail peint
+    if (3840 + 480 >= camX - 40 && 3840 <= camX + visW + 40) {
+      const sx = 3840;
+      const openProgress = this.sasOpened
+        ? Math.min(1, Math.max(0, 1 - this.sasAnimTimer / 2.4))
+        : 0.35;
+      const beamAlpha = (0.22 + 0.38 * openProgress * pulse).toFixed(2);
+      const beamGrad = ctx.createRadialGradient(sx + 240, 168, 10, sx + 240, 174, 98);
+      beamGrad.addColorStop(0, `rgba(255, 250, 206, ${beamAlpha})`);
+      beamGrad.addColorStop(1, 'rgba(255, 223, 128, 0)');
+      ctx.fillStyle = beamGrad;
+      ctx.fillRect(sx + 140, 74, 200, 170);
+
+      // Poussières dorées s'échappant du seuil ouvert
+      ctx.fillStyle = '#fff9c4';
+      for (let i = 0; i < 7; i++) {
+        const mx = sx + 206 + ((i * 11 + Math.floor(this.animTime * 10)) % 68);
+        const my = 216 - ((Math.floor(this.animTime * 26 + i * 19)) % 112);
+        ctx.fillRect(mx, my, 2, 2);
+      }
+    }
+
+    // Tab 12 — La Source en contrebas 683 m (worldX 5280)
+    if (5280 + 480 >= camX - 40 && 5280 <= camX + visW + 40) {
+      const sx = 5280;
       if (this.sourceRestored) {
         ctx.fillStyle = '#4fc3f7';
         ctx.fillRect(sx + 204, 178, 5, 28);
@@ -1264,56 +1263,107 @@ export class SainteOdileStage {
       }
     }
 
-    // Tab 15 — Piédestal de la Statue lumineuse de Sainte Odile & Bob qui attend
-    if (6720 + 480 >= camX - 40 && 6720 <= camX + visW + 40) {
-      const pedX = 6720 + 424;
-      const pedTopY = groundY - 42;
-      this._renderSainteOdileStatue(ctx, pedX, pedTopY, pulse);
-      if (this.finalePhase !== 'bob_exit' && this.finalePhase !== 'chapter_complete') {
-        this._renderBobDragon(ctx, game.assets, 6720 + 358, groundY - 112 + Math.sin(this.animTime * 3) * 4, false);
+    // Tab 13 — La Source libérée (worldX 5760) : écume animée & gouttelettes scintillantes
+    if (5760 + 480 >= camX - 40 && 5760 <= camX + visW + 40) {
+      const wx = 5760;
+      const surge = this.sourceWaveTimer > 0 ? 1.4 : 1.0;
+      ctx.fillStyle = `rgba(225, 245, 254, ${(0.45 + 0.35 * pulse).toFixed(2)})`;
+      for (let i = 0; i < 8; i++) {
+        const rx = wx + 135 + ((i * 38 + Math.floor(this.animTime * 48 * surge)) % 270);
+        const ry = 148 + (i % 3) * 22 + Math.round(Math.sin(this.animTime * 6 + i) * 3);
+        ctx.fillRect(rx, ry, 10, 2);
       }
+      // Écume vive au pied de la cascade gauche
+      ctx.fillStyle = '#e1f5fe';
+      ctx.fillRect(wx + 138, 146 + (Math.floor(this.animTime * 18) % 4), 22, 4);
+    }
+
+    // Tab 19 — Délivrance d'Odile (worldX 8640) : halo doré rayonnant autour de la niche peinte + Poe en vol
+    if (8640 + 480 >= camX - 40 && 8640 <= camX + visW + 40) {
+      const ox = 8640;
+      const haloR = this.statueFreed ? 76 : 44;
+      const haloGrad = ctx.createRadialGradient(ox + 240, 146, 8, ox + 240, 146, haloR);
+      haloGrad.addColorStop(0, `rgba(255, 252, 210, ${(this.statueFreed ? 0.62 : 0.32) * pulse})`);
+      haloGrad.addColorStop(1, 'rgba(255, 223, 128, 0)');
+      ctx.fillStyle = haloGrad;
+      ctx.fillRect(ox + 240 - haloR, 146 - haloR, haloR * 2, haloR * 2);
+
+      // Particules dorées ascendantes autour de la statue peinte
+      ctx.fillStyle = '#fff9c4';
+      for (let i = 0; i < 6; i++) {
+        const px = ox + 212 + ((i * 13) % 56);
+        const py = 186 - ((Math.floor(this.animTime * 22 + i * 17)) % 88);
+        ctx.fillRect(px, py, 2, 2);
+      }
+
+      // Poe volant paisiblement au-dessus de la balustrade à droite
+      this._renderPoeBird(
+        ctx,
+        ox + 356,
+        74 + Math.round(Math.sin(this.animTime * 3.5) * 6),
+        true
+      );
     }
   }
 
-  _renderSainteOdileStatue(ctx, cx, topY, pulse) {
+  _renderPoeBird(ctx, cx, cy, flying) {
     ctx.save();
-    // Halo lumineux doré
-    const radius = this.statueFreed ? 48 : 26;
-    const grad = ctx.createRadialGradient(cx, topY - 20, 4, cx, topY - 20, radius);
-    grad.addColorStop(0, `rgba(255, 250, 205, ${(this.statueFreed ? 0.85 : 0.45) * pulse})`);
-    grad.addColorStop(1, 'rgba(255, 223, 128, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(cx - radius, topY - 20 - radius, radius * 2, radius * 2);
+    const x = Math.round(cx);
+    const y = Math.round(cy);
+    const flap = flying ? Math.round(Math.sin(this.animTime * 12) * 4) : 0;
 
-    // Silhouette pixel-art lumineuse de Sainte Odile sur le piédestal
-    ctx.fillStyle = this.statueFreed ? '#fffde7' : '#ffe082';
-    ctx.fillRect(cx - 7, topY - 24, 14, 24);
-    ctx.fillRect(cx - 5, topY - 34, 10, 10);
+    // Corps du corbeau Poe en pixel art 16-bit (noir bleuté + écharpe/reflet)
+    ctx.fillStyle = '#141923';
+    ctx.fillRect(x - 6, y - 6, 12, 10);
+    ctx.fillStyle = '#263248';
+    ctx.fillRect(x - 4, y - 5, 6, 4);
+    // Tête + bec doré
+    ctx.fillStyle = '#141923';
+    ctx.fillRect(x - 8, y - 12, 8, 7);
+    ctx.fillStyle = '#ffca28';
+    ctx.fillRect(x - 12, y - 9, 4, 3);
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(cx - 4, topY - 33, 8, 8);
-    ctx.fillRect(cx - 3, topY - 22, 6, 20);
-    // Auréole discrète
-    ctx.strokeStyle = '#ffdf80';
-    ctx.strokeRect(cx - 6.5, topY - 37.5, 13, 4);
-
-    // Cage d'énergie siphon tant que le Boss n'est pas vaincu
-    if (!this.statueFreed) {
-      ctx.strokeStyle = `rgba(79, 195, 247, ${(0.65 + 0.3 * pulse).toFixed(2)})`;
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(cx - 15, topY - 42, 30, 44);
-      ctx.fillStyle = 'rgba(2, 119, 189, 0.22)';
-      ctx.fillRect(cx - 14, topY - 41, 28, 42);
-      ctx.lineWidth = 1;
+    ctx.fillRect(x - 6, y - 10, 2, 2);
+    // Ailes déployées si en vol, repliées si perché sur le Mur païen
+    if (flying) {
+      ctx.fillStyle = '#1c2433';
+      ctx.fillRect(x - 14, y - 4 + flap, 10, 4);
+      ctx.fillRect(x + 4, y - 4 - flap, 10, 4);
+    } else {
+      ctx.fillStyle = '#ffca28';
+      ctx.fillRect(x - 3, y + 4, 2, 3);
+      ctx.fillRect(x + 1, y + 4, 2, 3);
     }
     ctx.restore();
+  }
+
+  _renderBobWithTrio(ctx, assets, x, y) {
+    this._renderBobDragon(ctx, assets, x, y, true);
+    // Les 3 chats (Skunk, Poppy, Coco) réunis sur le dos de Bob en vol crépusculaire !
+    const riders = [
+      { key: 'skunk_idle', dx: 12, dy: -8, color: '#263238' },
+      { key: 'poppy_idle', dx: 24, dy: -6, color: '#d87a34' },
+      { key: 'coco_idle', dx: 35, dy: -7, color: '#f5f5f5' },
+    ];
+    for (const r of riders) {
+      const sprite = assets?.get?.(r.key);
+      const rx = Math.round(x + r.dx);
+      const ry = Math.round(y + r.dy);
+      if (sprite && sprite.naturalWidth > 0) {
+        ctx.drawImage(sprite, rx, ry, 18, 16);
+      } else {
+        ctx.fillStyle = r.color;
+        ctx.fillRect(rx, ry + 4, 10, 8);
+      }
+    }
   }
 
   _renderBobDragon(ctx, assets, x, y, flyingRight) {
     const img = assets?.get?.('bob_fly') || assets?.get?.('bob_idle');
     ctx.save();
     if (img && img.naturalWidth > 0) {
-      const drawW = 58;
-      const drawH = 48;
+      const drawW = 68;
+      const drawH = 56;
       if (!flyingRight) {
         ctx.translate(Math.round(x + drawW), Math.round(y));
         ctx.scale(-1, 1);
@@ -1323,7 +1373,7 @@ export class SainteOdileStage {
       }
     } else {
       ctx.fillStyle = '#43a047';
-      ctx.fillRect(Math.round(x), Math.round(y), 44, 34);
+      ctx.fillRect(Math.round(x), Math.round(y), 52, 40);
     }
     ctx.restore();
   }
@@ -1342,8 +1392,9 @@ export class SainteOdileStage {
     ctx.fillStyle = '#ffdf80';
     ctx.font = 'bold 5.8px monospace';
     ctx.textAlign = 'left';
+    const totalTabs = String(this.scenes.length || 20).padStart(2, '0');
     ctx.fillText(
-      `TAB ${String(sc.order).padStart(2, '0')}/15 • ${sc.label.toUpperCase().slice(0, 24)}`,
+      `TAB ${String(sc.order).padStart(2, '0')}/${totalTabs} • ${sc.label.toUpperCase().slice(0, 19)}`,
       12,
       15
     );
@@ -1423,37 +1474,6 @@ export class SainteOdileStage {
       ctx.font = 'bold 9px monospace';
       ctx.textAlign = 'center';
       ctx.fillText('GO! ->', 441, 140);
-    }
-
-    // 4b. Jauge verticale d'altitude ESCALADE COCO sur la Grande Falaise (Tab 06)
-    const pcx = p.x + p.w / 2;
-    if (pcx >= 2400 && pcx <= 2875 && !this.isAnyModalOpen()) {
-      const climbRatio = Math.max(0, Math.min(1, (236 - (p.y + p.h)) / (236 - -240)));
-      const pct = Math.round(climbRatio * 100);
-      const ax = VIEW_W - 22;
-      const ay = 52;
-      const ah = 116;
-      ctx.fillStyle = 'rgba(12, 20, 26, 0.84)';
-      ctx.fillRect(ax - 8, ay - 14, 24, ah + 28);
-      ctx.strokeStyle = this.cliffSummitReached ? '#ffdf80' : '#80deea';
-      ctx.strokeRect(ax - 7.5, ay - 13.5, 23, ah + 27);
-
-      ctx.fillStyle = this.cliffSummitReached ? '#ffdf80' : '#80deea';
-      ctx.font = 'bold 5px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('ALT', ax + 4, ay - 5);
-
-      ctx.fillStyle = '#1c2b33';
-      ctx.fillRect(ax + 1, ay, 6, ah);
-      const fillH = Math.round(ah * climbRatio);
-      ctx.fillStyle = this.cliffSummitReached ? '#ffca28' : '#26c6da';
-      ctx.fillRect(ax + 1, ay + ah - fillH, 6, fillH);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(ax, ay + ah - fillH - 1, 8, 2);
-
-      ctx.fillStyle = '#e0f7fa';
-      ctx.font = 'bold 5px monospace';
-      ctx.fillText(`${pct}%`, ax + 4, ay + ah + 10);
     }
 
     // 5. Barre de vie du Boss Foreuse Hydro-Schnouki (bas d'écran)

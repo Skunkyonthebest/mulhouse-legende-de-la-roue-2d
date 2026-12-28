@@ -11,3 +11,4 @@ Dossier dédié au classement des photos et mockups de référence pour le chapi
 - `ref-mur-paien.webp` — Photo réelle du Mur païen (blocs cyclopéens de grès gris-rose empilés à sec, mousse et sapins).
 - `ref-source-sainte-odile-raw.jpg` / `ref-source-sainte-odile.png` — Photo réelle de la Source de Sainte-Odile à 683 m (niche voûtée, grille en fer forgé bleu, plaque gravée et bassin octogonal ; filigrane strictement exclu en rendu final).
 - `ref-couvent-hohenbourg.jpg` — Photo réelle du Couvent du Hohenbourg (façade en grès rose, tour surmontée de la statue de Sainte Odile et cadran solaire polyédrique).
+- `storyboard-15-tableaux.jpg` — Storyboard directeur en 15 séquences (Approche, Mur païen, Seuil de grès + Poe, Mastermind, Ouverture du Sas, Sentier escarpé, Source en contrebas, Pipe Dream, Source libérée, Machine d'Extraction + Combat avec Bob + Destruction, Sanctuaire de Hohenbourg, Délivrance d'Odile, Envol avec Bob).

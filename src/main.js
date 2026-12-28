@@ -650,12 +650,20 @@ class MulhouseGame {
         demoScramble: isDemo,
         layoutIndex: isDemo ? 0 : undefined,
       });
-    } else if (dbg === 'sainte-odile' || dbg === 'escalade') {
+    } else if (
+      dbg === 'sainte-odile' ||
+      dbg === 'escalade' ||
+      dbg === 'pompe' ||
+      dbg === 'sanctuaire'
+    ) {
       this.startMission(0, false);
       this.preferSainteOdileAfterBookDive = false;
+      const defaultTab =
+        dbg === 'pompe' ? 14 : dbg === 'sanctuaire' ? 19 : Number(params.get('tab')) || 1;
       this.sainteOdile.enter(this, {
-        tab: dbg === 'escalade' ? 6 : Number(params.get('tab')) || 1,
+        tab: defaultTab,
         demoSeed: params.get('seed') === 'demo',
+        cliffAscent: dbg === 'escalade',
       });
     }
   }

@@ -18,8 +18,21 @@ for (const file of [
   'src/levels/legends/sainte-odile/manifest.json',
   'src/levels/legends/sainte-odile/sainteOdileStage.js',
   'src/levels/legends/sainte-odile/hydroDrillBoss.js',
+  'src/levels/legends/sainte-odile/cliffAscentPhase.js',
 ]) {
   assert.equal(fs.readFileSync(file, 'utf8').includes('MSO'), false, `MSO interdit dans ${file}`);
+}
+for (const png of [
+  'public/assets/sprites/sainte-odile/climb-01-pied-falaise.png',
+  'public/assets/sprites/sainte-odile/climb-02-paroi-gres.png',
+  'public/assets/sprites/sainte-odile/climb-03-crete-arche.png',
+  'public/assets/sprites/sainte-odile/09-ouverture-sas.png',
+  'public/assets/sprites/sainte-odile/13-source-liberee.png',
+  'public/assets/sprites/sainte-odile/14-salle-pompe.png',
+  'public/assets/sprites/sainte-odile/19-delivrance-odile.png',
+  'public/assets/sprites/sainte-odile/20-envol-bob.png',
+]) {
+  assert.equal(fs.existsSync(png), true, `Décor peint manquant : ${png}`);
 }
 
 function createMockGame() {
@@ -66,14 +79,14 @@ function createMockGame() {
   };
 }
 
-// 2. Entrée Tableau 01 + 15 tableaux 7 200 px + 3 parois d'escalade Coco
+// 2. Entrée Tableau 01 + 20 tableaux 9 600 px + parois d'escalade Coco
 const game = createMockGame();
 const stage = new SainteOdileStage();
 stage.enter(game, { tab: 1, demoSeed: true });
 assert.equal(game.mode, SAINTE_ODILE_STAGE);
-assert.equal(game.level.width, 7200);
-assert.equal(stage.scenes.length, 15);
-assert.ok(stage.climbWalls.length >= 3, 'Doit contenir les parois d’escalade Coco (Tabs 04, 06, 12)');
+assert.equal(game.level.width, 9600);
+assert.equal(stage.scenes.length, 20);
+assert.ok(stage.climbWalls.length >= 2, 'Doit contenir les parois d’escalade Coco (Tabs 04, 15)');
 assert.equal(stage.sourceGauge, 0);
 
 // Exécute quelques frames réelles sur Tab 01
@@ -94,44 +107,29 @@ game.player.onGround = false; // En train d'aborder la paroi
 stage.update(0.016, game);
 assert.equal(game.player.activeIndex, 2, 'Coco doit prendre automatiquement le relais à l’escalade');
 
-// 4. Halte Poe #1 (Mur païen, Tab 05) ouvre POE_PATRIMOINE_MODAL
-stage.warpToTableau(5, game);
-game.player.x = 2120;
-stage.update(0.016, game);
-assert.equal(game.mode, POE_PATRIMOINE_MODAL, 'Halte Poe #1 doit ouvrir la fenêtre RPG 16-bit');
-assert.equal(game.poeModal.monumentId, 'poe_mur_paien');
-game.poeModal.close(true);
-assert.equal(game.mode, SAINTE_ODILE_STAGE, 'La fermeture de Poe doit rendre la main à Mont Sainte-Odile');
-
-// 4b. Grande Falaise verticale (Tab 06) : chemin bas bloqué, wall-jump Coco, suivi caméra vertical & Sommet (-240)
-stage.warpToTableau(6, game);
-assert.equal(game.player.activeIndex, 2, 'Tab 06 doit basculer automatiquement sur Coco');
+// 4. Tab 06 nettoyé (0 mur procédural) + Falaise verticale peinte entre Tab 07 et Tab 08 (L'Arche)
 const tab06Walls = stage.climbWalls.filter((w) => w.sceneId === '06-cretes-escalade');
-assert.equal(tab06Walls.length, 4, 'Tab 06 doit comporter 4 parois (2 cheminées + falaise bloquante)');
-const blockingCliff = tab06Walls.find((w) => w.id === 'paroi-falaise-bloquante');
-assert.ok(blockingCliff && blockingCliff.h >= 400, 'La falaise bloquante doit monter sur plus de 400 px');
+assert.equal(tab06Walls.length, 0, 'Tab 06 ne doit plus avoir de murs rectangulaires collés par-dessus');
 
-// Vérifie que marcher au sol ne permet PAS de traverser la falaise (arrêt contre mur droit bas x=2666)
-game.input.keys.add('ArrowRight');
-for (let f = 0; f < 120; f++) {
-  stage.update(0.016, game);
-  game.input.endFrame();
-}
-game.input.keys.delete('ArrowRight');
-assert.ok(game.player.x + game.player.w <= 2668, 'Le chemin bas doit être bloqué par les parois de la falaise');
+stage.warpToTableau(7, game);
+const stelesArena = stage.arenas.find((a) => a.id === 'arena_steles');
+stelesArena.started = true;
+stelesArena.cleared = true;
+game.player.x = 3340;
+stage.update(0.016, game);
+assert.equal(stage.cliffAscent.active, true, 'Sortir à droite de Tab 07 doit lancer la Falaise vers l’Arche');
+assert.equal(game.player.activeIndex, 2, 'Coco doit prendre automatiquement le relais pour l’ascension');
+assert.equal(game.level.height, 810, 'La falaise peinte doit couvrir 3 écrans verticaux (810 px)');
 
-// Vérifie un vrai wall-jump de Coco dans la cheminée basse (contre Mur Droit x=2666) + suivi caméra vertical
-game.enemyProjectiles.length = 0;
-game.player.activeIndex = 2;
-game.player.hurtTimer = 0;
-game.player.x = 2666 - game.player.w + 2;
-game.player.y = 40;
+// Vérifie un vrai wall-jump de Coco contre la paroi peinte droite de la gorge (x = 338, y = 450)
+game.player.x = 338 - game.player.w + 2;
+game.player.y = 450;
 game.player.vx = 180;
 game.player.vy = 20;
 game.player.onGround = false;
 game.player.coyoteTimer = 0;
 stage.update(0.016, game);
-assert.equal(game.player.touchingWall, 1, 'Coco doit détecter le contact avec la paroi droite');
+assert.equal(game.player.touchingWall, 1, 'Coco doit détecter le contact avec la paroi peinte droite');
 game.input.justPressed.add('ArrowUp');
 game.input.keys.add('ArrowUp');
 stage.update(0.016, game);
@@ -139,19 +137,39 @@ game.input.keys.delete('ArrowUp');
 assert.ok(game.player.vy < -250, 'Coco doit déclencher un vrai wall-jump ascendant');
 assert.ok(game.player.vx < -100, 'Le wall-jump doit projeter Coco vers la paroi opposée');
 
-// Vérifie suivi caméra vertical en hauteur & validation du Belvédère Sommet (y = -240)
-game.player.x = 2770;
-game.player.y = -240 - game.player.h;
+// Vérifie suivi caméra vertical, validation du plateau sommital (y = 112) & débouché direct sur Tab 08 (L'Arche)
+game.player.x = 260;
+game.player.y = 112 - game.player.h;
+game.player.vx = 0;
 game.player.vy = 0;
 game.player.onGround = true;
 for (let f = 0; f < 25; f++) {
   stage.update(0.05, game);
   game.input.endFrame();
 }
-assert.equal(stage.cliffSummitReached, true, 'Atteindre le belvédère (-240) doit valider le Sommet du Mur païen');
-assert.ok(game.camera.y < -200, 'La caméra doit suivre Coco en hauteur jusqu’au sommet');
+assert.equal(stage.cliffAscent.summitReached, true, 'Atteindre le plateau (y=112) doit valider le Sommet');
+assert.ok(game.camera.y < 100, 'La caméra doit suivre Coco tout en haut de la falaise');
 
-// 5. Progression jauge Source : 25 % (Vanne) -> 50 % (Mastermind Arche) -> 100 % (Pipe Dream Source)
+// Traversée de l'arche peinte en haut à droite -> arrivée directe sur Tab 08 (08-arche-glyphes)
+game.player.x = 452 - game.player.w;
+game.player.y = 112 - game.player.h;
+for (let f = 0; f < 25; f++) {
+  stage.update(0.05, game);
+  game.input.endFrame();
+}
+assert.equal(stage.cliffAscent.active, false, 'Franchir l’arche sommitale doit clore la phase d’escalade');
+assert.equal(stage.cliffAscentCompleted, true, 'L’ascension vers l’Arche doit être marquée accomplie');
+assert.equal(stage.getCurrentScene(game.player.x + game.player.w / 2).id, '08-arche-glyphes', 'Coco doit déboucher directement devant l’Arche (Tab 08)');
+
+// 4b. Halte Poe #1 sur le Seuil de grès (Tab 08, Frame 03) -> Ouverture du Sas (Tab 09, Frame 05)
+game.player.x = 3480;
+stage.update(0.016, game);
+assert.equal(game.mode, POE_PATRIMOINE_MODAL, 'Halte Poe #1 devant l’Arche doit ouvrir la fenêtre RPG 16-bit');
+assert.equal(game.poeModal.monumentId, 'poe_mur_paien');
+game.poeModal.close(true);
+assert.equal(game.mode, SAINTE_ODILE_STAGE);
+
+// 5. Progression jauge Source : 25 % (Vanne) -> 50 % (Mastermind Arche) -> 75 % (Pipe Dream Source) -> 100 % (Pompe détruite)
 stage.valveOpened = false;
 stage.sourceGauge = 0;
 stage.sourceGaugeTarget = 0;
@@ -166,46 +184,65 @@ assert.equal(stage.archUnlocked, true);
 assert.equal(stage.sourceGaugeTarget, 50);
 stage.mastermind.close(false);
 
+stage.warpToTableau(9, game);
+assert.equal(stage.sasOpened, true, 'Tab 09 doit déclencher l’Ouverture du Sas');
+
 stage.sourceRestored = false;
 assert.equal(stage.openSourcePuzzle(game), true);
 stage.pipeDream.puzzle.solveAllPath();
 stage.pipeDream._handleSolved(null);
 assert.equal(stage.sourceRestored, true);
-assert.equal(stage.sourceGaugeTarget, 100);
+assert.equal(stage.sourceGaugeTarget, 75);
 stage.pipeDream.close(false);
 
-// 6. Climax Tableau 15 : Boss Foreuse Hydro-Schnouki -> Phase 2 -> Victoire -> Halte Poe #3 -> Envol Bob -> Fin
-stage.warpToTableau(15, game);
-assert.ok(game.boss instanceof ForeuseHydroSchnouki, 'Le Boss Foreuse Hydro-Schnouki doit apparaître sur Tab 15');
+stage.warpToTableau(13, game);
+assert.equal(stage.sourceWavePlayed, true, 'Tab 13 doit déclencher le déferlement de La Source libérée');
+
+// 6. Boss Tableau 14 : Machine d'Extraction + soutien aérien automatique de Bob -> Destruction -> 100 %
+stage.warpToTableau(14, game);
+assert.ok(game.boss instanceof ForeuseHydroSchnouki, 'La Machine d’Extraction doit apparaître sur Tab 14');
 assert.equal(stage.finalePhase, 'boss');
 
-// Fait atterrir le Boss puis déclenche Phase 2 (bouclier) puis destruction
-for (let i = 0; i < 60; i++) game.boss.update(0.05, game);
+// Passage Phase 2 (bouclier hydraulique) + souffle de feu automatique de Bob qui brise le blindage
+for (let i = 0; i < 25; i++) game.boss.update(0.05, game);
 assert.equal(game.boss.entering, false);
 game.boss.takeDamage(game.boss.maxHp * 0.55, game);
-assert.equal(game.boss.phase, 2, 'Le Boss doit passer en Phase 2 sous 50 % PV');
+assert.equal(game.boss.phase, 2, 'La Machine doit passer en Phase 2 sous 52 % PV');
 assert.ok(game.boss.shieldHp > 0, 'Bouclier hydraulique actif en Phase 2');
 
+// Fait avancer le chrono jusqu'au passage aérien de Bob (crache le feu et brise le bouclier)
+for (let i = 0; i < 120 && game.boss.shieldHp > 0; i++) {
+  game.boss.update(0.05, game);
+}
+assert.ok(game.boss.bobStrikeCount >= 1, 'Bob doit effectuer un passage aérien automatique');
+assert.equal(game.boss.shieldHp, 0, 'Le souffle de feu de Bob doit briser le blindage hydraulique');
+
+// Destruction de la Machine -> Source 100 % -> retour exploration vers le Couvent
 game.boss.takeDamage(game.boss.maxHp + 500, game);
 assert.equal(game.boss.dying, true);
-for (let i = 0; i < 50; i++) stage.update(0.05, game);
+for (let i = 0; i < 60; i++) stage.update(0.05, game);
 assert.equal(stage.bossDefeated, true);
-assert.equal(stage.statueFreed, true);
+assert.equal(stage.pumpDestroyed, true);
+assert.equal(stage.sourceGaugeTarget, 100, 'Détruire la Machine d’Extraction doit porter la Source à 100 %');
+assert.equal(stage.finalePhase, 'explore', 'La voie doit s’ouvrir vers le Sanctuaire de Hohenbourg');
 
-// Avance jusqu'à la Halte Poe #3 (Couvent du Hohenbourg)
+// 7. Épilogue Tabs 19-20 : Délivrance d'Odile + Halte Poe #3 -> Envol crépusculaire avec Bob -> Fin chapitre
+stage.warpToTableau(19, game);
+game.player.x = 8800;
+stage.update(0.016, game);
+assert.equal(stage.statueFreed, true, 'Arriver sur Tab 19 doit déclencher la Délivrance d’Odile');
 for (let i = 0; i < 40 && game.mode !== POE_PATRIMOINE_MODAL; i++) {
   stage.update(0.05, game);
 }
 assert.equal(game.mode, POE_PATRIMOINE_MODAL);
 assert.equal(game.poeModal.monumentId, 'poe_couvent_hohenbourg');
 game.poeModal.close(true);
-assert.equal(stage.finalePhase, 'bob_exit', 'Bob doit décoller après la Halte Poe #3');
+assert.equal(stage.finalePhase, 'bob_exit', 'Bob doit décoller sur Tab 20 après la Halte Poe #3');
 
-// Termine l'envol Bob jusqu'à l'écran de fin de chapitre
-for (let i = 0; i < 80 && stage.finalePhase !== 'chapter_complete'; i++) {
+for (let i = 0; i < 90 && stage.finalePhase !== 'chapter_complete'; i++) {
   stage.update(0.05, game);
 }
 assert.equal(stage.finalePhase, 'chapter_complete');
 assert.ok(game.unlocked.includes('source-sainte-odile'));
 
-console.log('✓ Niveau complet Mont Sainte-Odile (15 tableaux, auto-switch Coco, 3 haltes Poe, 2 mini-jeux, Boss Foreuse Hydro & envol Bob) validé !');
+console.log('✓ Niveau complet Mont Sainte-Odile (20 tableaux + falaise 3 écrans, Sas, Source libérée, Boss Machine d’Extraction + Bob, Délivrance d’Odile & Envol Bob) validé !');
