@@ -148,33 +148,62 @@
       "id": "06-cretes-escalade",
       "order": 6,
       "zone": "Mur païen & Arche",
-      "label": "Crêtes d'escalade",
+      "label": "Grande Falaise",
       "file": "06-cretes-escalade.png",
       "worldX": 2400,
       "width": 480,
       "height": 270,
       "floorY": 236,
+      "verticalClimb": {
+        "minCamY": -330,
+        "summitY": -240,
+        "summitX": 2746,
+        "autoSwitchX": 2445
+      },
       "platforms": [
-        { "offsetX": 16, "y": 170, "w": 136, "h": 10, "style": "stone" },
-        { "offsetX": 154, "y": 128, "w": 84, "h": 10, "style": "stone" },
-        { "offsetX": 224, "y": 82, "w": 122, "h": 10, "style": "balustrade" }
+        { "offsetX": 36, "y": 172, "w": 108, "h": 10, "style": "stone" },
+        { "offsetX": 154, "y": 112, "w": 78, "h": 10, "style": "stone" },
+        { "offsetX": 234, "y": 42, "w": 32, "h": 8, "style": "stone" },
+        { "offsetX": 156, "y": -36, "w": 96, "h": 10, "style": "stone" },
+        { "offsetX": 262, "y": -36, "w": 98, "h": 10, "style": "balustrade" },
+        { "offsetX": 258, "y": -136, "w": 40, "h": 8, "style": "stone" },
+        { "offsetX": 330, "y": -188, "w": 40, "h": 8, "style": "stone" },
+        { "offsetX": 224, "y": -240, "w": 64, "h": 10, "style": "stone" },
+        { "offsetX": 346, "y": -240, "w": 124, "h": 12, "style": "balustrade" }
       ],
       "climbWalls": [
         {
-          "id": "paroi-cretes-gauche",
-          "offsetX": 146,
-          "y": 128,
-          "w": 14,
-          "h": 108,
+          "id": "paroi-cheminee-basse-gauche",
+          "offsetX": 136,
+          "y": -28,
+          "w": 20,
+          "h": 104,
           "autoSwitchCat": "coco"
         },
         {
-          "id": "paroi-cretes-haute",
-          "offsetX": 286,
-          "y": 82,
-          "w": 16,
-          "h": 154,
+          "id": "paroi-cheminee-basse-droite",
+          "offsetX": 266,
+          "y": -28,
+          "w": 22,
+          "h": 264,
           "autoSwitchCat": "coco"
+        },
+        {
+          "id": "paroi-cheminee-haute-gauche",
+          "offsetX": 236,
+          "y": -232,
+          "w": 22,
+          "h": 172,
+          "autoSwitchCat": "coco"
+        },
+        {
+          "id": "paroi-falaise-bloquante",
+          "offsetX": 370,
+          "y": -232,
+          "w": 74,
+          "h": 468,
+          "autoSwitchCat": "coco",
+          "blockingCliff": true
         }
       ],
       "events": ["coco_climb_ridge", "flying_patrol"]

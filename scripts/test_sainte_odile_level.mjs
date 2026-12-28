@@ -103,6 +103,54 @@ assert.equal(game.poeModal.monumentId, 'poe_mur_paien');
 game.poeModal.close(true);
 assert.equal(game.mode, SAINTE_ODILE_STAGE, 'La fermeture de Poe doit rendre la main à Mont Sainte-Odile');
 
+// 4b. Grande Falaise verticale (Tab 06) : chemin bas bloqué, wall-jump Coco, suivi caméra vertical & Sommet (-240)
+stage.warpToTableau(6, game);
+assert.equal(game.player.activeIndex, 2, 'Tab 06 doit basculer automatiquement sur Coco');
+const tab06Walls = stage.climbWalls.filter((w) => w.sceneId === '06-cretes-escalade');
+assert.equal(tab06Walls.length, 4, 'Tab 06 doit comporter 4 parois (2 cheminées + falaise bloquante)');
+const blockingCliff = tab06Walls.find((w) => w.id === 'paroi-falaise-bloquante');
+assert.ok(blockingCliff && blockingCliff.h >= 400, 'La falaise bloquante doit monter sur plus de 400 px');
+
+// Vérifie que marcher au sol ne permet PAS de traverser la falaise (arrêt contre mur droit bas x=2666)
+game.input.keys.add('ArrowRight');
+for (let f = 0; f < 120; f++) {
+  stage.update(0.016, game);
+  game.input.endFrame();
+}
+game.input.keys.delete('ArrowRight');
+assert.ok(game.player.x + game.player.w <= 2668, 'Le chemin bas doit être bloqué par les parois de la falaise');
+
+// Vérifie un vrai wall-jump de Coco dans la cheminée basse (contre Mur Droit x=2666) + suivi caméra vertical
+game.enemyProjectiles.length = 0;
+game.player.activeIndex = 2;
+game.player.hurtTimer = 0;
+game.player.x = 2666 - game.player.w + 2;
+game.player.y = 40;
+game.player.vx = 180;
+game.player.vy = 20;
+game.player.onGround = false;
+game.player.coyoteTimer = 0;
+stage.update(0.016, game);
+assert.equal(game.player.touchingWall, 1, 'Coco doit détecter le contact avec la paroi droite');
+game.input.justPressed.add('ArrowUp');
+game.input.keys.add('ArrowUp');
+stage.update(0.016, game);
+game.input.keys.delete('ArrowUp');
+assert.ok(game.player.vy < -250, 'Coco doit déclencher un vrai wall-jump ascendant');
+assert.ok(game.player.vx < -100, 'Le wall-jump doit projeter Coco vers la paroi opposée');
+
+// Vérifie suivi caméra vertical en hauteur & validation du Belvédère Sommet (y = -240)
+game.player.x = 2770;
+game.player.y = -240 - game.player.h;
+game.player.vy = 0;
+game.player.onGround = true;
+for (let f = 0; f < 25; f++) {
+  stage.update(0.05, game);
+  game.input.endFrame();
+}
+assert.equal(stage.cliffSummitReached, true, 'Atteindre le belvédère (-240) doit valider le Sommet du Mur païen');
+assert.ok(game.camera.y < -200, 'La caméra doit suivre Coco en hauteur jusqu’au sommet');
+
 // 5. Progression jauge Source : 25 % (Vanne) -> 50 % (Mastermind Arche) -> 100 % (Pipe Dream Source)
 stage.valveOpened = false;
 stage.sourceGauge = 0;

@@ -203,3 +203,7 @@
 
 
 
+## Jalon 2.41 — Passage d'escalade vertical « Grande Falaise » pour Coco (`?debug=escalade`, Tab 06) (2026-12-27)
+- **Parcours vertical plateforme (`src/levels/legends/sainte-odile/manifest.json`)** : refonte du Tableau 06 (`Grande Falaise`) en véritable ascension verticale de `476 px` (`y = 236 → -240`, près de 2 écrans de haut) avec falaise cyclopéenne bloquante (`468 px`) interdisant le passage par le sol, double cheminée de wall-jump (`110–112 px` de large), 9 corniches/belvédères sculptés, bretzels/kougelhopfs guides et patrouille volante déplacée au-dessus du sommet (`y = -282`).
+- **Caméra verticale, habillage 16-bit & HUD (`src/levels/legends/sainte-odile/sainteOdileStage.js`, `src/main.js`)** : bascule automatique sur **Coco**, suivi vertical fluide (`climbCameraY` jusqu'à `-335` sans modifier `camera2d.js`), panorama haut des Vosges avec fondu brumeux sans couture à `y = 0`, maçonnerie en grès rose à prises cyan, récompense au Belvédère Sommet (`+500 PTS`, `+40` Statique, `SAUTE À DROITE ->`), jauge verticale `ALT` (`0 % → 100 %`) et raccourci direct `?debug=escalade`.
+- **Validation** : `npm test` (**11/11** dont nouvelles assertions falaise bloquante, wall-jump Coco, suivi caméra vertical et Sommet dans `scripts/test_sainte_odile_level.mjs`), `npm run build` (`1,13 s`) et validation navigateur live sur `?debug=escalade` (blocage au sol confirmé, ascension réelle par wall-jumps jusqu'à `52 %` d'altitude au-dessus de `y = 0`, **0 erreur console** ; `physics.js`, `catController.js`, `animator.js` et Mulhouse Acte 1A intacts).

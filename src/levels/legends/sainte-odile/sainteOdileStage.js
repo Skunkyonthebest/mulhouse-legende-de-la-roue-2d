@@ -217,7 +217,7 @@ export class SainteOdileStage {
       // Patrouilles forestières & crêtes (hors arènes)
       new Schnouki('soldat', 340, groundY - 32),
       new Schnouki('soldat', 760, groundY - 32),
-      new Schnouki('volant', 2660, 94),
+      new Schnouki('volant', 2765, -282),
       new Schnouki('soldat', 4060, groundY - 32),
     ];
 
@@ -225,7 +225,7 @@ export class SainteOdileStage {
       new DestructibleCrate(246, groundY - 32, 'bretzel'),
       new DestructibleCrate(680, groundY - 32, 'weapon_bretzel'),
       new DestructibleCrate(1620, groundY - 32, 'kougelhopf'),
-      new DestructibleCrate(2580, groundY - 32, 'bretzel'),
+      new DestructibleCrate(2472, 140, 'bretzel'),
       new DestructibleCrate(3060, groundY - 32, 'weapon_laser'),
       new DestructibleCrate(4140, groundY - 32, 'choucroute'),
       new DestructibleCrate(4600, groundY - 32, 'weapon_rockets'),
@@ -233,7 +233,14 @@ export class SainteOdileStage {
       new DestructibleCrate(6020, groundY - 32, 'kougelhopf'),
     ];
 
+    // Collectibles guidant l'ascension verticale sur la Grande Falaise (Tab 06) + Esplanade
     const collectibles = [
+      new Collectible(2608, 62, 'bretzel'),
+      new Collectible(2608, -12, 'bretzel'),
+      new Collectible(2718, -62, 'kougelhopf'),
+      new Collectible(2706, -110, 'bretzel'),
+      new Collectible(2706, -176, 'bretzel'),
+      new Collectible(2798, -268, 'kougelhopf'),
       new Collectible(6480, groundY - 26, 'bretzel'),
       new Collectible(6610, groundY - 26, 'kougelhopf'),
     ];
@@ -265,6 +272,8 @@ export class SainteOdileStage {
     this.flashTimer = 0;
     this.goArrowTimer = 2.4;
     this.cocoSwitchCooldown = 0;
+    this.climbCameraY = 0;
+    this.cliffSummitReached = false;
 
     this.mastermind.resetPuzzle(
       this.demoSeed ? { secret: ['feuille', 'eau', 'pierre', 'soleil'] } : {}
@@ -390,7 +399,14 @@ export class SainteOdileStage {
     game.camera.minX = Math.max(0, sc.worldX);
     game.camera.x = Math.max(0, Math.min(game.level.width - VIEW_W, sc.worldX));
     game.camera.y = 0;
+    this.climbCameraY = 0;
+    this.cliffSummitReached = order > 6;
 
+    if (order === 6) {
+      game.player.switchTo(2, game, true);
+      this.showToast('ESCALADE COCO ! REBONDIS SUR LES PAROIS (WALL-JUMP) JUSQU’AU SOMMET !', 4.6);
+      return this.getSnapshot(game);
+    }
     if (order === 15) {
       this._startBossEncounter(game);
     }
@@ -423,7 +439,7 @@ export class SainteOdileStage {
   }
 
   /**
-   * Auto-switch sur Coco dès que le chat aborde une paroi d'escalade (Tabs 04, 06, 12).
+   * Auto-switch sur Coco dès que le chat aborde la Grande Falaise (Tab 06) ou une paroi d'escalade (Tabs 04, 06, 12).
    * Le joueur reste sur Coco au sommet et peut reswitcher 1/2/3 librement ensuite.
    */
   _checkCocoClimbAutoSwitch(game) {
@@ -435,6 +451,18 @@ export class SainteOdileStage {
     const pRight = p.x + p.w;
     const pBottom = p.y + p.h;
     const pTop = p.y;
+    const pcx = p.x + p.w / 2;
+
+    // Entrée sur la Grande Falaise verticale (Tab 06) : Coco prend aussitôt le relais
+    if (!this.cliffSummitReached && pcx >= 2445 && pcx <= 2840) {
+      p.switchTo(2, game, true);
+      this.cocoSwitchCooldown = 0.8;
+      game.particles?.spawnHitSparks?.(pcx, p.y + p.h / 2, '#80deea', 10);
+      game.particles?.emitFloatingText?.(pcx, p.y - 10, 'COCO ESCALADE !', '#80deea');
+      this.showToast('GRANDE FALAISE : WALL-JUMP + DOUBLE-SAUT AVEC COCO !', 3.6);
+      return true;
+    }
+
     const moveAxis = game.input?.getMoveAxis ? game.input.getMoveAxis() : 0;
     const tryingClimb = !p.onGround || Math.abs(moveAxis) > 0.1 || p.touchingWall !== 0;
     if (!tryingClimb) return false;
@@ -445,13 +473,8 @@ export class SainteOdileStage {
       if (nearX && overlapY) {
         p.switchTo(2, game, true);
         this.cocoSwitchCooldown = 0.6;
-        game.particles?.spawnHitSparks?.(p.x + p.w / 2, p.y + p.h / 2, '#80deea', 8);
-        game.particles?.emitFloatingText?.(
-          p.x + p.w / 2,
-          p.y - 8,
-          'COCO ESCALADE !',
-          '#80deea'
-        );
+        game.particles?.spawnHitSparks?.(pcx, p.y + p.h / 2, '#80deea', 8);
+        game.particles?.emitFloatingText?.(pcx, p.y - 8, 'COCO ESCALADE !', '#80deea');
         return true;
       }
     }
@@ -825,13 +848,44 @@ export class SainteOdileStage {
     game.particles.update(dt);
     game.superCutIn?.update?.(dt);
 
-    // 10. Suivi caméra fluide sur les 7 200 px
+    // 10. Suivi caméra fluide sur les 7 200 px + suivi vertical dédié sur la Grande Falaise (Tab 06)
     game.camera.update(game.player.x, dt, {
       targetY: game.player.y + game.player.h / 2,
       facing: game.player.facing,
       isMobile: game.isMobileView,
       groundY: game.level.groundY,
     });
+
+    const inCliffShaft = pcx >= 2395 && pcx <= 2875;
+    if (inCliffShaft && !this.cliffSummitReached && game.player.x >= 2746 && game.player.y + game.player.h <= -230) {
+      this.cliffSummitReached = true;
+      game.score = (game.score || 0) + 500;
+      game.player.staticEnergy = Math.min(100, (game.player.staticEnergy || 0) + 40);
+      this.flashTimer = 0.9;
+      this.flashColor = '255, 245, 180';
+      this.goArrowTimer = 3.5;
+      game.audio?.playGo?.();
+      game.particles?.spawnShockwave?.(2800, -252, '#ffdf80', 88);
+      game.particles?.emitFloatingText?.(2800, -276, '★ SOMMET DU MUR PAÏEN ! ★', '#fff59d');
+      this.showToast('★ SOMMET ATTEINT ! SAUTE À DROITE VERS LES STÈLES -> ★', 4.5);
+    }
+
+    if (inCliffShaft || game.player.y < 36) {
+      // Garde les deux parois de la cheminée parfaitement cadrées sur Tab 06 pendant la montée
+      if (inCliffShaft && !game.isMobileView && !this.cliffSummitReached) {
+        const targetCamX = 2400;
+        game.camera.x += (targetCamX - game.camera.x) * Math.min(1, dt * 6);
+      }
+      const desiredCamY = Math.min(0, Math.max(-335, game.player.y - 118));
+      this.climbCameraY += (desiredCamY - this.climbCameraY) * Math.min(1, dt * 7);
+    } else {
+      this.climbCameraY += (0 - this.climbCameraY) * Math.min(1, dt * 6);
+      if (Math.abs(this.climbCameraY) < 0.5) this.climbCameraY = 0;
+    }
+    if (this.climbCameraY < -0.25) {
+      game.camera.y = this.climbCameraY;
+    }
+
     game.touchUI?.updateVisualState?.('playing', game.player);
   }
 
@@ -847,11 +901,20 @@ export class SainteOdileStage {
     const visW = game.camera.getVisibleWidth ? game.camera.getVisibleWidth() : VIEW_W;
     const groundY = game.level.groundY;
 
-    // Ciel d'extension si écran très haut/portrait
-    ctx.fillStyle = '#c8dff0';
-    ctx.fillRect(Math.floor(camX - 64), -120, Math.ceil(visW + 128), 130);
+    // Ciel panoramique Vosges étendu vers le haut (jusqu'à y = -420 pour la Grande Falaise Tab 06)
+    const skyGrad = ctx.createLinearGradient(0, -400, 0, 12);
+    skyGrad.addColorStop(0, '#6c9ec8');
+    skyGrad.addColorStop(0.55, '#9ec6df');
+    skyGrad.addColorStop(1, '#c3dfeb');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(Math.floor(camX - 64), -420, Math.ceil(visW + 128), 432);
     ctx.fillStyle = '#3b2b22';
     ctx.fillRect(Math.floor(camX - 64), VIEW_H - 4, Math.ceil(visW + 128), 160);
+
+    // Nuages dorés & cimes lointaines des Vosges visibles au-dessus de la Grande Falaise (y < 0)
+    if (game.camera.y < -4) {
+      this._renderUpperVosgesBackdrop(ctx, camX, visW);
+    }
 
     for (const sc of this.scenes) {
       if (sc.worldX + sc.width < camX - 64 || sc.worldX > camX + visW + 64) continue;
@@ -862,6 +925,16 @@ export class SainteOdileStage {
         ctx.fillStyle = '#4e6347';
         ctx.fillRect(Math.floor(sc.worldX), 0, sc.width, sc.height);
       }
+    }
+
+    // Voile de brume alpine discret à y = 0 pour fondre la transition entre le tableau peint et le ciel haut
+    if (game.camera.y < -4 && 2400 + 480 >= camX - 40 && 2400 <= camX + visW + 40) {
+      const seamGrad = ctx.createLinearGradient(0, -24, 0, 20);
+      seamGrad.addColorStop(0, 'rgba(195, 223, 235, 0)');
+      seamGrad.addColorStop(0.52, 'rgba(208, 226, 224, 0.72)');
+      seamGrad.addColorStop(1, 'rgba(208, 226, 224, 0)');
+      ctx.fillStyle = seamGrad;
+      ctx.fillRect(2390, -24, 500, 44);
     }
 
     // Effets de décor dynamiques sur les lieux clés (Tabs 03, 04/06/12, 08, 11, 14, 15)
@@ -946,17 +1019,190 @@ export class SainteOdileStage {
     ctx.restore();
   }
 
+  _renderUpperVosgesBackdrop(ctx, camX, visW) {
+    ctx.save();
+    // Nuages pixel-art dorés en altitude
+    const clouds = [
+      { x: 2430, y: -294, w: 96, h: 16 },
+      { x: 2630, y: -332, w: 124, h: 20 },
+      { x: 2770, y: -206, w: 88, h: 14 },
+      { x: 2460, y: -146, w: 86, h: 14 },
+    ];
+    for (const cl of clouds) {
+      if (cl.x + cl.w < camX - 40 || cl.x > camX + visW + 40) continue;
+      ctx.fillStyle = '#fff5dc';
+      ctx.fillRect(cl.x, cl.y, cl.w, cl.h);
+      ctx.fillRect(cl.x + 12, cl.y - 7, cl.w - 24, 9);
+      ctx.fillStyle = '#ead9be';
+      ctx.fillRect(cl.x + 4, cl.y + cl.h - 4, cl.w - 8, 4);
+    }
+
+    // Crêtes lointaines bleutées des Vosges qui s'estompent dans le ciel de Tab 06
+    if (2400 + 480 >= camX - 40 && 2400 <= camX + visW + 40) {
+      ctx.fillStyle = '#a4c4d0';
+      ctx.beginPath();
+      ctx.moveTo(2340, 14);
+      ctx.lineTo(2470, -112);
+      ctx.lineTo(2605, -52);
+      ctx.lineTo(2725, -134);
+      ctx.lineTo(2865, -62);
+      ctx.lineTo(2960, 14);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#89ada0';
+      ctx.beginPath();
+      ctx.moveTo(2340, 14);
+      ctx.lineTo(2448, -68);
+      ctx.lineTo(2560, -24);
+      ctx.lineTo(2690, -76);
+      ctx.lineTo(2830, -30);
+      ctx.lineTo(2960, 14);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _drawSandstoneClimbWall(ctx, cw, pulse) {
+    const x = Math.round(cw.x);
+    const y = Math.round(cw.y);
+    const w = Math.round(cw.w);
+    const h = Math.round(cw.h);
+
+    // Corps de paroi en grès rose cyclopéen (blocs empilés 16-bit)
+    ctx.fillStyle = '#36211d';
+    ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+    ctx.fillStyle = '#8a5d47';
+    ctx.fillRect(x, y, w, h);
+
+    // Assises de blocs en quinconce variées
+    for (let by = y; by < y + h; by += 14) {
+      const bh = Math.min(13, y + h - by);
+      const rowIdx = Math.floor((by - y) / 14);
+      const rowAlt = rowIdx % 2;
+      ctx.fillStyle = rowAlt === 0 ? '#a87458' : '#94634b';
+      ctx.fillRect(x + 1, by + 1, w - 2, bh - 1);
+      // Reflet haut-gauche & ombre bas-droite
+      ctx.fillStyle = '#cb9a7a';
+      ctx.fillRect(x + 1, by + 1, w - 3, 2);
+      ctx.fillStyle = '#5a392c';
+      ctx.fillRect(x + 1, by + bh - 1, w - 2, 1);
+
+      if (w >= 48) {
+        // Multiples blocs cyclopéens pour la grande falaise bloquante
+        const s1 = x + (rowAlt === 0 ? 22 : 14);
+        const s2 = x + (rowAlt === 0 ? 50 : 42);
+        ctx.fillStyle = rowIdx % 3 === 0 ? '#83543e' : '#b27d60';
+        ctx.fillRect(s1 + 1, by + 3, Math.max(4, s2 - s1 - 2), Math.max(2, bh - 4));
+        ctx.fillStyle = '#5a392c';
+        ctx.fillRect(s1, by + 1, 1, bh - 1);
+        ctx.fillRect(s2, by + 1, 1, bh - 1);
+        if (rowIdx % 4 === 1) {
+          ctx.fillStyle = '#558b2f';
+          ctx.fillRect(s1 - 2, by + 1, 5, 3);
+        }
+      } else if (w >= 36) {
+        const splitX = x + (rowAlt === 0 ? Math.floor(w * 0.45) : Math.floor(w * 0.62));
+        ctx.fillRect(splitX, by + 1, 1, bh - 1);
+      }
+    }
+
+    // Mousse verte au sommet & touffes sur les flancs
+    ctx.fillStyle = '#558b2f';
+    ctx.fillRect(x, y, w, 4);
+    ctx.fillStyle = '#8bc34a';
+    ctx.fillRect(x + 2, y, Math.max(4, w - 4), 2);
+
+    // Prises d'escalade Coco (encoches cyan lumineuses sur les faces de wall-jump)
+    const glowAlpha = (0.55 + 0.35 * pulse).toFixed(2);
+    ctx.fillStyle = `rgba(128, 222, 234, ${glowAlpha})`;
+    for (let gy = y + 14; gy < y + h - 12; gy += 22) {
+      // Face gauche
+      ctx.fillRect(x, gy, 3, 6);
+      // Face droite (sauf mur bloquant à l'extrême droite)
+      if (!cw.blockingCliff) {
+        ctx.fillRect(x + w - 3, gy + 8, 3, 6);
+      }
+    }
+  }
+
+  _drawSandstonePlatform(ctx, p) {
+    const x = Math.round(p.x);
+    const y = Math.round(p.y);
+    const w = Math.round(p.w);
+    const h = Math.round(p.h);
+
+    // Ombre portée sous la corniche
+    ctx.fillStyle = 'rgba(22, 16, 14, 0.38)';
+    ctx.fillRect(x + 2, y + h, w - 2, 4);
+
+    // Corniche en grès rose
+    ctx.fillStyle = '#3e2723';
+    ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+    ctx.fillStyle = '#a8785e';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#dfb592';
+    ctx.fillRect(x + 1, y + 1, w - 2, 2);
+    ctx.fillStyle = '#6d4738';
+    ctx.fillRect(x + 1, y + h - 2, w - 2, 2);
+
+    // Joints de dalles + mousse
+    for (let sx = x + 16; sx < x + w - 6; sx += 18) {
+      ctx.fillRect(sx, y + 2, 1, h - 3);
+    }
+    ctx.fillStyle = '#689f38';
+    ctx.fillRect(x + 3, y, Math.min(14, Math.floor(w * 0.28)), 2);
+
+    // Balustrade sculptée sur les belvédères (style === 'balustrade')
+    if (p.style === 'balustrade') {
+      ctx.fillStyle = '#5c3b2e';
+      ctx.fillRect(x + 4, y - 14, w - 8, 3);
+      ctx.fillStyle = '#c99778';
+      ctx.fillRect(x + 4, y - 13, w - 8, 2);
+      for (let bx = x + 8; bx < x + w - 8; bx += 10) {
+        ctx.fillStyle = '#8c5d49';
+        ctx.fillRect(bx, y - 11, 4, 11);
+        ctx.fillStyle = '#dfb592';
+        ctx.fillRect(bx + 1, y - 11, 1, 11);
+      }
+    }
+  }
+
   _renderWorldLandmarks(ctx, game, camX, visW, groundY) {
     const pulse = 0.65 + Math.sin(this.animTime * 4.2) * 0.35;
 
-    // Repères discrets sur les parois d'escalade Coco (Tabs 04, 06, 12)
+    // 1. Parois d'escalade : maçonnerie cyclopéenne complète sur Tab 06, repères discrets sur Tabs 04/12
     for (const cw of this.climbWalls) {
       if (cw.x + cw.w < camX - 24 || cw.x > camX + visW + 24) continue;
-      ctx.fillStyle = 'rgba(128, 222, 234, 0.22)';
-      ctx.fillRect(Math.round(cw.x), Math.round(cw.y), cw.w, cw.h);
-      ctx.fillStyle = '#80deea';
-      for (let gy = cw.y + 10; gy < cw.y + cw.h - 10; gy += 16) {
-        ctx.fillRect(Math.round(cw.x + 2), Math.round(gy), 4, 2);
+      if (cw.sceneId === '06-cretes-escalade') {
+        this._drawSandstoneClimbWall(ctx, cw, pulse);
+      } else {
+        ctx.fillStyle = 'rgba(128, 222, 234, 0.22)';
+        ctx.fillRect(Math.round(cw.x), Math.round(cw.y), cw.w, cw.h);
+        ctx.fillStyle = '#80deea';
+        for (let gy = cw.y + 10; gy < cw.y + cw.h - 10; gy += 16) {
+          ctx.fillRect(Math.round(cw.x + 2), Math.round(gy), 4, 2);
+        }
+      }
+    }
+
+    // 2. Plateformes & belvédères sculptés de la Grande Falaise (Tab 06)
+    if (2400 + 480 >= camX - 40 && 2400 <= camX + visW + 40) {
+      for (const p of game.level.platforms || []) {
+        if (p.sceneId === '06-cretes-escalade') {
+          this._drawSandstonePlatform(ctx, p);
+        }
+      }
+      // Panneau d'invitation discret au pied de la cheminée + flèche au sommet
+      ctx.fillStyle = `rgba(128, 222, 234, ${(0.55 + 0.35 * pulse).toFixed(2)})`;
+      ctx.font = 'bold 7px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('▲ WALL-JUMP ▲', 2608, 22);
+      ctx.fillText('▲ SOMMET ▲', 2712, -158);
+      if (this.cliffSummitReached) {
+        ctx.fillStyle = '#ffdf80';
+        ctx.fillText('SAUTE À DROITE ->', 2812, -260);
       }
     }
 
@@ -1177,6 +1423,37 @@ export class SainteOdileStage {
       ctx.font = 'bold 9px monospace';
       ctx.textAlign = 'center';
       ctx.fillText('GO! ->', 441, 140);
+    }
+
+    // 4b. Jauge verticale d'altitude ESCALADE COCO sur la Grande Falaise (Tab 06)
+    const pcx = p.x + p.w / 2;
+    if (pcx >= 2400 && pcx <= 2875 && !this.isAnyModalOpen()) {
+      const climbRatio = Math.max(0, Math.min(1, (236 - (p.y + p.h)) / (236 - -240)));
+      const pct = Math.round(climbRatio * 100);
+      const ax = VIEW_W - 22;
+      const ay = 52;
+      const ah = 116;
+      ctx.fillStyle = 'rgba(12, 20, 26, 0.84)';
+      ctx.fillRect(ax - 8, ay - 14, 24, ah + 28);
+      ctx.strokeStyle = this.cliffSummitReached ? '#ffdf80' : '#80deea';
+      ctx.strokeRect(ax - 7.5, ay - 13.5, 23, ah + 27);
+
+      ctx.fillStyle = this.cliffSummitReached ? '#ffdf80' : '#80deea';
+      ctx.font = 'bold 5px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('ALT', ax + 4, ay - 5);
+
+      ctx.fillStyle = '#1c2b33';
+      ctx.fillRect(ax + 1, ay, 6, ah);
+      const fillH = Math.round(ah * climbRatio);
+      ctx.fillStyle = this.cliffSummitReached ? '#ffca28' : '#26c6da';
+      ctx.fillRect(ax + 1, ay + ah - fillH, 6, fillH);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(ax, ay + ah - fillH - 1, 8, 2);
+
+      ctx.fillStyle = '#e0f7fa';
+      ctx.font = 'bold 5px monospace';
+      ctx.fillText(`${pct}%`, ax + 4, ay + ah + 10);
     }
 
     // 5. Barre de vie du Boss Foreuse Hydro-Schnouki (bas d'écran)

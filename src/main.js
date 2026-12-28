@@ -650,11 +650,11 @@ class MulhouseGame {
         demoScramble: isDemo,
         layoutIndex: isDemo ? 0 : undefined,
       });
-    } else if (dbg === 'sainte-odile') {
+    } else if (dbg === 'sainte-odile' || dbg === 'escalade') {
       this.startMission(0, false);
       this.preferSainteOdileAfterBookDive = false;
       this.sainteOdile.enter(this, {
-        tab: Number(params.get('tab')) || 1,
+        tab: dbg === 'escalade' ? 6 : Number(params.get('tab')) || 1,
         demoSeed: params.get('seed') === 'demo',
       });
     }
