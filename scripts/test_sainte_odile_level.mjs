@@ -26,6 +26,7 @@ for (const file of [
 for (const png of [
   'public/assets/sprites/sainte-odile/intro-01-panorama-mont.png',
   'public/assets/sprites/sainte-odile/intro-02-schnoukis-sabotage.png',
+  'public/assets/sprites/sainte-odile/boss-machine-extraction.png',
   'public/assets/sprites/sainte-odile/climb-01-pied-falaise.png',
   'public/assets/sprites/sainte-odile/climb-02-paroi-gres.png',
   'public/assets/sprites/sainte-odile/climb-03-crete-arche.png',

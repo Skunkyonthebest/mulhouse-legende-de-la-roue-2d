@@ -1507,25 +1507,66 @@ export class SainteOdileStage {
       ctx.fillText('GO! ->', 441, 140);
     }
 
-    // 5. Barre de vie du Boss Foreuse Hydro-Schnouki (bas d'écran)
+    // 5. Barre de vie segmentée + jauge PRESSION : XX% (⚠ DANGER ⚠) du Boss Machine d'Extraction
     if (game.boss && game.boss.alive) {
       const ratio = Math.max(0, Math.min(1, game.boss.hp / game.boss.maxHp));
-      ctx.fillStyle = 'rgba(16, 12, 20, 0.9)';
-      ctx.fillRect(58, VIEW_H - 22, 364, 18);
-      ctx.strokeStyle = '#ff7043';
-      ctx.strokeRect(58.5, VIEW_H - 21.5, 363, 17);
-      ctx.fillStyle = '#ffcc80';
-      ctx.font = 'bold 6.5px monospace';
+      const press = Math.round(game.boss.pressure || 0);
+      const danger = press >= 70;
+      const dangerPulse = danger && Math.floor(this.animTime * 6) % 2 === 0;
+
+      ctx.fillStyle = 'rgba(14, 14, 22, 0.92)';
+      ctx.fillRect(46, VIEW_H - 30, 388, 26);
+      ctx.strokeStyle = dangerPulse ? '#ff5252' : '#cfd8dc';
+      ctx.strokeRect(46.5, VIEW_H - 29.5, 387, 25);
+
+      // Titre Boss + statut bouclier
+      ctx.fillStyle = '#fff59d';
+      ctx.font = 'bold 6.2px monospace';
       ctx.textAlign = 'left';
       ctx.fillText(
-        `${game.boss.name} ${game.boss.shieldHp > 0 ? '• BOUCLIER ACTIF' : ''}`,
-        64,
-        VIEW_H - 13
+        `BOSS : ${game.boss.name}${game.boss.shieldHp > 0 ? ' • BLINDAGE' : ''}`,
+        52,
+        VIEW_H - 21
       );
-      ctx.fillStyle = '#2b1414';
-      ctx.fillRect(64, VIEW_H - 10, 352, 4);
-      ctx.fillStyle = '#ff5252';
-      ctx.fillRect(64, VIEW_H - 10, Math.round(352 * ratio), 4);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#ffcc80';
+      ctx.font = 'bold 5.5px monospace';
+      ctx.fillText('TIRER SUR LES VANNES !', 428, VIEW_H - 21);
+
+      // Barre de PV segmentée (rouge -> or)
+      const hpX = 52;
+      const hpY = VIEW_H - 18;
+      const hpW = 376;
+      ctx.fillStyle = '#261416';
+      ctx.fillRect(hpX, hpY, hpW, 5);
+      const hpGrad = ctx.createLinearGradient(hpX, 0, hpX + hpW, 0);
+      hpGrad.addColorStop(0, '#ef5350');
+      hpGrad.addColorStop(0.68, '#ff7043');
+      hpGrad.addColorStop(1, '#ffca28');
+      ctx.fillStyle = hpGrad;
+      ctx.fillRect(hpX, hpY, Math.round(hpW * ratio), 5);
+      // Séparateurs de segments (4 blocs)
+      ctx.fillStyle = '#14141c';
+      for (let s = 1; s < 4; s++) {
+        ctx.fillRect(hpX + Math.round((hpW * s) / 4), hpY, 2, 5);
+      }
+
+      // Sous-jauge PRESSION : XX% + badges ⚠ DANGER ⚠
+      const prX = 128;
+      const prY = VIEW_H - 11;
+      const prW = 224;
+      ctx.fillStyle = '#1c1820';
+      ctx.fillRect(prX, prY, prW, 5);
+      ctx.fillStyle = danger ? '#ff5252' : '#ff9800';
+      ctx.fillRect(prX, prY, Math.round((prW * Math.min(100, press)) / 100), 5);
+
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 5.5px monospace';
+      ctx.fillStyle = dangerPulse ? '#ff8a80' : '#ef9a9a';
+      ctx.fillText(danger ? '▲ DANGER ▲' : 'PRESSION', 88, VIEW_H - 6.5);
+      ctx.fillText(danger ? '▲ DANGER ▲' : 'BOB AUTO', 390, VIEW_H - 6.5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`PRESSION : ${press}%`, prX + prW / 2, VIEW_H - 6.5);
     }
 
     // 6. Toast narratif bas d'écran

@@ -1,12 +1,23 @@
-// Boss mécanique du Mont Sainte-Odile : MACHINE D'EXTRACTION SCHNOUKI (Frames 10-12 du storyboard)
-// Gigantesque pompe à roue à aubes & chaudières en laiton qui siphonne la source,
-// combattue au sol avec le trio et des passages aériens automatiques de Bob toutes les ~10 s.
+// Boss mécanique du Mont Sainte-Odile : MACHINE D'EXTRACTION SCHNOUKI (Sprite 16-bit dédié)
+// Colosse steampunk-alien (174x166) : dôme pilote Schnouki, bras foreuse gauche, bras plasma droit,
+// engrenages bronze, cuve d'eau pressurisée, roue à aubes géante, jauge PRESSION (0-100 % DANGER),
+// bulle tactique de Poe (« Visez les vannes de pression et les engrenages ! ») et soutien aérien de Bob.
 // Compatible 100 % avec le moteur de combat existant (getHitbox, takeDamage, update, render).
 
 import { aabbOverlap } from '../../../core/physics.js';
 import { EnemyProjectile } from '../../../entities/projectile.js';
 import { Schnouki } from '../../../entities/schnouki.js';
 import { Collectible } from '../../../entities/collectible.js';
+
+let cachedBossSprite = null;
+function getBossSprite() {
+  if (typeof Image === 'undefined') return null;
+  if (!cachedBossSprite) {
+    cachedBossSprite = new Image();
+    cachedBossSprite.src = './assets/sprites/sainte-odile/boss-machine-extraction.png';
+  }
+  return cachedBossSprite;
+}
 
 export class MachineExtractionSchnouki {
   constructor(arenaLeft, arenaRight, groundY) {
@@ -15,14 +26,15 @@ export class MachineExtractionSchnouki {
     this.arenaRight = arenaRight;
     this.groundY = groundY;
 
-    this.w = 104;
-    this.h = 82;
-    this.x = arenaRight - 134;
-    this.y = groundY - this.h;
-    this.targetY = groundY - this.h;
+    this.w = 174;
+    this.h = 166;
+    this.homeX = arenaRight - 186;
+    this.x = this.homeX;
+    this.y = groundY - 156;
+    this.targetY = groundY - 156;
 
-    this.hp = 960;
-    this.maxHp = 960;
+    this.hp = 980;
+    this.maxHp = 980;
     this.alive = true;
     this.dying = false;
     this.dyingTimer = 0;
@@ -34,48 +46,58 @@ export class MachineExtractionSchnouki {
     this.hitFlash = 0;
     this.boomTick = 0;
 
+    // Jauge de PRESSION (0 -> 100 % : ⚠ DANGER ⚠ au-dessus de 70 %, surpression à 100 %)
+    this.pressure = 38;
+    this.maxPressure = 100;
+
     // Bouclier hydraulique destructible en Phase 2 (instantanément brisé par le souffle de Bob !)
     this.shieldHp = 0;
     this.shieldMaxHp = 120;
-    this.shieldCooldown = 11.0;
+    this.shieldCooldown = 11.5;
 
     // Patterns télégraphiés (zéro chrono d'échec, rythme lisible)
-    this.attackTimer = 1.6;
+    this.attackTimer = 1.65;
     this.attackIndex = 0;
-    this.telegraphType = null; // 'hydro_jet' | 'steam_wave' | 'piston_slam'
+    this.telegraphType = null; // 'hydro_jet' | 'plasma_arc' | 'drill_wave'
     this.telegraphTimer = 0;
-    this.homeX = arenaRight - 134;
-    this.pistonOffset = 0;
-    this.reinforceTimer = 10.5;
+    this.reinforceTimer = 9.5;
 
-    // Soutien aérien automatique de Bob le Dragon toutes les ~10 s (Frame 11)
+    // Bulle tactique de Poe au début du combat
+    this.poeTipTimer = 6.2;
+
+    // Soutien aérien automatique de Bob le Dragon toutes les ~10 s
     this.bobInterval = 10.0;
-    this.bobCooldown = 5.5; // Premier passage rapide pour montrer Bob dès le début du combat
+    this.bobCooldown = 5.2;
     this.bobStrike = null; // { state: 'enter'|'fire'|'exit', timer, x, y, hitTicks }
     this.bobStrikeCount = 0;
+
+    // Précharge le sprite 16-bit dès l'instanciation
+    getBossSprite();
   }
 
   getHitbox() {
+    // Zone touchable généreuse couvrant tuyaux, engrenages, vannes & châssis central
     return {
-      x: this.x + 8,
-      y: this.y + 10,
-      w: this.w - 16,
-      h: this.h - 10,
+      x: this.x + 14,
+      y: this.y + 34,
+      w: this.w - 30,
+      h: this.h - 38,
     };
   }
 
   takeDamage(amount, game, fromBob = false) {
     if (!this.alive || this.dying) return;
     let dmg = amount;
+
     if (this.shieldHp > 0) {
       if (fromBob) {
-        // Le souffle de feu de Bob fait fondre instantanément le blindage hydraulique
         this.shieldHp = 0;
+        this.pressure = Math.max(15, this.pressure - 22);
         game?.audio?.playExplosion?.();
-        game?.particles?.spawnShockwave?.(this.x + this.w / 2, this.y + 38, '#ff9800', 76);
+        game?.particles?.spawnShockwave?.(this.x + 74, this.y + 94, '#ff9800', 84);
         game?.particles?.emitFloatingText?.(
-          this.x + this.w / 2,
-          this.y - 10,
+          this.x + 76,
+          this.y + 18,
           'BOB BRISE LE BLINDAGE !',
           '#ffca28'
         );
@@ -83,18 +105,21 @@ export class MachineExtractionSchnouki {
         const absorbed = Math.min(this.shieldHp, dmg);
         this.shieldHp -= absorbed;
         dmg = Math.max(2, Math.round((amount - absorbed) * 0.55));
-        game?.particles?.spawnHitSparks?.(this.x + this.w / 2, this.y + 28, '#80deea', 5);
+        game?.particles?.spawnHitSparks?.(this.x + 62, this.y + 84, '#80deea', 5);
         if (this.shieldHp <= 0) {
           game?.audio?.playExplosion?.();
-          game?.particles?.spawnShockwave?.(this.x + this.w / 2, this.y + 36, '#4fc3f7', 64);
+          game?.particles?.spawnShockwave?.(this.x + 72, this.y + 92, '#4fc3f7', 72);
           game?.particles?.emitFloatingText?.(
-            this.x + this.w / 2,
-            this.y - 6,
-            'BLINDAGE BRISÉ !',
+            this.x + 76,
+            this.y + 22,
+            'VANNE BRISÉE !',
             '#69f0ae'
           );
         }
       }
+    } else {
+      // Frapper les vannes & engrenages relâche la pression de la machine
+      this.pressure = Math.max(12, this.pressure - (fromBob ? 14 : 4));
     }
 
     this.hp = Math.max(0, this.hp - dmg);
@@ -105,8 +130,8 @@ export class MachineExtractionSchnouki {
       game?.camera?.shake?.(3.2, 0.16);
     }
     game?.particles?.spawnHitSparks?.(
-      this.x + this.w / 2 + (Math.random() * 28 - 14),
-      this.y + this.h / 2,
+      this.x + 38 + Math.random() * 68,
+      this.y + 62 + Math.random() * 58,
       fromBob ? '#ff9800' : '#fff59d',
       fromBob ? 7 : 4
     );
@@ -114,18 +139,18 @@ export class MachineExtractionSchnouki {
     if (this.phase === 1 && this.hp > 0 && this.hp <= this.maxHp * 0.52) {
       this.phase = 2;
       this.shieldHp = this.shieldMaxHp;
-      this.shieldCooldown = 12.0;
-      // Raccourcit l'attente de Bob si le bouclier vient de s'activer
+      this.shieldCooldown = 12.5;
+      this.pressure = Math.min(86, this.pressure + 20);
       this.bobCooldown = Math.min(this.bobCooldown, 3.5);
       game?.camera?.shake?.(4.5, 0.3);
       game?.particles?.emitFloatingText?.(
-        this.x + this.w / 2,
-        this.y - 14,
+        this.x + 78,
+        this.y + 12,
         'SURPRESSION PHASE 2 !',
-        '#4fc3f7'
+        '#ff7043'
       );
       game?.collectibles?.push?.(
-        new Collectible(this.arenaLeft + 146, this.groundY - 30, 'kougelhopf')
+        new Collectible(this.arenaLeft + 140, this.groundY - 30, 'kougelhopf')
       );
     }
 
@@ -133,6 +158,7 @@ export class MachineExtractionSchnouki {
       this.dying = true;
       this.dyingTimer = 2.2;
       this.shieldHp = 0;
+      this.pressure = 0;
       this.telegraphType = null;
       this.bobStrike = null;
       game?.audio?.playExplosion?.();
@@ -148,8 +174,8 @@ export class MachineExtractionSchnouki {
     this.bobStrike = {
       state: 'enter',
       timer: 0,
-      x: this.arenaLeft - 72,
-      y: 34,
+      x: this.arenaLeft - 74,
+      y: 44,
       hitTicks: 0,
     };
     game?.audio?.playGo?.();
@@ -173,14 +199,14 @@ export class MachineExtractionSchnouki {
 
     const b = this.bobStrike;
     b.timer += dt;
-    const hoverX = this.arenaLeft + 92;
-    const hoverY = 74;
+    const hoverX = this.arenaLeft + 88;
+    const hoverY = 82;
 
     if (b.state === 'enter') {
       const t = Math.min(1, b.timer / 0.72);
       const ease = 1 - Math.pow(1 - t, 3);
-      b.x = this.arenaLeft - 72 + (hoverX - (this.arenaLeft - 72)) * ease;
-      b.y = 30 + (hoverY - 30) * ease;
+      b.x = this.arenaLeft - 74 + (hoverX - (this.arenaLeft - 74)) * ease;
+      b.y = 40 + (hoverY - 40) * ease;
       if (t >= 1) {
         b.state = 'fire';
         b.timer = 0;
@@ -190,15 +216,14 @@ export class MachineExtractionSchnouki {
     } else if (b.state === 'fire') {
       b.x = hoverX + Math.sin(b.timer * 10) * 3;
       b.y = hoverY + Math.cos(b.timer * 8) * 3;
-      // 3 impacts de souffle de feu répartis sur 1,35 s (total ~66 dégâts + brise-bouclier)
       const expectedHits = Math.floor(b.timer / 0.42) + 1;
       if (expectedHits > b.hitTicks && b.hitTicks < 3) {
         b.hitTicks = expectedHits;
         this.takeDamage(24, game, true);
         game?.particles?.spawnExplosion?.(
-          this.x + 24 + Math.random() * 44,
-          this.y + 22 + Math.random() * 28,
-          0.95
+          this.x + 26 + Math.random() * 52,
+          this.y + 68 + Math.random() * 44,
+          1.0
         );
       }
       if (b.timer >= 1.38) {
@@ -208,7 +233,7 @@ export class MachineExtractionSchnouki {
     } else if (b.state === 'exit') {
       b.x -= 195 * dt;
       b.y -= 85 * dt;
-      if (b.timer >= 0.95 || b.x < this.arenaLeft - 90) {
+      if (b.timer >= 0.95 || b.x < this.arenaLeft - 92) {
         this.bobStrike = null;
       }
     }
@@ -218,28 +243,29 @@ export class MachineExtractionSchnouki {
     if (!this.alive) return;
     this.animTime += dt;
     if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
+    if (this.poeTipTimer > 0) this.poeTipTimer = Math.max(0, this.poeTipTimer - dt);
 
-    // Frame 12 : Destruction spectaculaire de la Machine (explosions + jets d'eau libérés !)
+    // Destruction spectaculaire (explosions + jets d'eau turquoise libérés)
     if (this.dying) {
       this.dyingTimer -= dt;
       this.boomTick -= dt;
       if (this.boomTick <= 0) {
         this.boomTick = 0.2;
-        const bx = this.x + 10 + Math.random() * (this.w - 20);
-        const by = this.y + 8 + Math.random() * (this.h - 18);
-        game?.particles?.spawnExplosion?.(bx, by, 1.25);
-        game?.particles?.spawnHitSparks?.(bx, by, '#4fc3f7', 6);
+        const bx = this.x + 18 + Math.random() * (this.w - 36);
+        const by = this.y + 24 + Math.random() * (this.h - 40);
+        game?.particles?.spawnExplosion?.(bx, by, 1.3);
+        game?.particles?.spawnHitSparks?.(bx, by, '#4fc3f7', 7);
         game?.audio?.playExplosion?.();
       }
       if (this.dyingTimer <= 0) {
         this.alive = false;
-        game?.particles?.spawnExplosion?.(this.x + this.w / 2, this.y + this.h / 2, 2.0);
-        game?.particles?.spawnShockwave?.(this.x + this.w / 2, this.y + this.h / 2, '#4fc3f7', 110);
+        game?.particles?.spawnExplosion?.(this.x + this.w / 2, this.y + this.h / 2, 2.2);
+        game?.particles?.spawnShockwave?.(this.x + this.w / 2, this.y + this.h / 2, '#4fc3f7', 124);
       }
       return;
     }
 
-    // Démarrage en pression de la Pompe (secousse + vapeur)
+    // Mise en pression initiale
     if (this.entering) {
       this.enterTimer -= dt;
       this.x = this.homeX + Math.sin(this.animTime * 42) * 2;
@@ -252,6 +278,20 @@ export class MachineExtractionSchnouki {
       return;
     }
 
+    // Montée progressive de la jauge PRESSION (0 -> 100 %)
+    const pressureRate = this.phase >= 2 ? 7.2 : 4.8;
+    this.pressure = Math.min(this.maxPressure, this.pressure + pressureRate * dt);
+    if (this.pressure >= 100) {
+      this.pressure = 38;
+      this._executeAttack('pressure_burst', game);
+      game?.particles?.emitFloatingText?.(
+        this.x + 76,
+        this.y + 18,
+        '⚠ DÉCHARGE DE PRESSION !',
+        '#ff7043'
+      );
+    }
+
     // Passage aérien automatique de Bob toutes les ~10 s
     this._updateBobStrike(dt, game);
 
@@ -262,37 +302,37 @@ export class MachineExtractionSchnouki {
         this.shieldHp = Math.round(this.shieldMaxHp * 0.75);
         this.shieldCooldown = 12.5;
         game?.particles?.emitFloatingText?.(
-          this.x + this.w / 2,
-          this.y - 8,
+          this.x + 76,
+          this.y + 20,
           'BLINDAGE HYDRO !',
           '#80deea'
         );
       }
     }
 
-    // Renfort léger occasionnel + plat alsacien
+    // Petits drones Schnouki volants + plat alsacien périodique
     this.reinforceTimer -= dt;
     if (this.reinforceTimer <= 0) {
-      this.reinforceTimer = this.phase >= 2 ? 11.5 : 14.5;
+      this.reinforceTimer = this.phase >= 2 ? 10.5 : 13.5;
       const aliveMinions = (game?.enemies || []).filter((e) => e.alive).length;
       if (aliveMinions < 2 && game?.enemies) {
-        const spawnX = this.arenaLeft + 52;
-        const minion = new Schnouki(this.phase >= 2 ? 'technicien' : 'soldat', spawnX, this.groundY - 34);
+        const spawnX = this.arenaLeft + 185;
+        const minion = new Schnouki('volant', spawnX, 92 + Math.random() * 24);
         minion.arenaId = 'boss_pompe';
         game.enemies.push(minion);
       }
       if (game?.collectibles && game.collectibles.length < 2) {
         game.collectibles.push(
-          new Collectible(this.arenaLeft + 92 + Math.random() * 145, this.groundY - 30, 'bretzel')
+          new Collectible(this.arenaLeft + 88 + Math.random() * 130, this.groundY - 30, 'bretzel')
         );
       }
     }
 
-    // Légère vibration mécanique des pistons
-    this.pistonOffset = Math.sin(this.animTime * (this.phase >= 2 ? 12 : 7)) * 3;
-    this.x = this.homeX + Math.sin(this.animTime * 2.4) * 3;
+    // Vibration mécanique subtile de la machine
+    const rumble = this.pressure >= 75 ? 2.2 : 1.0;
+    this.x = this.homeX + Math.sin(this.animTime * 16) * rumble;
 
-    // Télégraphe & exécution des attaques de la Pompe
+    // Télégraphe & exécution des attaques (bras plasma droit, foreuse gauche, jets d'eau)
     if (this.telegraphType) {
       this.telegraphTimer -= dt;
       if (this.telegraphTimer <= 0) {
@@ -304,16 +344,16 @@ export class MachineExtractionSchnouki {
       if (this.attackTimer <= 0) {
         const patterns =
           this.phase >= 2
-            ? ['hydro_jet', 'steam_wave', 'piston_slam']
-            : ['hydro_jet', 'steam_wave'];
+            ? ['hydro_jet', 'plasma_arc', 'drill_wave']
+            : ['hydro_jet', 'plasma_arc'];
         this.telegraphType = patterns[this.attackIndex % patterns.length];
         this.attackIndex += 1;
-        this.telegraphTimer = this.phase >= 2 ? 0.55 : 0.72;
+        this.telegraphTimer = this.phase >= 2 ? 0.56 : 0.72;
         this.attackTimer = this.phase >= 2 ? 2.25 : 2.75;
       }
     }
 
-    // Contact direct avec le chat actif (respecte garde et invincibilité)
+    // Contact direct (respecte la garde et l'invincibilité)
     if (game?.player && aabbOverlap(this.getHitbox(), game.player.getHurtbox())) {
       game.player.takeDamage(15, game, this.x + this.w / 2);
     }
@@ -322,39 +362,49 @@ export class MachineExtractionSchnouki {
   _executeAttack(type, game) {
     if (!game?.enemyProjectiles) return;
     if (type === 'hydro_jet') {
-      // Salve de jets d'eau siphonnée sous haute pression
       const count = this.phase >= 2 ? 4 : 3;
       for (let i = 0; i < count; i++) {
         const angle = Math.PI + (i - (count - 1) / 2) * 0.19;
         const speed = this.phase >= 2 ? 156 : 134;
-        const vx = Math.cos(angle) * speed;
-        const vy = Math.sin(angle) * speed * 0.52;
         game.enemyProjectiles.push(
-          new EnemyProjectile(this.x + 6, this.y + 28, vx, vy, 12, '#29b6f6', 'bubble')
+          new EnemyProjectile(
+            this.x + 24,
+            this.y + 84,
+            Math.cos(angle) * speed,
+            Math.sin(angle) * speed * 0.5,
+            12,
+            '#29b6f6',
+            'bubble'
+          )
         );
       }
       game?.audio?.playBretzelBeam?.();
-    } else if (type === 'steam_wave') {
-      // Onde de vapeur dorée rasant les pavés (à sauter !)
-      game.camera?.shake?.(3.2, 0.2);
-      game.particles?.spawnDust?.(this.x + 4, this.groundY, 8);
+    } else if (type === 'plasma_arc') {
+      // Salve violette tirée depuis le bras plasma droit vers le joueur
+      const px = game?.player ? game.player.x + game.player.w / 2 : this.arenaLeft + 110;
+      const py = game?.player ? game.player.y + game.player.h / 2 : this.groundY - 18;
+      const sx = this.x + 154;
+      const sy = this.y + 46;
+      const dx = px - sx;
+      const dy = py - sy;
+      const len = Math.max(1, Math.hypot(dx, dy));
+      const spd = this.phase >= 2 ? 155 : 135;
       game.enemyProjectiles.push(
-        new EnemyProjectile(this.x + 2, this.groundY - 12, -158, 0, 14, '#ffca28', 'laser')
+        new EnemyProjectile(sx, sy, (dx / len) * spd, (dy / len) * spd, 13, '#ce93d8', 'bubble')
       );
-      if (this.phase >= 2) {
+      game?.audio?.playPaw?.(true);
+    } else if (type === 'drill_wave' || type === 'pressure_burst') {
+      game.camera?.shake?.(4.2, 0.25);
+      game.particles?.spawnDust?.(this.x + 18, this.groundY, 8);
+      game.enemyProjectiles.push(
+        new EnemyProjectile(this.x + 16, this.groundY - 12, -162, 0, 14, '#ffca28', 'laser')
+      );
+      if (this.phase >= 2 || type === 'pressure_burst') {
         game.enemyProjectiles.push(
-          new EnemyProjectile(this.x + 2, this.groundY - 28, -138, 0, 12, '#80deea', 'bubble')
+          new EnemyProjectile(this.x + 24, this.y + 52, -136, -32, 11, '#4fc3f7', 'bubble'),
+          new EnemyProjectile(this.x + 24, this.y + 74, -158, 12, 11, '#ce93d8', 'bubble')
         );
       }
-      game?.audio?.playPaw?.(true);
-    } else if (type === 'piston_slam') {
-      // Coup de bélier hydraulique : double onde + pluie de bulles
-      game.camera?.shake?.(4.5, 0.28);
-      game.enemyProjectiles.push(
-        new EnemyProjectile(this.x + 4, this.groundY - 12, -172, 0, 14, '#ff7043', 'laser'),
-        new EnemyProjectile(this.x + 14, this.y + 14, -120, -45, 11, '#4fc3f7', 'bubble'),
-        new EnemyProjectile(this.x + 14, this.y + 14, -165, -28, 11, '#4fc3f7', 'bubble')
-      );
       game?.audio?.playExplosion?.();
     }
   }
@@ -367,139 +417,146 @@ export class MachineExtractionSchnouki {
     const x = Math.round(this.x);
     const y = Math.round(this.y);
     const flash = this.hitFlash > 0;
-    const wheelAngle = this.animTime * (this.phase >= 2 ? 5.2 : 3.2);
+    const pulse = 0.55 + Math.sin(this.animTime * 8) * 0.45;
+    const sprite = getBossSprite();
 
-    // Ombre au sol
-    ctx.fillStyle = 'rgba(18, 14, 12, 0.5)';
-    ctx.fillRect(x + 4, this.groundY - 2, this.w - 4, 6);
-
-    // Socle lourd en fonte & engrenages bas
-    ctx.fillStyle = flash ? '#ffffff' : '#2c2523';
-    ctx.fillRect(x + 6, y + 66, 86, 16);
-    ctx.fillStyle = flash ? '#fff59d' : '#544741';
-    ctx.fillRect(x + 10, y + 69, 78, 10);
-
-    // Chaudière principale en laiton & cuivre riveté (centre-gauche)
-    ctx.fillStyle = flash ? '#ffffff' : '#7b4f2b';
-    ctx.fillRect(x + 14, y + 26, 48, 42);
-    ctx.fillStyle = flash ? '#fff59d' : '#b87a3d';
-    ctx.fillRect(x + 18, y + 29, 40, 12);
-    ctx.fillStyle = '#e0a960';
-    ctx.fillRect(x + 20, y + 31, 34, 4);
-    // Bandes de cerclage fonte
-    ctx.fillStyle = '#3e2d24';
-    ctx.fillRect(x + 14, y + 42, 48, 3);
-    ctx.fillRect(x + 14, y + 56, 48, 3);
-
-    // Cheminées de vapeur (haut-centre)
-    ctx.fillStyle = flash ? '#ffffff' : '#4a3c35';
-    ctx.fillRect(x + 44, y - 6, 12, 32);
-    ctx.fillRect(x + 60, y + 4, 10, 24);
-    ctx.fillStyle = '#b87a3d';
-    ctx.fillRect(x + 42, y - 8, 16, 4);
-    ctx.fillRect(x + 58, y + 2, 14, 4);
-    // Volutes de vapeur animées
-    const puff = (this.animTime * 22) % 18;
-    ctx.fillStyle = 'rgba(236, 244, 248, 0.65)';
-    ctx.fillRect(x + 46, Math.round(y - 14 - puff), 8, 6);
-    ctx.fillRect(x + 62, Math.round(y - 6 - ((puff + 9) % 18)), 6, 5);
-
-    // Cuve d'eau pressurisée en verre (centre-haut gauche)
-    ctx.fillStyle = '#10242e';
-    ctx.fillRect(x + 20, y + 8, 20, 20);
-    const wBob = Math.round(Math.sin(this.animTime * 8) * 2);
-    ctx.fillStyle = '#29b6f6';
-    ctx.fillRect(x + 22, y + 12 + wBob, 16, 14 - wBob);
-    ctx.fillStyle = '#b3e5fc';
-    ctx.fillRect(x + 24, y + 13 + wBob, 4, 9);
-
-    // Dôme pilote Schnouki (au-dessus de la cuve)
-    ctx.fillStyle = '#80deea';
-    ctx.fillRect(x + 22, y - 4, 16, 12);
-    ctx.fillStyle = '#66bb6a';
-    ctx.fillRect(x + 26, y, 8, 8);
-    ctx.fillStyle = '#e040fb';
-    ctx.fillRect(x + 25, y + 2, 6, 3);
-
-    // Grande ROUE À AUBES rotative en bois & bronze (droite de la machine, Frame 10-11)
-    const wx = x + 80;
-    const wy = y + 52;
-    const wr = 24;
-    ctx.fillStyle = '#3e2723';
+    // 1. Ombre d'ancrage au sol
+    ctx.fillStyle = 'rgba(14, 12, 18, 0.46)';
     ctx.beginPath();
-    ctx.arc(wx, wy, wr + 2, 0, Math.PI * 2);
+    ctx.ellipse(x + 88, this.groundY + 1, 74, 7, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = flash ? '#ffffff' : '#a16b3b';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(wx, wy, wr - 2, 0, Math.PI * 2);
-    ctx.stroke();
-    // Pales rotatives
-    ctx.strokeStyle = '#d7a161';
-    ctx.lineWidth = 3;
-    for (let i = 0; i < 6; i++) {
-      const a = wheelAngle + (i * Math.PI) / 3;
-      ctx.beginPath();
-      ctx.moveTo(wx, wy);
-      ctx.lineTo(wx + Math.cos(a) * wr, wy + Math.sin(a) * wr);
-      ctx.stroke();
+
+    // 2. Volutes de vapeur vivantes sortant des cheminées derrière/au-dessus du sprite
+    const puff1 = (this.animTime * 22) % 24;
+    const puff2 = ((this.animTime * 22) + 12) % 24;
+    ctx.fillStyle = this.pressure >= 75 ? 'rgba(255, 204, 188, 0.55)' : 'rgba(232, 240, 244, 0.48)';
+    ctx.fillRect(x + 62, Math.round(y + 18 - puff1), 10, 7);
+    ctx.fillRect(x + 118, Math.round(y + 12 - puff2), 12, 8);
+
+    // 3. Sprite pixel-art 16-bit haute fidélité de la Machine d'Extraction Schnouki
+    if (sprite && sprite.naturalWidth > 0) {
+      ctx.save();
+      if (flash) {
+        ctx.filter = 'brightness(2.2) contrast(1.1)';
+      }
+      ctx.drawImage(sprite, x, y, this.w, this.h);
+      ctx.restore();
+    } else {
+      // Fallback léger hors navigateur (tests unitaires Node)
+      ctx.fillStyle = flash ? '#ffffff' : '#7b4f2b';
+      ctx.fillRect(x + 20, y + 36, 130, 120);
     }
-    ctx.lineWidth = 1;
-    ctx.fillStyle = '#ffca28';
-    ctx.fillRect(wx - 4, wy - 4, 8, 8);
-    // Éclaboussures turquoise sous la roue à aubes
-    ctx.fillStyle = '#4fc3f7';
-    ctx.fillRect(wx - 18, y + 74 + (Math.floor(this.animTime * 14) % 3), 36, 5);
+
+    // 4. Animations vivantes par-dessus le sprite :
+    // 4a. Éclaboussures turquoise sous la roue à aubes
+    const splashShift = Math.floor(this.animTime * 16) % 4;
+    ctx.fillStyle = 'rgba(79, 195, 247, 0.8)';
+    ctx.fillRect(x + 56, y + 148 + (splashShift % 2), 34, 6);
     ctx.fillStyle = '#e1f5fe';
-    ctx.fillRect(wx - 12, y + 73, 10, 2);
-    ctx.fillRect(wx + 4, y + 75, 10, 2);
+    ctx.fillRect(x + 60 + splashShift * 3, y + 146, 8, 3);
+    ctx.fillRect(x + 76 - splashShift * 2, y + 150, 10, 2);
 
-    // Buse d'extraction / canon hydro-piston (avant gauche)
-    const px = Math.round(x + 2 + this.pistonOffset);
-    ctx.fillStyle = '#37474f';
-    ctx.fillRect(px, y + 32, 16, 12);
-    ctx.fillStyle = '#0288d1';
-    ctx.fillRect(px - 4, y + 34, 8, 8);
-    ctx.fillStyle = '#80deea';
-    ctx.fillRect(px - 6, y + 36, 4, 4);
+    // 4b. Éclair plasma violet pulsant sur le bras droit
+    ctx.fillStyle = `rgba(224, 144, 255, ${(0.45 + 0.5 * pulse).toFixed(2)})`;
+    ctx.fillRect(x + 152, y + 40, 14, 8);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x + 156 + (Math.floor(this.animTime * 20) % 5), y + 43, 5, 2);
 
-    // Jets d'eau libérés en cas de destruction (Frame 12)
+    // 4c. Points faibles mis en valeur : engrenages bronze (gauche) & vanne de pression (centre-droit)
+    const targetAlpha = (0.35 + 0.45 * pulse).toFixed(2);
+    ctx.strokeStyle = `rgba(255, 213, 79, ${targetAlpha})`;
+    ctx.strokeRect(x + 27.5, y + 58.5, 24, 24);
+    ctx.strokeRect(x + 109.5, y + 107.5, 16, 16);
+
+    // 4d. Jets d'eau libérés lors de la destruction finale
     if (this.dying) {
-      ctx.fillStyle = 'rgba(79, 195, 247, 0.85)';
-      ctx.fillRect(x + 26, y - 42, 10, 56);
-      ctx.fillRect(x + 68, y - 34, 12, 48);
+      ctx.fillStyle = 'rgba(79, 195, 247, 0.88)';
+      ctx.fillRect(x + 54, y - 24, 12, 72);
+      ctx.fillRect(x + 114, y - 16, 14, 64);
       ctx.fillStyle = '#e1f5fe';
-      ctx.fillRect(x + 29, y - 40, 4, 48);
+      ctx.fillRect(x + 58, y - 20, 4, 62);
     }
 
-    // Télégraphe d'attaque bien lisible
+    // 5. Télégraphe d'attaque bien lisible (bras foreuse / plasma / jet d'eau)
     if (this.telegraphType) {
-      const pulse = 0.55 + Math.sin(this.animTime * 22) * 0.45;
-      ctx.fillStyle =
-        this.telegraphType === 'hydro_jet'
-          ? `rgba(79, 195, 247, ${pulse.toFixed(2)})`
-          : `rgba(255, 167, 38, ${pulse.toFixed(2)})`;
-      ctx.fillRect(x - 14, y + 20, 12, 12);
+      const tp = 0.55 + Math.sin(this.animTime * 22) * 0.45;
+      const isPlasma = this.telegraphType === 'plasma_arc';
+      const tx = isPlasma ? x + 154 : x + 10;
+      const ty = isPlasma ? y + 26 : y + 44;
+      ctx.fillStyle = isPlasma
+        ? `rgba(206, 147, 216, ${tp.toFixed(2)})`
+        : this.telegraphType === 'hydro_jet'
+          ? `rgba(79, 195, 247, ${tp.toFixed(2)})`
+          : `rgba(255, 167, 38, ${tp.toFixed(2)})`;
+      ctx.fillRect(tx, ty, 12, 12);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 7px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('!', x - 8, y + 29);
+      ctx.fillText('!', tx + 6, ty + 9);
     }
 
-    // Bouclier hydraulique actif en Phase 2
+    // 6. Bouclier hydraulique actif en Phase 2
     if (this.shieldHp > 0) {
       ctx.strokeStyle = '#80deea';
       ctx.lineWidth = 2;
-      ctx.strokeRect(x - 6, y - 4, this.w + 14, this.h + 6);
-      ctx.fillStyle = 'rgba(41, 182, 246, 0.16)';
-      ctx.fillRect(x - 6, y - 4, this.w + 14, this.h + 6);
+      ctx.strokeRect(x + 6, y + 14, this.w - 12, this.h - 14);
+      ctx.fillStyle = 'rgba(41, 182, 246, 0.14)';
+      ctx.fillRect(x + 6, y + 14, this.w - 12, this.h - 14);
       ctx.lineWidth = 1;
     }
 
-    // Frame 11 : Rendu de BOB LE DRAGON en piqué aérien crachant son souffle de feu !
+    // 7. Poe en vol + bulle tactique au début du combat (« Visez les vannes de pression et les engrenages ! »)
+    if (this.poeTipTimer > 0 && !this.dying) {
+      this._renderPoeTacticalTip(ctx);
+    }
+
+    // 8. Bob le Dragon en piqué aérien crachant son souffle de feu !
     if (this.bobStrike) {
       this._renderBobAirStrike(ctx, assets, x, y);
     }
+
+    ctx.restore();
+  }
+
+  _renderPoeTacticalTip(ctx) {
+    const alpha = Math.min(1, this.poeTipTimer * 1.4);
+    const px = this.arenaLeft + 84;
+    const py = 74 + Math.round(Math.sin(this.animTime * 4) * 3);
+    const flap = Math.round(Math.sin(this.animTime * 11) * 4);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // Poe en vol
+    ctx.fillStyle = '#141923';
+    ctx.fillRect(px - 6, py - 5, 12, 9);
+    ctx.fillRect(px - 4, py - 11, 8, 7);
+    ctx.fillStyle = '#ffca28';
+    ctx.fillRect(px + 4, py - 8, 4, 3);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(px + 1, py - 9, 2, 2);
+    ctx.fillStyle = '#1c2433';
+    ctx.fillRect(px - 14, py - 3 + flap, 9, 4);
+    ctx.fillRect(px + 5, py - 3 - flap, 9, 4);
+
+    // Bulle BD blanche 16-bit
+    const bx = px + 14;
+    const by = py - 24;
+    const bw = 116;
+    const bh = 30;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = '#1e272e';
+    ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+    // Queue de bulle
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(bx - 4, by + 16, 5, 4);
+
+    ctx.fillStyle = '#1a202c';
+    ctx.font = 'bold 6px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('Visez les vannes de', bx + bw / 2, by + 12);
+    ctx.fillText('pression et engrenages !', bx + bw / 2, by + 22);
 
     ctx.restore();
   }
@@ -509,48 +566,44 @@ export class MachineExtractionSchnouki {
     const bx = Math.round(b.x);
     const by = Math.round(b.y);
 
-    // Souffle de feu massif de Bob vers la Machine d'Extraction
+    // Souffle de feu massif de Bob vers les tuyaux & engrenages de la Machine
     if (b.state === 'fire') {
-      const mouthX = bx + 54;
+      const mouthX = bx + 58;
       const mouthY = by + 26;
-      const targetX = bossX + 34;
-      const targetY = bossY + 34;
-      const flicker = Math.sin(this.animTime * 36) * 4;
+      const targetX = bossX + 42;
+      const targetY = bossY + 86;
+      const flicker = Math.sin(this.animTime * 36) * 5;
 
-      // Cône externe orange-rouge
-      ctx.fillStyle = 'rgba(255, 87, 34, 0.84)';
+      ctx.fillStyle = 'rgba(255, 87, 34, 0.86)';
       ctx.beginPath();
-      ctx.moveTo(mouthX, mouthY - 3);
-      ctx.lineTo(targetX, targetY - 22 + flicker);
-      ctx.lineTo(targetX + 18, targetY + 18 - flicker);
-      ctx.lineTo(mouthX, mouthY + 4);
+      ctx.moveTo(mouthX, mouthY - 4);
+      ctx.lineTo(targetX, targetY - 26 + flicker);
+      ctx.lineTo(targetX + 20, targetY + 22 - flicker);
+      ctx.lineTo(mouthX, mouthY + 5);
       ctx.closePath();
       ctx.fill();
 
-      // Cœur doré intense
-      ctx.fillStyle = 'rgba(255, 213, 79, 0.92)';
+      ctx.fillStyle = 'rgba(255, 213, 79, 0.94)';
       ctx.beginPath();
       ctx.moveTo(mouthX, mouthY - 1);
-      ctx.lineTo(targetX - 4, targetY - 11 - flicker * 0.5);
-      ctx.lineTo(targetX + 6, targetY + 8 + flicker * 0.5);
+      ctx.lineTo(targetX - 4, targetY - 13 - flicker * 0.5);
+      ctx.lineTo(targetX + 8, targetY + 10 + flicker * 0.5);
       ctx.lineTo(mouthX, mouthY + 2);
       ctx.closePath();
       ctx.fill();
 
-      // Éclats incandescents sur le blindage
       ctx.fillStyle = '#fffde7';
-      ctx.fillRect(targetX - 4, targetY - 6 + Math.round(flicker), 12, 10);
+      ctx.fillRect(targetX - 4, targetY - 6 + Math.round(flicker), 14, 12);
     }
 
-    // Sprite pixel-art de Bob en vol (tourné vers la droite)
     const img = assets?.get?.('bob_fly') || assets?.get?.('bob_idle');
     if (img && img.naturalWidth > 0) {
-      ctx.drawImage(img, bx, by, 62, 52);
+      ctx.drawImage(img, bx, by, 66, 54);
     } else {
       ctx.fillStyle = '#43a047';
-      ctx.fillRect(bx, by, 52, 38);
+      ctx.fillRect(bx, by, 54, 40);
       ctx.fillStyle = '#ffca28';
-      ctx.fillRect(bx + 42, by + 12, 10, 8);
+      ctx.fillRect(bx + 44, by + 12, 10, 8);
     }
   }
 }
