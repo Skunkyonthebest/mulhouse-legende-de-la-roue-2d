@@ -48,14 +48,11 @@ const MULHOUSE_LAMPS = [
   // TAB-16 (7200..7680) — 18 Grand'Rue (Chapelle)
   { x: 7200 + 74, y: 147, r: 38, phase: 2.9 },
   { x: 7200 + 415, y: 154, r: 34, phase: 1.1, subtle: true },
-  // TAB-17 (7680..8160) — 19 Grand'Rue (Cour)
-  { x: 7680 + 74, y: 146, r: 38, phase: 0.6 },
-  { x: 7680 + 415, y: 154, r: 36, phase: 3.2, subtle: true },
-  // TAB-18 (8160..8640) — Bibliothèque Grand'Rue
-  { x: 8160 + 68, y: 146, r: 42, phase: 1.3 },
+  // TAB-18 (7680..8160) — Bibliothèque Grand'Rue
+  { x: 7680 + 68, y: 146, r: 42, phase: 1.3 },
 ];
 
-// Arbres réels mesurés sur TAB-02, 03, 04, 06 et le parcours arboré Place Guillaume Tell -> Grand'Rue (TAB-12..18)
+// Arbres réels mesurés sur TAB-02, 03, 04, 06 et le parcours arboré Place Guillaume Tell -> Bibliothèque (TAB-12..16, TAB-18)
 const MULHOUSE_TREES = [
   { xMin: 836, xMax: 944, yTop: 34, yBot: 146, count: 6 },   // TAB-02 grand arbre droit
   { xMin: 1236, xMax: 1340, yTop: 106, yBot: 174, count: 5 }, // TAB-03 arbre central
@@ -65,9 +62,8 @@ const MULHOUSE_TREES = [
   { xMin: 5840, xMax: 6160, yTop: 28, yBot: 140, count: 5 },  // TAB-13 Rue Alfred Engel 1
   { xMin: 6300, xMax: 6660, yTop: 28, yBot: 140, count: 5 },  // TAB-14 Rue Alfred Engel 2
   { xMin: 6760, xMax: 7020, yTop: 28, yBot: 140, count: 4 },  // TAB-15 Square Alfred Engel
-  { xMin: 7240, xMax: 7480, yTop: 24, yBot: 120, count: 4 },  // TAB-16 18 Grand'Rue
-  { xMin: 7720, xMax: 7980, yTop: 24, yBot: 120, count: 4 },  // TAB-17 19 Grand'Rue
-  { xMin: 8175, xMax: 8265, yTop: 24, yBot: 128, count: 4 },  // TAB-18 Bibliothèque Grand'Rue
+  { xMin: 7240, xMax: 7480, yTop: 24, yBot: 120, count: 4 },  // TAB-16 18 Grand'Rue (Chapelle)
+  { xMin: 7695, xMax: 7785, yTop: 24, yBot: 128, count: 4 },  // TAB-18 Bibliothèque Grand'Rue
 ];
 
 // Fontaine Place des Victoires (TAB-08, worldX = 3360)

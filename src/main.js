@@ -398,12 +398,13 @@ class MulhouseGame {
     }
 
     // Place le joueur libre sur le parvis de la Bibliothèque Grand'Rue (TAB-18) avec Poe perché sur sa corniche
+    const libLockX = this.finale?.cfg?.meioLibraryFinale?.lockX ?? 7680;
     this.camera.levelWidth = this.level.width;
     this.camera.unlock();
-    this.camera.minX = 8160;
-    this.camera.x = 8160;
-    this.camera.lockAt(8160);
-    this.player.x = 8248;
+    this.camera.minX = libLockX;
+    this.camera.x = libLockX;
+    this.camera.lockAt(libLockX);
+    this.player.x = libLockX + 88;
     this.player.y = this.level.groundY - this.player.h;
     this.player.vx = 0;
     this.player.vy = 0;
@@ -414,7 +415,7 @@ class MulhouseGame {
     this.carnet.unlock('bibliotheque_legendes');
     this.poe.reset();
     this.poeDebugIdx = 2; // Commence sur CROAK, puis K cycle vers ALERT -> PERCH -> FLAP
-    this.poe.perchAt(8442, 162, {
+    this.poe.perchAt(libLockX + 282, 162, {
       mode: 'world',
       facing: -1,
       drawCornice: true,

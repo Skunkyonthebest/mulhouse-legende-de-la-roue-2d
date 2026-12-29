@@ -4,12 +4,12 @@
   "skippable": true,
   "skipLabel": "[ENTRÉE / ESPACE / TAP] PASSER LA SCÈNE",
   "staging": {
-    "lockX": 8160,
-    "triggerX": 8248,
-    "catStandX": 8262,
-    "meioStartX": 8612,
-    "meioStandX": 8468,
-    "poePerchX": 8382,
+    "lockX": 7680,
+    "triggerX": 7768,
+    "catStandX": 7782,
+    "meioStartX": 8132,
+    "meioStandX": 7988,
+    "poePerchX": 7902,
     "poePerchY": 148
   },
   "steps": [

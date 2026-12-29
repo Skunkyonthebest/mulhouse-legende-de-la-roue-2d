@@ -985,13 +985,13 @@ export class FinaleAct1AController {
         this.level.title = 'PLACE GUILLAUME TELL';
       } else if (px < 7200) {
         this.level.title = '9 RUE ALFRED ENGEL — SQUARE';
-      } else if (px < 8160) {
-        this.level.title = "18-19 GRAND'RUE";
+      } else if (px < 7680) {
+        this.level.title = "18 GRAND'RUE — CHAPELLE";
       } else {
         this.level.title = "BIBLIOTHÈQUE GRAND'RUE";
       }
 
-      if (px >= 8188 && !this.bibliothequeModalShown) {
+      if (px >= 7708 && !this.bibliothequeModalShown) {
         this.bibliothequeModalShown = true;
         if (game.openPoePatrimoineModal?.('bibliotheque')) {
           return true;
@@ -1426,29 +1426,29 @@ export class FinaleAct1AController {
     const gy = this.level.groundY || 236;
     this.grandRuePopulated = true;
 
-    // Caisses & barils destructibles (rythme arcade de Place Guillaume Tell à 19 Grand'Rue)
+    // Caisses & barils destructibles (rythme arcade de Place Guillaume Tell à 18 Grand'Rue — Chapelle)
     game.destructibles = [
       new DestructibleCrate(5540, gy - 32, 'weapon_bretzel'),
       new ExplosiveBarrel(5980, gy - 28),
       new DestructibleCrate(6390, gy - 32, 'kougelhopf'),
       new DestructibleCrate(6890, gy - 32, 'weapon_laser'),
-      new ExplosiveBarrel(7390, gy - 28),
-      new DestructibleCrate(7510, gy - 32, 'bretzel'),
-      new DestructibleCrate(7860, gy - 32, 'choucroute'),
+      new ExplosiveBarrel(7260, gy - 28),
+      new DestructibleCrate(7430, gy - 32, 'bretzel'),
+      new DestructibleCrate(7580, gy - 32, 'choucroute'),
     ];
 
-    // Quelques Schnoukis espacés (sans arène verrouillée bloquante)
+    // 10 Schnoukis espacés (même intensité d'action sur TAB-12..TAB-16 juste avant la Bibliothèque)
     game.enemies = [
       new Schnouki('soldat', 5660, gy - 32),
       new Schnouki('kamikaze', 6090, gy - 32),
       new Schnouki('volant', 6260, gy - 112),
       new Schnouki('technicien', 6540, gy - 32),
       new Schnouki('soldat', 6670, gy - 32),
-      new Schnouki('lourd', 7040, gy - 40),
-      new Schnouki('volant', 7290, gy - 108),
-      new Schnouki('kamikaze', 7580, gy - 32),
-      new Schnouki('soldat', 7920, gy - 32),
-      new Schnouki('technicien', 8040, gy - 32),
+      new Schnouki('lourd', 6980, gy - 40),
+      new Schnouki('volant', 7220, gy - 108),
+      new Schnouki('kamikaze', 7370, gy - 32),
+      new Schnouki('soldat', 7490, gy - 32),
+      new Schnouki('technicien', 7605, gy - 32),
     ];
   }
 
@@ -1698,7 +1698,7 @@ export class FinaleAct1AController {
 
       game.bob = null;
       game.destructibles = [];
-      game.player.x = meioCfg.catStandX || 8262;
+      game.player.x = meioCfg.catStandX || 7782;
       game.player.y = this.level.groundY - game.player.h;
       game.player.vx = 0;
       game.player.vy = 0;

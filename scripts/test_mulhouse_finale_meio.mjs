@@ -81,11 +81,16 @@ function createMockGame(level, startCatIndex = 1) {
   };
 }
 
-// ── 1. Manifeste segments TAB-12..TAB-18 & 3 planches Meio présentes ──────────
+// ── 1. Manifeste segments TAB-12..TAB-16 -> TAB-18 (sans doublon TAB-17) & planches Meio ──
 {
   const level = createLevel1Reunion();
-  assert.equal(level.width, 8640, 'Largeur totale attendue 8640 px (TAB-01..TAB-18)');
-  const newIds = ['TAB-12', 'TAB-13', 'TAB-14', 'TAB-15', 'TAB-16', 'TAB-17', 'TAB-18'];
+  assert.equal(level.width, 8160, 'Largeur totale attendue 8160 px (TAB-01..TAB-16 + TAB-18 sans doublon TAB-17)');
+  assert.equal(
+    level.segments.some((s) => s.id === 'TAB-17'),
+    false,
+    'Le doublon TAB-17 (19 Grand’Rue) ne doit plus apparaître avant la Bibliothèque'
+  );
+  const newIds = ['TAB-12', 'TAB-13', 'TAB-14', 'TAB-15', 'TAB-16', 'TAB-18'];
   newIds.forEach((id, idx) => {
     const seg = level.segments.find((s) => s.id === id);
     assert.ok(seg, `Segment ${id} manquant dans mulhouse-segments.json`);
@@ -110,7 +115,7 @@ function createMockGame(level, startCatIndex = 1) {
   );
   assert.ok(cutscene.steps.length >= 6, 'cutscene-meio.json doit contenir la scène longue');
   assert.ok(cutscene.loreStages.length >= 4, 'cutscene-meio.json doit définir une succession de niveaux-légendes');
-  console.log('✓ 1. Segments TAB-12..TAB-18, meio-sheet.png (5 états) & cutscene-meio.json vérifiés');
+  console.log('✓ 1. Segments TAB-12..TAB-16 -> TAB-18 (sans doublon), meio-sheet.png (5 états) & cutscene-meio.json vérifiés');
 }
 
 // ── 2. Boss vaincu -> Dépose par Bob -> CITY_HORIZONTAL & départ propre de Bob ─
@@ -134,6 +139,10 @@ function createMockGame(level, startCatIndex = 1) {
   assert.equal(game.player.activeIndex, 1, 'Le chat actif (Poppy) doit être conservé sur Bob');
   assert.equal(game.bob.verticalMode, false, 'Bob repasse en vue horizontale pour la dépose');
   assert.ok(game.enemies.length >= 6 && game.destructibles.length >= 5, 'Le tronçon Place Guillaume Tell -> Grand’Rue doit être peuplé');
+  assert.ok(
+    game.enemies.every((e) => e.x < 7680) && game.destructibles.every((d) => d.x < 7680),
+    'Les ennemis et caisses Grand’Rue doivent tous rester avant le parvis de la Bibliothèque (7680)'
+  );
 
   // Déroule la redescente continue des 5 étages de la cathédrale -> TAB-11 -> TAB-12 -> dépose délicate (~9.0 s)
   assert.equal(finale.isVerticalBackdropActive(), true, 'La redescente doit démarrer en décor vertical cathédrale (zéro coupure)');
@@ -178,7 +187,7 @@ function createMockGame(level, startCatIndex = 1) {
   assert.equal(game.bob.leaving, true, 'Bob doit continuer son envol hors de l’écran après la dépose');
   assert.equal(game.player.y + game.player.h, level.groundY, 'Le chat doit être posé exactement sur floorY');
   assert.ok(game.player.invulnTimer >= 1.5, 'Le chat doit recevoir une courte invincibilité à la dépose');
-  assert.equal(game.camera.locked, false, 'La caméra doit être déverrouillée sur 5280..8640');
+  assert.equal(game.camera.locked, false, 'La caméra doit être déverrouillée sur 5280..8160');
 
   // Bob quitte proprement l'écran sans jamais ré-embarquer le chat
   for (let i = 0; i < 80; i++) game.bob.updateParked(0.05, game);
@@ -196,8 +205,8 @@ function createMockGame(level, startCatIndex = 1) {
   finale.warpToStage('grandrue', game);
   assert.equal(finale.phase, 'grand_rue_crossing');
 
-  // Avance jusqu'au seuil de la Bibliothèque Grand'Rue (TAB-18)
-  game.player.x = 8260;
+  // Avance jusqu'au seuil de la Bibliothèque Grand'Rue (TAB-18, worldX = 7680)
+  game.player.x = 7780;
   const blocked = finale.update(0.05, game);
   assert.equal(blocked, true);
   assert.equal(finale.phase, 'meio_finale');

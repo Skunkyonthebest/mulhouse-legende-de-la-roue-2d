@@ -40,7 +40,7 @@ export const MEIO_SHEET_SPEC = {
   },
 };
 
-// Zones vitrées éclairées sur TAB-18 (Bibliothèque Grand'Rue, worldX = 8160) qui s'assombrissent lors du sort d'encre
+// Zones vitrées éclairées sur TAB-18 (Bibliothèque Grand'Rue, worldX = 7680) qui s'assombrissent lors du sort d'encre
 const LIBRARY_WINDOWS = [
   { ox: 125, y: 158, w: 56, h: 66 },
   { ox: 300, y: 162, w: 39, h: 54 },
@@ -51,12 +51,12 @@ export class MeioEntranceController {
   constructor(cfg = {}) {
     const staging = cutsceneData.staging || {};
     this.cfg = {
-      triggerX: staging.triggerX ?? 8248,
-      lockX: staging.lockX ?? 8160,
-      catStandX: staging.catStandX ?? 8262,
-      meioStartX: staging.meioStartX ?? 8612,
-      meioStandX: staging.meioStandX ?? 8468,
-      poePerchX: staging.poePerchX ?? 8382,
+      triggerX: staging.triggerX ?? 7768,
+      lockX: staging.lockX ?? 7680,
+      catStandX: staging.catStandX ?? 7782,
+      meioStartX: staging.meioStartX ?? 8132,
+      meioStandX: staging.meioStandX ?? 7988,
+      poePerchX: staging.poePerchX ?? 7902,
       poePerchY: staging.poePerchY ?? 148,
       nextChapter: 'legendes-alsace',
       nextChapterTitle: "LES LÉGENDES D'ALSACE",
@@ -160,7 +160,7 @@ export class MeioEntranceController {
       game.carnet?.unlock?.('bibliotheque_legendes');
 
       if (game.camera) {
-        game.camera.levelWidth = game.level?.width || 8640;
+        game.camera.levelWidth = game.level?.width || 8160;
         game.camera.lockAt(this.cfg.lockX);
         game.camera.x = this.cfg.lockX;
       }
@@ -291,7 +291,7 @@ export class MeioEntranceController {
 
       // Maintien du moteur 480x270 intact dans un cadre LORE_STAGE jouable
       if (game.camera) {
-        game.camera.levelWidth = game.level?.width || 8640;
+        game.camera.levelWidth = game.level?.width || 8160;
         game.camera.unlock();
         game.camera.minX = this.cfg.lockX;
         game.camera.x = this.cfg.lockX;

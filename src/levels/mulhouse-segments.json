@@ -221,21 +221,21 @@
     "grandRueCrossing": {
       "id": "grandrue",
       "startSegmentId": "TAB-12",
-      "endSegmentId": "TAB-17",
+      "endSegmentId": "TAB-16",
       "label": "Place Guillaume Tell → Rue Alfred Engel → Grand'Rue",
       "startX": 5280,
       "spawnX": 5350,
-      "endX": 8160
+      "endX": 7680
     },
     "meioLibraryFinale": {
       "id": "meio",
       "segmentId": "TAB-18",
       "label": "Bibliothèque Grand'Rue — Sort d'encre de Meio",
-      "triggerX": 8248,
-      "lockX": 8160,
-      "spawnX": 8215,
-      "catStandX": 8274,
-      "meioX": 8506,
+      "triggerX": 7768,
+      "lockX": 7680,
+      "spawnX": 7735,
+      "catStandX": 7794,
+      "meioX": 8026,
       "meioHoverY": 134,
       "nextChapter": "legendes-alsace",
       "nextChapterTitle": "LES LÉGENDES D'ALSACE"
@@ -448,20 +448,9 @@
       "propsSlots": []
     },
     {
-      "id": "TAB-17",
-      "file": "TAB-17_19-grand-rue-cour.png",
-      "worldX": 7680,
-      "width": 480,
-      "height": 270,
-      "floorY": 236,
-      "zone": "grand-rue",
-      "label": "19 Grand'Rue — Cour pavée",
-      "propsSlots": []
-    },
-    {
       "id": "TAB-18",
       "file": "TAB-18_bibliotheque-grand-rue.png",
-      "worldX": 8160,
+      "worldX": 7680,
       "width": 480,
       "height": 270,
       "floorY": 236,

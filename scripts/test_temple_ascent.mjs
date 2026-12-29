@@ -87,10 +87,10 @@ function createInput(overrides = {}) {
   };
 }
 
-// ── 1. Segments Mulhouse TAB-01..TAB-18 (8640 px) & 5 étages WebP 1:1 ─────────
+// ── 1. Segments Mulhouse TAB-01..TAB-16 + TAB-18 (8160 px) & 5 étages WebP 1:1 ──
 {
   const level = createMission1();
-  assert.equal(level.width, 8640, `level.width doit couvrir TAB-01..TAB-18 (8640 px), reçu ${level.width}`);
+  assert.equal(level.width, 8160, `level.width doit couvrir TAB-01..TAB-16 + TAB-18 (8160 px), reçu ${level.width}`);
   assert.equal(
     level.segments.some((s) => s.aerial),
     false,
