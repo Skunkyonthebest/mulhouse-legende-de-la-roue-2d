@@ -1,5 +1,5 @@
 // Caméra 2D arcade avec zoom dynamique mobile (1.35x exploration, 1.15x arène/boss),
-// suivi horizontal/vertical fluide, butée gauche, verrouillage d'arène et screen shake
+// suivi horizontal/vertical fluide, butée gauche et verrouillage d'arène (image 100 % stable, sans screen shake)
 
 export const VIEW_W = 480;
 export const VIEW_H = 270;
@@ -53,9 +53,12 @@ export class Camera2D {
     this.locked = false;
   }
 
-  shake(magnitude = 4, duration = 0.2) {
-    this.shakeMag = Math.max(this.shakeMag, magnitude);
-    this.shakeTime = Math.max(this.shakeTime, duration);
+  shake(_magnitude = 0, _duration = 0) {
+    // Caméra 100 % stable (screen shake désactivé globalement ; API no-op conservée pour compatibilité)
+    this.shakeMag = 0;
+    this.shakeTime = 0;
+    this.shakeOffsetX = 0;
+    this.shakeOffsetY = 0;
   }
 
   update(targetX, dt, options = {}) {
@@ -114,26 +117,17 @@ export class Camera2D {
       this.y += (desiredY - this.y) * Math.min(1, dt * 6);
     }
 
-    if (this.shakeTime > 0) {
-      this.shakeTime -= dt;
-      const intensity = this.shakeMag * Math.max(0, this.shakeTime / 0.25);
-      this.shakeOffsetX = (Math.random() * 2 - 1) * intensity;
-      this.shakeOffsetY = (Math.random() * 2 - 1) * intensity;
-    } else {
-      this.shakeMag = 0;
-      this.shakeOffsetX = 0;
-      this.shakeOffsetY = 0;
-    }
+    this.shakeMag = 0;
+    this.shakeTime = 0;
+    this.shakeOffsetX = 0;
+    this.shakeOffsetY = 0;
   }
 
   apply(ctx) {
     if (this.zoom !== 1) {
       ctx.scale(this.zoom, this.zoom);
     }
-    ctx.translate(
-      -Math.floor(this.x + this.shakeOffsetX),
-      -Math.floor(this.y + this.shakeOffsetY)
-    );
+    ctx.translate(-Math.floor(this.x), -Math.floor(this.y));
   }
 
   // Culling strict adapté au champ visible courant

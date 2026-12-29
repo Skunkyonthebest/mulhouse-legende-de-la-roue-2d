@@ -326,6 +326,20 @@ function createInput(overrides = {}) {
     'Des orbes d’armes Dragon Spirit doivent tomber périodiquement pendant Amiral Ciboulo'
   );
   console.log('✓ 4. Armes démesurées (Méga Feu, Méga Laser, Essaim Chercheur, CHAOS MAX 12 s) & drops Boss OK');
+
+  // ── 5. Stabilité caméra 100 % sans screen shake (Dragon Spirit + global) ──
+  game.camera.shake(7, 0.5);
+  game.camera.update(game.bob.x + game.bob.w / 2, 0.016, {
+    targetY: game.bob.y + game.bob.h / 2,
+    facing: 1,
+    isMobile: false,
+    groundY: level.groundY,
+  });
+  assert.equal(game.camera.shakeTime, 0, 'Camera2D.shake() ne doit plus activer de timer de tremblement');
+  assert.equal(game.camera.shakeMag, 0, 'Camera2D.shake() ne doit plus accumuler de magnitude');
+  assert.equal(game.camera.shakeOffsetX, 0, 'shakeOffsetX doit rester strictement nul');
+  assert.equal(game.camera.shakeOffsetY, 0, 'shakeOffsetY doit rester strictement nul');
+  console.log('✓ 5. Stabilité caméra 100 % sans tremblement (Camera2D.shake no-op) OK');
 }
 
 console.log('\n🎉 TOUS LES TESTS ASCENSION DU TEMPLE (DRAGON SPIRIT) ONT RÉUSSI !');

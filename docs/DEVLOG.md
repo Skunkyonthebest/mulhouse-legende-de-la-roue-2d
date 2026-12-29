@@ -236,4 +236,7 @@
 - **Recalage complet `-480 px` & rythme conservé (`src/data/cutscene-meio.json`, `src/entities/meioEntrance.js`, `src/levels/templeAscentPhase.js`, `src/levels/streetAtmosphere.js`, `src/main.js`)** : alignement de la scène de Meio, de la modale Poe « Bibliothèque », des lampadaires/feuilles et recentrage des 10 ennemis et 7 caisses/barils de Grand'Rue sur `TAB-12..TAB-16` (`5280..7640`).
 - **Validation** : `npm test` (**11/11** dont assertions sans doublon dans `scripts/test_mulhouse_finale_meio.mjs`), `npm run build` OK et validation navigateur sur `?debug=modal-bibliotheque` et `?debug=meio` (**0 erreur JS** ; `physics.js`, `catController.js` et `animator.js` intacts).
 
-
+## Jalon 2.48 — Stabilité caméra 100 % sans tremblement (`Camera2D.shake` désactivé globalement) (2026-12-29)
+- **Suppression globale du screen shake (`src/core/camera2d.js`)** : passage de `Camera2D.shake()` en no-op propre (`shakeTime = 0`, `shakeMag = 0`, `shakeOffsetX = 0`, `shakeOffsetY = 0`) et suppression de tout décalage aléatoire dans `update()`/`apply()`, éliminant le tremblement continu en tir Dragon Spirit lors de l'ascension de la cathédrale ainsi que sur Mulhouse et Mont Sainte-Odile, sans toucher au suivi mobile ni à l'UI.
+- **Non-régression (`scripts/test_temple_ascent.mjs`)** : ajout d'une vérification confirmant que `Camera2D.shake()` laisse `shakeTime`, `shakeMag`, `shakeOffsetX` et `shakeOffsetY` strictement à `0`.
+- **Validation** : `npm test` (**11/11** OK), `npm run build` OK et validation navigateur live sur `?debug=bob` en tir continu `Ctrl` (**0 erreur console**, rendu pixel-perfect stable ; `physics.js`, `catController.js` et `animator.js` intacts).
