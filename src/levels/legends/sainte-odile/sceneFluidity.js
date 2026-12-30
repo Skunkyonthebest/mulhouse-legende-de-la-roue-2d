@@ -1,22 +1,14 @@
 // Système de fluidité visuelle & transitions — « Mont Sainte-Odile »
 // 100 % non destructif (ne modifie aucun PNG), pixel-perfect 480x270 (imageSmoothingEnabled = false) :
 // 1. Découpage en 7 zones bornées (zéro débordement entre ambiances opposées : jour / Sas / Pompe crépusculaire / Envol)
-// 2. Bandes de raccord tramées 16-bit (Bayer 4x4) pré-composées hors-écran aux coutures horizontales & verticales
-// 3. Parallaxe naturelle d'avant-plan / plan moyen (sapins des Vosges, rochers de grès, fougères, brume alpine)
+// 2. Voiles atmosphériques doux (~32 px horizontal / 44 px vertical) en scrolling continu 1:1 pur — zéro effet miroir
+// 3. Parallaxe atmosphérique légère (rayons de soleil vosgiens, brume alpine, embruns, pollen doré)
 // 4. Contrôleur de transitions douces (fondu thématique 2 temps & fondu enchaîné sur image précédente)
 
 import { VIEW_W, VIEW_H } from '../../../core/camera2d.js';
 
-export const SEAM_BRIDGE_W = 88;
-export const VERTICAL_SEAM_BRIDGE_H = 52;
-
-// Matrice Bayer 4x4 normalisée (0..15) pour un tramage 16-bit authentique sans flou
-const BAYER_4X4 = [
-  [0, 8, 2, 10],
-  [12, 4, 14, 6],
-  [3, 11, 1, 9],
-  [15, 7, 13, 5],
-];
+export const SEAM_BRIDGE_W = 32;
+export const VERTICAL_SEAM_BRIDGE_H = 44;
 
 /**
  * 7 zones visuellement cohérentes couvrant les 20 tableaux (0..9600 px).
@@ -168,193 +160,6 @@ function smoothstep(t) {
   return c * c * (3 - 2 * c);
 }
 
-function createOffscreenCanvas(w, h) {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  return canvas;
-}
-
-/**
- * Construit hors-écran une bande de raccord horizontale 16-bit (64x270) entre deux tableaux adjacents.
- * Combine échantillonnage miroir local (sans étirement en rayures) + harmonisation douce + tramage Bayer 4x4.
- * Les colonnes extrêmes (x=0 et x=63) correspondent à 100 % aux tableaux source : zéro nouvelle couture !
- */
-export function buildHorizontalSeamBridge(imgLeft, imgRight, width = SEAM_BRIDGE_W, height = VIEW_H) {
-  if (!imgLeft || !imgRight || !imgLeft.naturalWidth || !imgRight.naturalWidth) return null;
-  const half = Math.floor(width / 2);
-
-  const srcL = createOffscreenCanvas(half, height);
-  const srcR = createOffscreenCanvas(half, height);
-  const out = createOffscreenCanvas(width, height);
-  if (!srcL || !srcR || !out) return null;
-
-  const ctxL = srcL.getContext('2d', { willReadFrequently: true });
-  const ctxR = srcR.getContext('2d', { willReadFrequently: true });
-  const ctxO = out.getContext('2d');
-  if (!ctxL || !ctxR || !ctxO) return null;
-
-  ctxL.imageSmoothingEnabled = false;
-  ctxR.imageSmoothingEnabled = false;
-  ctxO.imageSmoothingEnabled = false;
-
-  // Extrait les 32 px droits de imgLeft et 32 px gauches de imgRight à l'échelle 480x270
-  const lw = imgLeft.naturalWidth;
-  const lh = imgLeft.naturalHeight;
-  const rw = imgRight.naturalWidth;
-  const rh = imgRight.naturalHeight;
-  const sliceSrcL = Math.max(1, Math.round((half / VIEW_W) * lw));
-  const sliceSrcR = Math.max(1, Math.round((half / VIEW_W) * rw));
-
-  ctxL.drawImage(imgLeft, lw - sliceSrcL, 0, sliceSrcL, lh, 0, 0, half, height);
-  ctxR.drawImage(imgRight, 0, 0, sliceSrcR, rh, 0, 0, half, height);
-
-  let dataL;
-  let dataR;
-  try {
-    dataL = ctxL.getImageData(0, 0, half, height).data;
-    dataR = ctxR.getImageData(0, 0, half, height).data;
-  } catch {
-    return null;
-  }
-
-  const outImg = ctxO.createImageData(width, height);
-  const dst = outImg.data;
-
-  for (let y = 0; y < height; y++) {
-    const rowOffL = y * half * 4;
-    const rowOffR = y * half * 4;
-    const rowOffO = y * width * 4;
-    const by = y & 3;
-    // Le sentier au sol (y >= 224) fond encore plus doucement pour un sol parfaitement continu
-    const isGroundBand = y >= 224;
-
-    for (let x = 0; x < width; x++) {
-      const u = x / (width - 1);
-      const baseT = smoothstep(u);
-
-      // Échantillonnage miroir doux au-delà du centre pour préserver le grain pixel-art
-      const lx = x < half ? x : Math.max(0, half - 1 - (x - half));
-      const rx = x >= half ? x - half : Math.min(half - 1, half - 1 - x);
-
-      const idxL = rowOffL + lx * 4;
-      const idxR = rowOffR + rx * 4;
-
-      // Léger décalage tramé Bayer 4x4 (accentue l'esthétique 16-bit sans créer de damier agressif)
-      const bayer = (BAYER_4X4[by][x & 3] / 15) - 0.5; // -0.5 .. +0.5
-      const ditherAmp = (isGroundBand ? 0.1 : 0.16) * (4 * baseT * (1 - baseT));
-      const t = Math.max(0, Math.min(1, baseT + bayer * ditherAmp));
-      const inv = 1 - t;
-
-      // Quantisation légère 16-bit (pas de 4) uniquement au cœur du raccord pour rester net et pixel-art
-      const r = dataL[idxL] * inv + dataR[idxR] * t;
-      const g = dataL[idxL + 1] * inv + dataR[idxR + 1] * t;
-      const b = dataL[idxL + 2] * inv + dataR[idxR + 2] * t;
-
-      const idxO = rowOffO + x * 4;
-      if (x === 0 || x === width - 1) {
-        dst[idxO] = Math.round(r);
-        dst[idxO + 1] = Math.round(g);
-        dst[idxO + 2] = Math.round(b);
-      } else {
-        dst[idxO] = Math.min(255, Math.round(r / 4) * 4);
-        dst[idxO + 1] = Math.min(255, Math.round(g / 4) * 4);
-        dst[idxO + 2] = Math.min(255, Math.round(b / 4) * 4);
-      }
-      dst[idxO + 3] = 255;
-    }
-  }
-
-  ctxO.putImageData(outImg, 0, 0);
-  return out;
-}
-
-/**
- * Construit hors-écran une bande de raccord verticale 16-bit (480x48) entre deux écrans empilés
- * de la Grande Falaise (climb-03 <-> climb-02 et climb-02 <-> climb-01).
- */
-export function buildVerticalSeamBridge(imgTop, imgBottom, width = VIEW_W, height = VERTICAL_SEAM_BRIDGE_H) {
-  if (!imgTop || !imgBottom || !imgTop.naturalWidth || !imgBottom.naturalWidth) return null;
-  const half = Math.floor(height / 2);
-
-  const srcT = createOffscreenCanvas(width, half);
-  const srcB = createOffscreenCanvas(width, half);
-  const out = createOffscreenCanvas(width, height);
-  if (!srcT || !srcB || !out) return null;
-
-  const ctxT = srcT.getContext('2d', { willReadFrequently: true });
-  const ctxB = srcB.getContext('2d', { willReadFrequently: true });
-  const ctxO = out.getContext('2d');
-  if (!ctxT || !ctxB || !ctxO) return null;
-
-  ctxT.imageSmoothingEnabled = false;
-  ctxB.imageSmoothingEnabled = false;
-  ctxO.imageSmoothingEnabled = false;
-
-  const tw = imgTop.naturalWidth;
-  const th = imgTop.naturalHeight;
-  const bw = imgBottom.naturalWidth;
-  const bh = imgBottom.naturalHeight;
-  const sliceT = Math.max(1, Math.round((half / VIEW_H) * th));
-  const sliceB = Math.max(1, Math.round((half / VIEW_H) * bh));
-
-  ctxT.drawImage(imgTop, 0, th - sliceT, tw, sliceT, 0, 0, width, half);
-  ctxB.drawImage(imgBottom, 0, 0, bw, sliceB, 0, 0, width, half);
-
-  let dataT;
-  let dataB;
-  try {
-    dataT = ctxT.getImageData(0, 0, width, half).data;
-    dataB = ctxB.getImageData(0, 0, width, half).data;
-  } catch {
-    return null;
-  }
-
-  const outImg = ctxO.createImageData(width, height);
-  const dst = outImg.data;
-
-  for (let y = 0; y < height; y++) {
-    const u = y / (height - 1);
-    const baseT = smoothstep(u);
-    const ty = y < half ? y : Math.max(0, half - 1 - (y - half));
-    const bySrc = y >= half ? y - half : Math.min(half - 1, half - 1 - y);
-    const rowOffT = ty * width * 4;
-    const rowOffB = bySrc * width * 4;
-    const rowOffO = y * width * 4;
-    const by = y & 3;
-
-    for (let x = 0; x < width; x++) {
-      const bayer = (BAYER_4X4[by][x & 3] / 15) - 0.5;
-      const ditherAmp = 0.16 * (4 * baseT * (1 - baseT));
-      const t = Math.max(0, Math.min(1, baseT + bayer * ditherAmp));
-      const inv = 1 - t;
-
-      const idxT = rowOffT + x * 4;
-      const idxB = rowOffB + x * 4;
-      const idxO = rowOffO + x * 4;
-
-      const r = dataT[idxT] * inv + dataB[idxB] * t;
-      const g = dataT[idxT + 1] * inv + dataB[idxB + 1] * t;
-      const b = dataT[idxT + 2] * inv + dataB[idxB + 2] * t;
-
-      if (y === 0 || y === height - 1) {
-        dst[idxO] = Math.round(r);
-        dst[idxO + 1] = Math.round(g);
-        dst[idxO + 2] = Math.round(b);
-      } else {
-        dst[idxO] = Math.min(255, Math.round(r / 4) * 4);
-        dst[idxO + 1] = Math.min(255, Math.round(g / 4) * 4);
-        dst[idxO + 2] = Math.min(255, Math.round(b / 4) * 4);
-      }
-      dst[idxO + 3] = 255;
-    }
-  }
-
-  ctxO.putImageData(outImg, 0, 0);
-  return out;
-}
-
 /**
  * Contrôleur de transitions douces entre zones (fondu 2 temps ou fondu enchaîné sur image précédente).
  */
@@ -496,93 +301,66 @@ export class ZoneTransitionController {
 }
 
 /**
- * Cache paresseux des bandes de raccord 16-bit + rendu des éléments naturels de plan moyen
- * et d'avant-plan en parallaxe pour unifier les tableaux d'une même zone.
+ * Rendu atmosphérique doux aux coutures intra-zone (voile ~32 px horizontal / brume alpine verticale)
+ * et parallaxe légère : 100 % scrolling continu 1:1 sans aucun effet miroir ni étirement.
  */
 export class SainteOdileFluidityRenderer {
-  constructor() {
-    this.hBridges = new Map();
-    this.vBridges = new Map();
-  }
-
   /**
-   * Dessine les bandes de jonction tramées 16-bit sur chaque couture intra-zone visible.
+   * Dessine un léger voile de brume / lumière (~32 px) sur chaque couture intra-zone visible
+   * tout en laissant les deux tableaux 480x270 strictement en 1:1 natif (zéro miroir).
    */
-  renderHorizontalSeamBridges(ctx, scenes, images, zone, camX, visW) {
+  renderHorizontalSeamBridges(ctx, scenes, _images, zone, camX, visW) {
     if (!zone || zone.endOrder <= zone.startOrder) return;
+
+    const half = Math.floor(SEAM_BRIDGE_W / 2); // ±16 px autour de la couture
+    const veilColor =
+      zone.theme === 'source'
+        ? '206, 236, 248'
+        : zone.theme === 'sanctuary'
+          ? '255, 232, 184'
+          : '234, 242, 228';
+    const peakAlpha = zone.theme === 'source' ? 0.16 : zone.theme === 'sanctuary' ? 0.14 : 0.12;
 
     for (let ord = zone.startOrder; ord < zone.endOrder; ord++) {
       const scL = scenes[ord - 1];
       const scR = scenes[ord];
       if (!scL || !scR) continue;
       const seamX = scR.worldX;
-      const half = Math.floor(SEAM_BRIDGE_W / 2);
       if (seamX + half < camX - 8 || seamX - half > camX + visW + 8) continue;
 
-      const key = `${scL.id}__${scR.id}`;
-      let bridge = this.hBridges.get(key);
-      if (!bridge) {
-        const imgL = images.get(scL.id);
-        const imgR = images.get(scR.id);
-        if (imgL && imgR && imgL.naturalWidth > 0 && imgR.naturalWidth > 0) {
-          bridge = buildHorizontalSeamBridge(imgL, imgR, SEAM_BRIDGE_W, VIEW_H);
-          if (bridge) this.hBridges.set(key, bridge);
-        }
-      }
-
-      if (bridge) {
-        ctx.drawImage(bridge, Math.floor(seamX - half), 0);
-      } else {
-        // Fallback léger en cas d'image non encore chargée ou environnement headless
-        const g = ctx.createLinearGradient(seamX - 24, 0, seamX + 24, 0);
-        g.addColorStop(0, 'rgba(220, 232, 224, 0)');
-        g.addColorStop(0.5, 'rgba(220, 232, 224, 0.24)');
-        g.addColorStop(1, 'rgba(220, 232, 224, 0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(Math.floor(seamX - 24), 0, 48, VIEW_H);
-      }
+      const x0 = Math.floor(seamX - half);
+      const g = ctx.createLinearGradient(x0, 0, x0 + SEAM_BRIDGE_W, 0);
+      g.addColorStop(0, `rgba(${veilColor}, 0)`);
+      g.addColorStop(0.5, `rgba(${veilColor}, ${peakAlpha})`);
+      g.addColorStop(1, `rgba(${veilColor}, 0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(x0, 0, SEAM_BRIDGE_W, VIEW_H);
     }
   }
 
   /**
-   * Dessine les 2 raccords verticaux tramés 16-bit + brume alpine animée sur la falaise 480x810.
+   * Dessine une brume alpine douce et vivante aux 2 raccords verticaux (y=270 & y=540)
+   * sur la falaise 480x810 en 1:1 pur (zéro reflet miroir).
    */
-  renderVerticalSeamBridges(ctx, images, camY, animTime) {
-    const pairs = [
-      { seamY: 270, topId: 'climb-03-crete-arche', botId: 'climb-02-paroi-gres' },
-      { seamY: 540, topId: 'climb-02-paroi-gres', botId: 'climb-01-pied-falaise' },
-    ];
+  renderVerticalSeamBridges(ctx, _images, camY, animTime) {
+    const seamYs = [270, 540];
     const half = Math.floor(VERTICAL_SEAM_BRIDGE_H / 2);
 
-    for (const pair of pairs) {
-      if (pair.seamY + half < camY - 12 || pair.seamY - half > camY + VIEW_H + 12) continue;
-      const key = `${pair.topId}__${pair.botId}`;
-      let bridge = this.vBridges.get(key);
-      if (!bridge) {
-        const imgT = images.get(pair.topId);
-        const imgB = images.get(pair.botId);
-        if (imgT && imgB && imgT.naturalWidth > 0 && imgB.naturalWidth > 0) {
-          bridge = buildVerticalSeamBridge(imgT, imgB, VIEW_W, VERTICAL_SEAM_BRIDGE_H);
-          if (bridge) this.vBridges.set(key, bridge);
-        }
-      }
-      if (bridge) {
-        ctx.drawImage(bridge, 0, Math.floor(pair.seamY - half));
-      }
+    for (const seamY of seamYs) {
+      if (seamY + half < camY - 12 || seamY - half > camY + VIEW_H + 12) continue;
 
-      // Écharpes de brume alpine vivante glissant doucement le long de la couture rocheuse
-      const drift = Math.sin(animTime * 0.7 + pair.seamY * 0.01) * 18;
-      const mist = ctx.createLinearGradient(0, pair.seamY - 22, 0, pair.seamY + 22);
+      const drift = Math.sin(animTime * 0.7 + seamY * 0.01) * 18;
+      const mist = ctx.createLinearGradient(0, seamY - half, 0, seamY + half);
       mist.addColorStop(0, 'rgba(224, 238, 232, 0)');
       mist.addColorStop(0.5, 'rgba(224, 238, 232, 0.28)');
       mist.addColorStop(1, 'rgba(224, 238, 232, 0)');
       ctx.fillStyle = mist;
-      ctx.fillRect(0, Math.floor(pair.seamY - 22), VIEW_W, 44);
+      ctx.fillRect(0, Math.floor(seamY - half), VIEW_W, VERTICAL_SEAM_BRIDGE_H);
 
       ctx.fillStyle = 'rgba(240, 248, 245, 0.16)';
       for (let i = 0; i < 4; i++) {
         const wx = ((i * 132 + drift + animTime * 11) % (VIEW_W + 80)) - 40;
-        const wy = pair.seamY - 6 + ((i % 2) * 8);
+        const wy = seamY - 6 + ((i % 2) * 8);
         ctx.fillRect(Math.floor(wx), Math.floor(wy), 58 + (i % 3) * 18, 4);
         ctx.fillRect(Math.floor(wx + 8), Math.floor(wy - 2), 38 + (i % 2) * 16, 2);
       }

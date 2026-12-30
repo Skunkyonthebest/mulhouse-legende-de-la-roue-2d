@@ -25,6 +25,10 @@ for (const file of [
 ]) {
   assert.equal(fs.readFileSync(file, 'utf8').includes('MSO'), false, `MSO interdit dans ${file}`);
 }
+const fluiditySrc = fs.readFileSync('src/levels/legends/sainte-odile/sceneFluidity.js', 'utf8');
+assert.equal(fluiditySrc.includes('buildHorizontalSeamBridge'), false, 'Aucun pont miroir horizontal autorisé');
+assert.equal(fluiditySrc.includes('buildVerticalSeamBridge'), false, 'Aucun pont miroir vertical autorisé');
+assert.equal(fluiditySrc.includes('half - 1 -'), false, 'Aucun échantillonnage miroir autorisé');
 for (const png of [
   'public/assets/sprites/poe-sheet.png',
   'public/assets/sprites/sainte-odile/intro-01-panorama-mont.png',
