@@ -256,4 +256,9 @@
 - **Suppression du voile gris vertical (`src/levels/legends/sainte-odile/sceneFluidity.js`)** : passage de `renderHorizontalSeamBridges` en no-op propre, retrait de la bande horizontale posée sur les dalles du sol, conservation des 7 zones bornées, des 6 fondus inter-zones, du réchauffement doré Tab 18→19 et du pollen en parallaxe `1,16×`. Les 2 raccords verticaux de l'escalade (`y = 270 / 540`) reçoivent une **brume alpine multi-couches plus dense** (quota de génération d'images temporairement atteint pour ces 2 derniers ponts).
 - **Validation** : `npm test` (**11/11**), `npm run build` (`1,93 s`) et contrôle visuel navigateur sur **Tab 10→11** (`x = 4800`), **`?debug=escalade`** (`y = 540`) et **Tab 15→16** (`x = 7200`, raccord Couvent ↔ Remparts panoramiques parfaitement continu sans coupure ni voile, **0 erreur JS** ; `physics.js`, `catController.js`, `animator.js` et Mulhouse Acte 1A intacts).
 
+## Jalon 2.52 — Déduplication du Couvent du Hohenbourg sur les Tabs 17 et 18 (monument unique sur Tab 15) (2026-12-30)
+- **Suppression des 2 doublons (`public/assets/sprites/sainte-odile/14-esplanade-statue.png`, `15-terrasse-hohenbourg.png`, `19-delivrance-odile.png`)** : le même Couvent du Hohenbourg apparaissait 3 fois dans la zone Sanctuaire (`Tabs 15, 17, 18`). **Tab 15** conserve désormais l'unique Couvent majestueux au-dessus de l'escalier, tandis que **Tabs 17 et 18** deviennent une terrasse panoramique continue des Vosges (ciel progressif jour → doré, balustrade continue, **cadran solaire polyédrique 24 faces** préservé à `x = 406` sur Tab 17, bord gauche de Tab 19 nettoyé).
+- **Validation** : `npm test` (**11/11**), `npm run build` (`1,40 s`) et contrôle visuel navigateur sur **Tab 15**, **Tab 17** et **Tab 17→18** (monument unique sur Tab 15, zéro doublon, cadran solaire net et transition fluide vers Tab 19, **0 erreur JS** ; `physics.js`, `catController.js`, `animator.js` et Mulhouse Acte 1A intacts).
+
+
 
