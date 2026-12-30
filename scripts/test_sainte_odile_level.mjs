@@ -21,10 +21,12 @@ for (const file of [
   'src/levels/legends/sainte-odile/cliffAscentPhase.js',
   'src/levels/legends/sainte-odile/sainteOdileIntro.js',
   'src/levels/legends/sainte-odile/sceneFluidity.js',
+  'src/levels/legends/sainte-odile/poeSprite.js',
 ]) {
   assert.equal(fs.readFileSync(file, 'utf8').includes('MSO'), false, `MSO interdit dans ${file}`);
 }
 for (const png of [
+  'public/assets/sprites/poe-sheet.png',
   'public/assets/sprites/sainte-odile/intro-01-panorama-mont.png',
   'public/assets/sprites/sainte-odile/intro-02-schnoukis-sabotage.png',
   'public/assets/sprites/sainte-odile/boss-machine-extraction.png',

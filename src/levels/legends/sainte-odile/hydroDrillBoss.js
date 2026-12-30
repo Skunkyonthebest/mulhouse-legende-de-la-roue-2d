@@ -8,9 +8,11 @@ import { aabbOverlap } from '../../../core/physics.js';
 import { EnemyProjectile } from '../../../entities/projectile.js';
 import { Schnouki } from '../../../entities/schnouki.js';
 import { Collectible } from '../../../entities/collectible.js';
+import { drawPoeSprite, preloadPoeSprite, POE_STATES } from './poeSprite.js';
 
 let cachedBossSprite = null;
 export function preloadBossSprite() {
+  preloadPoeSprite();
   return getBossSprite();
 }
 function getBossSprite() {
@@ -510,7 +512,7 @@ export class MachineExtractionSchnouki {
 
     // 7. Poe en vol + bulle tactique au début du combat (« Visez les vannes de pression et les engrenages ! »)
     if (this.poeTipTimer > 0 && !this.dying) {
-      this._renderPoeTacticalTip(ctx);
+      this._renderPoeTacticalTip(ctx, assets);
     }
 
     // 8. Bob le Dragon en piqué aérien crachant son souffle de feu !
@@ -521,39 +523,44 @@ export class MachineExtractionSchnouki {
     ctx.restore();
   }
 
-  _renderPoeTacticalTip(ctx) {
+  _renderPoeTacticalTip(ctx, assets = null) {
     const alpha = Math.min(1, this.poeTipTimer * 1.4);
-    const px = this.arenaLeft + 84;
-    const py = 74 + Math.round(Math.sin(this.animTime * 4) * 3);
-    const flap = Math.round(Math.sin(this.animTime * 11) * 4);
+    const px = this.arenaLeft + 80;
+    const py = 98 + Math.round(Math.sin(this.animTime * 3.8) * 3);
+
+    // Alterne battements d'ailes (flap) et croassement expressif (croak) pendant la bulle tactique
+    const cycle = this.animTime % 1.4;
+    const poeState = cycle < 0.85 ? POE_STATES.FLAP : POE_STATES.CROAK;
 
     ctx.save();
     ctx.globalAlpha = alpha;
 
-    // Poe en vol
-    ctx.fillStyle = '#141923';
-    ctx.fillRect(px - 6, py - 5, 12, 9);
-    ctx.fillRect(px - 4, py - 11, 8, 7);
-    ctx.fillStyle = '#ffca28';
-    ctx.fillRect(px + 4, py - 8, 4, 3);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(px + 1, py - 9, 2, 2);
-    ctx.fillStyle = '#1c2433';
-    ctx.fillRect(px - 14, py - 3 + flap, 9, 4);
-    ctx.fillRect(px + 5, py - 3 - flap, 9, 4);
+    // Poe officiel 16-bit (48x44, bottom-center, tourné vers la Machine à droite)
+    drawPoeSprite(ctx, {
+      x: px,
+      y: py,
+      state: poeState,
+      facing: 1,
+      animTime: this.animTime,
+      assets,
+      shadow: false,
+    });
 
-    // Bulle BD blanche 16-bit
-    const bx = px + 14;
-    const by = py - 24;
-    const bw = 116;
+    // Bulle BD blanche 16-bit placée proprement au-dessus/à droite sans chevaucher les ailes
+    const bx = px + 26;
+    const by = py - 42;
+    const bw = 118;
     const bh = 30;
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(bx, by, bw, bh);
     ctx.strokeStyle = '#1e272e';
     ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
-    // Queue de bulle
+    // Queue de bulle pointant vers le bec de Poe
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(bx - 4, by + 16, 5, 4);
+    ctx.fillStyle = '#1e272e';
+    ctx.fillRect(bx - 5, by + 15, 5, 1);
+    ctx.fillRect(bx - 5, by + 20, 5, 1);
 
     ctx.fillStyle = '#1a202c';
     ctx.font = 'bold 6px monospace';

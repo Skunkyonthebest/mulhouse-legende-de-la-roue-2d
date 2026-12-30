@@ -22,6 +22,7 @@ import {
   getZoneForX,
   clampCameraToZone,
 } from './sceneFluidity.js';
+import { drawPoeSprite, preloadPoeSprite, POE_STATES } from './poeSprite.js';
 
 export const SAINTE_ODILE_STAGE = 'SAINTE_ODILE_STAGE';
 
@@ -120,6 +121,7 @@ export class SainteOdileStage {
   _preloadAllTableaux() {
     if (typeof Image === 'undefined') return;
     preloadBossSprite();
+    preloadPoeSprite();
     for (const sc of this.scenes) {
       if (this.images.has(sc.id)) continue;
       const img = new Image();
@@ -1408,7 +1410,7 @@ export class SainteOdileStage {
     // Tab 08 — Le Seuil de grès : Arche du Mur païen + Poe perché sur la stèle droite (worldX 3360)
     if (3360 + 480 >= camX - 40 && 3360 <= camX + visW + 40) {
       const ax = 3360;
-      this._renderPoeBird(ctx, ax + 334, 134, false);
+      this._renderPoeBird(ctx, ax + 334, 142, false, -1, game.assets);
       if (this.archUnlocked) {
         const grad = ctx.createRadialGradient(ax + 240, 186, 6, ax + 240, 186, 52);
         grad.addColorStop(0, `rgba(255, 245, 157, ${(0.52 * pulse).toFixed(2)})`);
@@ -1506,45 +1508,28 @@ export class SainteOdileStage {
         ctx.fillRect(px, py, 2, 2);
       }
 
-      // Poe volant paisiblement au-dessus de la balustrade à droite
+      // Poe volant paisiblement au-dessus de la balustrade à droite (tourné vers Sainte Odile)
       this._renderPoeBird(
         ctx,
         ox + 356,
-        74 + Math.round(Math.sin(this.animTime * 3.5) * 6),
-        true
+        96 + Math.round(Math.sin(this.animTime * 3.5) * 6),
+        true,
+        -1,
+        game.assets
       );
     }
   }
 
-  _renderPoeBird(ctx, cx, cy, flying) {
-    ctx.save();
-    const x = Math.round(cx);
-    const y = Math.round(cy);
-    const flap = flying ? Math.round(Math.sin(this.animTime * 12) * 4) : 0;
-
-    // Corps du corbeau Poe en pixel art 16-bit (noir bleuté + écharpe/reflet)
-    ctx.fillStyle = '#141923';
-    ctx.fillRect(x - 6, y - 6, 12, 10);
-    ctx.fillStyle = '#263248';
-    ctx.fillRect(x - 4, y - 5, 6, 4);
-    // Tête + bec doré
-    ctx.fillStyle = '#141923';
-    ctx.fillRect(x - 8, y - 12, 8, 7);
-    ctx.fillStyle = '#ffca28';
-    ctx.fillRect(x - 12, y - 9, 4, 3);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(x - 6, y - 10, 2, 2);
-    // Ailes déployées si en vol, repliées si perché sur le Mur païen
-    if (flying) {
-      ctx.fillStyle = '#1c2433';
-      ctx.fillRect(x - 14, y - 4 + flap, 10, 4);
-      ctx.fillRect(x + 4, y - 4 - flap, 10, 4);
-    } else {
-      ctx.fillStyle = '#ffca28';
-      ctx.fillRect(x - 3, y + 4, 2, 3);
-      ctx.fillRect(x + 1, y + 4, 2, 3);
-    }
-    ctx.restore();
+  _renderPoeBird(ctx, cx, cy, flying, facing = -1, assets = null) {
+    drawPoeSprite(ctx, {
+      x: cx,
+      y: cy,
+      state: flying ? POE_STATES.FLAP : POE_STATES.PERCH,
+      facing,
+      animTime: this.animTime,
+      assets,
+      shadow: !flying,
+    });
   }
 
   _renderBobWithTrio(ctx, assets, x, y) {
