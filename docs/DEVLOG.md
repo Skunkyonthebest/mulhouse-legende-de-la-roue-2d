@@ -265,6 +265,13 @@
 - **Rendu dynamique sans toucher `animator.js`** : réutilisation des sprites existants de Skunk avec inclinaisons/étirements dynamiques (`ctx.translate/rotate/scale` autour de la base) pour distinguer nettement chaque coup, et textes flottants `JAB !`, `CROCHET !`, `UPPERCUT !`.
 - **Tests & validation** : nouvelle section 6 dans `scripts/test_hero_powers.mjs` (+ recalage à portée lointaine `player.x + 140` dans `scripts/test_mobile_crouch_and_lock.mjs`), `npm test` (**11/11**), `npm run build` (`1,94 s`) et validation navigateur live sur `?debug=sainte-odile&tab=1` et `tab=2` (onde à distance OK, combo 3 coups OK avec KO + caisse brisée et `SUPER PRÊT`, **0 erreur JS**, **0 requête en échec** ; `physics.js`, `animator.js`, Poppy, Coco et Mulhouse Acte 1A intacts).
 
+## Jalon 2.54 — Mise en scène « Grâce à nous, la Source coule à nouveau » (décors à sec → remise en eau en direct) (2026-12-31)
+- **3 variantes de décors à sec pixel-perfect (`public/assets/sprites/sainte-odile/*-sec.png`, `manifest.json`)** : création et compositing alignés au pixel près (`0,00` à `0,26` d'écart aux coutures) de `03-clairiere-vanne-sec.png` (Tab 03), `10-aqueduc-cascade-sec.png` (Tab 11) et `11-grotte-source-sec.png` (Tab 12) avec fondu progressif sec → eau vive (`getSceneWaterProgress`) dans `sainteOdileStage.js` et `sourcePreviewStage.js`.
+- **Tab 03 (Vanne forestière, 25 %) & Tab 11 (Aqueduc)** : tunnel et rigole à sec avec invite **`[ATK / ENTRÉE] OUVRIR LA VANNE`** (ouverture par coup de patte, `Entrée`/clic ou auto-secours tout à droite), volant animé qui tourne (`1,25 s`), eau qui jaillit dans la rigole et textes `VANNE OUVERTE !` / `SOURCE 25 % !` ; les 4 bassins de l'aqueduc (Tab 11) restent à sec à l'aller et se remettent en eau dès la réparation de la Grotte.
+- **Tab 12 (Grotte de la Source, 75 %) — bouchon Schnouki & mini-séquence en direct (~3,2 s, skippable)** : scellé Schnouki clignotant + goutte solitaire sur le bec sec avant le Pipe Dream ; à la victoire, saut joyeux du héros (`ON A RÉUSSI !`), éjection parabolique du bouchon (`BOUCHON SAUTÉ !`), jaillissement progressif bec → vasque → rigole → cascades latérales + bandeau **`★ GRÂCE À VOUS, LA SOURCE COULE À NOUVEAU ! ★`** avant passage à Tab 13.
+- **Tests & validation** : nouvelle section 9 dans `scripts/test_sainte_odile_level.mjs`, `npm test` (**11/11**), `npm run build` OK et validation navigateur live sur Tabs 03, 11 et 12 (avant sec + bouchon → Pipe Dream → célébration + bandeau → source coulant à 75 %, **0 erreur JS** ; `physics.js`, `catController.js`, `animator.js` et Mulhouse Acte 1A intacts).
+
+
 
 
 

@@ -58,6 +58,15 @@ export class SourcePreviewStage {
     };
     img.src = `./${manifest.basePath}/${this.sceneCfg.file}`;
     this.bgImage = img;
+
+    if (this.sceneCfg.dryFile) {
+      const dryImg = new Image();
+      dryImg.onload = () => {
+        this.dryBgLoaded = dryImg.naturalWidth > 0;
+      };
+      dryImg.src = `./${manifest.basePath}/${this.sceneCfg.dryFile}`;
+      this.dryBgImage = dryImg;
+    }
   }
 
   createPreviewLevel() {
@@ -316,8 +325,10 @@ export class SourcePreviewStage {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
 
-    // 1. Fond Tableau 11 (11-grotte-source.png)
-    if (this.bgImage && this.bgLoaded) {
+    // 1. Fond Tableau 12 (11-grotte-source-sec.png avant réparation -> 11-grotte-source.png après)
+    if (!this.sourceRestored && this.dryBgImage && this.dryBgLoaded) {
+      ctx.drawImage(this.dryBgImage, 0, 0, VIEW_W, VIEW_H);
+    } else if (this.bgImage && this.bgLoaded) {
       ctx.drawImage(this.bgImage, 0, 0, VIEW_W, VIEW_H);
     } else {
       ctx.fillStyle = '#2d3b32';

@@ -37,7 +37,10 @@ for (const png of [
   'public/assets/sprites/sainte-odile/climb-01-pied-falaise.png',
   'public/assets/sprites/sainte-odile/climb-02-paroi-gres.png',
   'public/assets/sprites/sainte-odile/climb-03-crete-arche.png',
+  'public/assets/sprites/sainte-odile/03-clairiere-vanne-sec.png',
   'public/assets/sprites/sainte-odile/09-ouverture-sas.png',
+  'public/assets/sprites/sainte-odile/10-aqueduc-cascade-sec.png',
+  'public/assets/sprites/sainte-odile/11-grotte-source-sec.png',
   'public/assets/sprites/sainte-odile/13-source-liberee.png',
   'public/assets/sprites/sainte-odile/14-salle-pompe.png',
   'public/assets/sprites/sainte-odile/19-delivrance-odile.png',
@@ -307,4 +310,63 @@ for (let i = 0; i < 45 && stage.zoneTransition.active; i++) stage.update(0.02, g
 assert.equal(stage.currentZone.id, 'zone_pompe');
 assert.equal(stage.bossSpawned, true);
 
-console.log('✓ Niveau complet Mont Sainte-Odile (20 tableaux + falaise 3 écrans, fluidité 7 zones bornées & fondus doux, Boss + Bob & épilogue) validé !');
+// 9. Mise en scène « Grâce à nous, la Source coule à nouveau » : décors à sec -> ouverture vanne -> célébration Grotte
+{
+  const g2 = createMockGame();
+  const s2 = new SainteOdileStage();
+  s2.enter(g2, { tab: 3, demoSeed: true, skipIntro: true });
+
+  // 9a. Tous les tableaux d'eau (Tabs 03, 11, 12) démarrent bien à sec (0)
+  assert.equal(s2.getSceneWaterProgress('03-clairiere-vanne'), 0, 'Tab 03 doit démarrer à sec');
+  assert.equal(s2.getSceneWaterProgress('10-aqueduc-cascade'), 0, 'Tab 11 Aqueduc doit démarrer à sec');
+  assert.equal(s2.getSceneWaterProgress('11-grotte-source'), 0, 'Tab 12 Grotte doit démarrer à sec');
+
+  // 9b. Ouverture volontaire de la vanne Tab 03 par coup de patte (ControlLeft)
+  const clairiere = s2.arenas.find((a) => a.id === 'arena_clairiere');
+  if (clairiere) {
+    clairiere.started = true;
+    clairiere.cleared = true;
+  }
+  g2.player.x = 1250;
+  g2.player.y = g2.level.groundY - g2.player.h;
+  const valvePrompt = s2._getNearbyPrompt(g2.player);
+  assert.ok(valvePrompt && valvePrompt.id === 'valve' && valvePrompt.label.includes('ATK'), 'Invite [ATK / ENTRÉE] attendue devant la vanne');
+  g2.input.justPressed.add('ControlLeft');
+  s2.update(0.016, g2);
+  g2.input.endFrame();
+  assert.equal(s2.valveOpened, true, 'Un coup de patte devant la vanne doit l’ouvrir');
+  assert.ok(s2.valveAnimTimer > 0, 'Le volant doit tourner visuellement à l’ouverture');
+  for (let i = 0; i < 30; i++) s2.update(0.05, g2);
+  assert.equal(s2.getSceneWaterProgress('03-clairiere-vanne'), 1, 'L’eau de la vanne doit atteindre 100 %');
+
+  // 9c. Tab 11 reste à sec avant la Grotte, puis Tab 12 lance la célébration en direct (~3,2 s) avec éjection du bouchon Schnouki
+  s2.warpToTableau(12, g2);
+  s2.triggeredPoeStops.add('poe_source_sainte_odile');
+  assert.equal(s2.getSceneWaterProgress('10-aqueduc-cascade'), 0, 'Aqueduc toujours à sec avant Pipe Dream');
+  assert.equal(s2.getSceneWaterProgress('11-grotte-source'), 0, 'Grotte toujours à sec avant Pipe Dream');
+  assert.equal(s2.sourcePlugEjected, false, 'Le bouchon Schnouki doit bloquer le bec avant Pipe Dream');
+
+  assert.equal(s2.openSourcePuzzle(g2), true);
+  s2.pipeDream.puzzle.solveAllPath();
+  s2.pipeDream._handleSolved(g2.audio);
+  s2.pipeDream.close(false);
+  assert.equal(s2.sourceRestored, true);
+  assert.equal(s2.sourceCelebrationActive, true, 'La mini-séquence de célébration doit démarrer dès la sortie du Pipe Dream');
+  assert.equal(s2.sourceWaterProgress, 0, 'Le jaillissement doit progresser depuis 0');
+
+  // Avance à t = 0,45 s : bouchon Schnouki éjecté !
+  for (let i = 0; i < 9; i++) s2.update(0.05, g2);
+  assert.equal(s2.sourcePlugEjected, true, 'Le bouchon Schnouki doit sauter à t >= 0,36 s');
+
+  // Avance à t = 1,45 s : l'eau jaillit progressivement (0 < progress < 1)
+  for (let i = 0; i < 20; i++) s2.update(0.05, g2);
+  assert.ok(s2.sourceWaterProgress > 0.4 && s2.sourceWaterProgress < 1, 'L’eau doit monter progressivement pendant la célébration');
+
+  // Avance jusqu'à la fin auto (~3,2 s) : Aqueduc + Grotte à 100 % et retour au contrôle joueur
+  for (let i = 0; i < 45 && s2.sourceCelebrationActive; i++) s2.update(0.05, g2);
+  assert.equal(s2.sourceCelebrationActive, false, 'La célébration doit se conclure proprement après ~3,2 s');
+  assert.equal(s2.getSceneWaterProgress('11-grotte-source'), 1, 'Grotte de la Source 100 % en eau');
+  assert.equal(s2.getSceneWaterProgress('10-aqueduc-cascade'), 1, 'Aqueduc en terrasses 100 % remis en eau');
+}
+
+console.log('✓ Niveau complet Mont Sainte-Odile (20 tableaux + falaise 3 écrans, fluidité 7 zones bornées & fondus doux, décors à sec -> source rétablie, Boss + Bob & épilogue) validé !');

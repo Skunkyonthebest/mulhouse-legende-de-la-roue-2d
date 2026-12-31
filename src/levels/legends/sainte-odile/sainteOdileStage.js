@@ -35,6 +35,7 @@ export class SainteOdileStage {
     this.manifest = manifest;
     this.scenes = manifest.scenes || [];
     this.images = new Map();
+    this.dryImages = new Map();
     this.loadedCount = 0;
 
     // 2 mini-jeux sans chrono intégrés directement au parcours
@@ -70,8 +71,17 @@ export class SainteOdileStage {
     this.sourceGauge = 0;
     this.sourceGaugeTarget = 0;
     this.valveOpened = false;
+    this.valveAnimTimer = 0;
+    this.valveWaterProgress = 0;
     this.archUnlocked = false;
     this.sourceRestored = false;
+    this.sourceWaterProgress = 0;
+    this.sourceCelebrationActive = false;
+    this.sourceCelebrationTimer = 0;
+    this.sourceCelebrationDuration = 3.2;
+    this.sourcePlugEjected = false;
+    this.sourcePlugFly = null;
+    this.sourceSoundPlayed = false;
     this.sasOpened = false;
     this.sasAnimTimer = 0;
     this.sourceWavePlayed = false;
@@ -114,7 +124,7 @@ export class SainteOdileStage {
     }));
 
     // Boutons d'interaction écran (480x270)
-    this.promptZone = { x: 144, y: 98, w: 192, h: 20 };
+    this.promptZone = { x: 132, y: 98, w: 216, h: 20 };
     this.continueChapterBtn = { x: 126, y: 194, w: 228, h: 26 };
   }
 
@@ -123,14 +133,30 @@ export class SainteOdileStage {
     preloadBossSprite();
     preloadPoeSprite();
     for (const sc of this.scenes) {
-      if (this.images.has(sc.id)) continue;
-      const img = new Image();
-      img.onload = () => {
-        if (img.naturalWidth > 0) this.loadedCount += 1;
-      };
-      img.src = `./${this.manifest.basePath}/${sc.file}`;
-      this.images.set(sc.id, img);
+      if (!this.images.has(sc.id)) {
+        const img = new Image();
+        img.onload = () => {
+          if (img.naturalWidth > 0) this.loadedCount += 1;
+        };
+        img.src = `./${this.manifest.basePath}/${sc.file}`;
+        this.images.set(sc.id, img);
+      }
+      if (sc.dryFile && !this.dryImages.has(sc.id)) {
+        const dryImg = new Image();
+        dryImg.src = `./${this.manifest.basePath}/${sc.dryFile}`;
+        this.dryImages.set(sc.id, dryImg);
+      }
     }
+  }
+
+  getSceneWaterProgress(sceneId) {
+    if (sceneId === '03-clairiere-vanne') {
+      return this.valveOpened ? Math.max(0, Math.min(1, this.valveWaterProgress)) : 0;
+    }
+    if (sceneId === '10-aqueduc-cascade' || sceneId === '11-grotte-source') {
+      return this.sourceRestored ? Math.max(0, Math.min(1, this.sourceWaterProgress)) : 0;
+    }
+    return 1;
   }
 
   /**
@@ -284,8 +310,16 @@ export class SainteOdileStage {
     this.sourceGauge = 0;
     this.sourceGaugeTarget = 0;
     this.valveOpened = false;
+    this.valveAnimTimer = 0;
+    this.valveWaterProgress = 0;
     this.archUnlocked = false;
     this.sourceRestored = false;
+    this.sourceWaterProgress = 0;
+    this.sourceCelebrationActive = false;
+    this.sourceCelebrationTimer = 0;
+    this.sourcePlugEjected = false;
+    this.sourcePlugFly = null;
+    this.sourceSoundPlayed = false;
     this.sasOpened = false;
     this.sasAnimTimer = 0;
     this.sourceWavePlayed = false;
@@ -359,6 +393,7 @@ export class SainteOdileStage {
 
     if (cliffAscent) {
       this.valveOpened = true;
+      this.valveWaterProgress = 1;
       this.sourceGauge = 25;
       this.sourceGaugeTarget = 25;
       for (const ar of this.arenas) {
@@ -527,8 +562,12 @@ export class SainteOdileStage {
     // Aligne proprement les jalons antérieurs au tableau ciblé
     if (order > 3 && !this.valveOpened) {
       this.valveOpened = true;
+      this.valveWaterProgress = 1;
+      this.valveAnimTimer = 0;
       this.sourceGauge = Math.max(this.sourceGauge, 25);
       this.sourceGaugeTarget = Math.max(this.sourceGaugeTarget, 25);
+    } else if (this.valveOpened) {
+      this.valveWaterProgress = 1;
     }
     if (order > 8) {
       this.triggeredPoeStops.add('poe_mur_paien');
@@ -546,6 +585,13 @@ export class SainteOdileStage {
         this.sourceGauge = Math.max(this.sourceGauge, 75);
         this.sourceGaugeTarget = Math.max(this.sourceGaugeTarget, 75);
       }
+      this.sourceWaterProgress = 1;
+      this.sourceCelebrationActive = false;
+      this.sourcePlugEjected = true;
+      this.sourcePlugFly = null;
+    } else if (this.sourceRestored && !this.sourceCelebrationActive) {
+      this.sourceWaterProgress = 1;
+      this.sourcePlugEjected = true;
     }
     if (order > 13) this.sourceWavePlayed = true;
     if (order > 14) {
@@ -698,14 +744,21 @@ export class SainteOdileStage {
   _openForestValve(game) {
     if (this.valveOpened) return false;
     this.valveOpened = true;
+    this.valveAnimTimer = 1.25;
+    this.valveWaterProgress = 0;
     this.sourceGaugeTarget = Math.max(this.sourceGaugeTarget, 25);
     this.flashTimer = 0.7;
     this.flashColor = '129, 212, 250';
-    this.goArrowTimer = 2.8;
+    this.goArrowTimer = 3.0;
     game.audio?.playPickup?.();
-    game.particles?.spawnHitSparks?.(1262, 198, '#4fc3f7', 14);
-    game.particles?.emitFloatingText?.(1262, 178, 'SOURCE 25 % !', '#4fc3f7');
-    this.showToast('★ VANNE FORESTIÈRE OUVERTE • SOURCE 25 % ★', 3.8);
+    game.audio?._noise?.(0.28, 0.11);
+    game.audio?._tone?.(260, 520, 0.22, 'triangle', 0.14);
+    game.particles?.spawnHitSparks?.(1262, 184, '#ffca28', 10);
+    game.particles?.spawnHitSparks?.(1332, 212, '#4fc3f7', 16);
+    game.particles?.spawnShockwave?.(1262, 184, '#4fc3f7', 34);
+    game.particles?.spawnFloatingText?.(1262, 166, 'VANNE OUVERTE !', '#fff59d');
+    game.particles?.spawnFloatingText?.(1332, 192, 'SOURCE 25 % !', '#4fc3f7');
+    this.showToast('★ VANNE OUVERTE ! L’EAU REPART DANS LA FORÊT (25 %) ★', 4.2);
     return true;
   }
 
@@ -730,15 +783,136 @@ export class SainteOdileStage {
     this.pipeDream.open({
       onSolved: () => {
         this.sourceRestored = true;
+        this.sourceWaterProgress = 0;
+        this.sourceCelebrationActive = true;
+        this.sourceCelebrationTimer = 0;
+        this.sourcePlugEjected = false;
+        this.sourcePlugFly = null;
+        this.sourceSoundPlayed = false;
         this.sourceGaugeTarget = Math.max(this.sourceGaugeTarget, 75);
-        this.flashTimer = 1.2;
+        this.flashTimer = 0.85;
         this.flashColor = '179, 229, 252';
-        this.goArrowTimer = 3.2;
         game.carnet?.unlock?.('source-sainte-odile');
-        this.showToast('★ SOURCE RÉTABLIE • 75 % ! SUIS LE TORRENT À DROITE -> ★', 4.4);
       },
     });
     return true;
+  }
+
+  _finishSourceCelebration(game) {
+    this.sourceCelebrationActive = false;
+    this.sourceCelebrationTimer = this.sourceCelebrationDuration;
+    this.sourceWaterProgress = 1;
+    this.sourcePlugEjected = true;
+    this.sourcePlugFly = null;
+    this.goArrowTimer = 3.6;
+    if (game?.camera) {
+      game.camera.locked = false;
+    }
+    this.showToast('★ GRÂCE À VOUS, LA SOURCE COULE À NOUVEAU (75 %) • SUIS LE TORRENT -> ★', 4.8);
+  }
+
+  _updateSourceCelebration(dt, game) {
+    const sx = 5280;
+    const prevT = this.sourceCelebrationTimer;
+    const t = prevT + dt;
+    this.sourceCelebrationTimer = t;
+
+    // 1. Frame d'ouverture : cadre la Grotte + petit saut joyeux du héros face à la vasque
+    if (prevT === 0 && game?.player) {
+      const p = game.player;
+      p.x = Math.max(sx + 92, Math.min(sx + 162, p.x));
+      p.y = (game.level?.groundY || 236) - p.h;
+      p.vx = 0;
+      p.vy = -125;
+      p.onGround = false;
+      p.facing = 1;
+      game.particles?.spawnFloatingText?.(p.x + p.w / 2, p.y - 12, 'ON A RÉUSSI !', '#fff59d');
+      game.audio?.playJump?.();
+    }
+
+    // Gravité douce pour que le chat retombe proprement au sol en célébrant
+    if (game?.player) {
+      const p = game.player;
+      const gy = game.level?.groundY || 236;
+      if (!p.onGround) {
+        p.vy += 580 * dt;
+        p.y += p.vy * dt;
+        if (p.y + p.h >= gy) {
+          p.y = gy - p.h;
+          p.vy = 0;
+          p.onGround = true;
+        }
+      }
+    }
+
+    // Cadre doucement la caméra sur Tab 12 pour profiter de tout le jaillissement
+    if (game?.camera) {
+      const visW = game.camera.getVisibleWidth ? game.camera.getVisibleWidth() : VIEW_W;
+      const targetCam = clampCameraToZone(sx, this.currentZone || getZoneForOrder(12), visW);
+      game.camera.x += (targetCam - game.camera.x) * (1 - Math.exp(-8 * dt));
+    }
+
+    // 2. À t = 0,36 s : le bouchon Schnouki saute du bec en éclats !
+    if (!this.sourcePlugEjected && t >= 0.36) {
+      this.sourcePlugEjected = true;
+      this.sourcePlugFly = {
+        x: sx + 209,
+        y: 178,
+        vx: 78,
+        vy: -158,
+        rot: 0,
+      };
+      game.audio?._noise?.(0.14, 0.14);
+      game.audio?._tone?.(240, 620, 0.14, 'square', 0.11);
+      game.particles?.spawnHitSparks?.(sx + 209, 178, '#ff7043', 14);
+      game.particles?.spawnHitSparks?.(sx + 209, 178, '#80deea', 10);
+      game.particles?.spawnShockwave?.(sx + 209, 178, '#4fc3f7', 38);
+      game.particles?.spawnFloatingText?.(sx + 214, 156, 'BOUCHON SAUTÉ !', '#ffcc80');
+    }
+
+    // Trajectoire parabolique du bouchon éjecté
+    if (this.sourcePlugFly) {
+      this.sourcePlugFly.x += this.sourcePlugFly.vx * dt;
+      this.sourcePlugFly.y += this.sourcePlugFly.vy * dt;
+      this.sourcePlugFly.vy += 420 * dt;
+      this.sourcePlugFly.rot += 9.5 * dt;
+      if (this.sourcePlugFly.y > 290) this.sourcePlugFly = null;
+    }
+
+    // 3. De t = 0,65 s à t = 2,25 s : jaillissement progressif (bec -> vasque -> rigole -> cascades)
+    if (t >= 0.65) {
+      const flowRatio = Math.min(1, (t - 0.65) / 1.6);
+      this.sourceWaterProgress = 1 - Math.pow(1 - flowRatio, 2);
+      if (!this.sourceSoundPlayed) {
+        this.sourceSoundPlayed = true;
+        game.audio?.playPickup?.();
+        game.audio?._noise?.(0.55, 0.12);
+        game.audio?._tone?.(330, 660, 0.25, 'triangle', 0.13);
+        game.audio?._tone?.(523, 880, 0.32, 'sine', 0.11);
+        game.particles?.spawnShockwave?.(sx + 204, 208, '#81d4fa', 62);
+        game.particles?.spawnFloatingText?.(sx + 240, 146, 'LA SOURCE COULE !', '#80deea');
+      }
+      if (Math.random() < 0.65) {
+        const waveX = sx + 204 + Math.min(246, flowRatio * 260);
+        game.particles?.spawnHitSparks?.(waveX, 212 + (Math.random() - 0.5) * 10, '#e1f5fe', 2);
+      }
+    }
+
+    // Avance gouttelettes & particules pendant la célébration
+    for (const d of this.waterDrops) {
+      d.y += d.vy * 2.0 * dt;
+      if (d.zone === 'basin' && d.y > 212) d.y = 180;
+      if (d.zone === 'cascade' && d.y > 234) d.y = 176;
+    }
+    game.particles?.update?.(dt);
+
+    // 4. Skippable proprement après 0,5 s (Entrée / Espace / Échap) ou fin auto à 3,2 s
+    const jp = game.input?.justPressed;
+    const skipped =
+      t >= 0.5 && jp && (jp.has('Enter') || jp.has('Space') || jp.has('Escape'));
+    if (skipped || t >= this.sourceCelebrationDuration) {
+      this._finishSourceCelebration(game);
+    }
   }
 
   _triggerSasOpening(game) {
@@ -832,13 +1006,20 @@ export class SainteOdileStage {
   }
 
   _getNearbyPrompt(player) {
-    if (!player || this.isAnyModalOpen() || this.finalePhase !== 'explore') return null;
+    if (
+      !player ||
+      this.isAnyModalOpen() ||
+      this.sourceCelebrationActive ||
+      this.finalePhase !== 'explore'
+    ) {
+      return null;
+    }
     const cx = player.x + player.w / 2;
 
     // 1. Vanne forestière (Tab 03 : 960 + 302 = 1262)
     const clairiere = this.arenas.find((a) => a.id === 'arena_clairiere');
-    if (!this.valveOpened && (!clairiere || clairiere.cleared) && cx >= 1190 && cx <= 1335) {
-      return { id: 'valve', label: '[ENTRÉE / CLIC] OUVRIR LA VANNE' };
+    if (!this.valveOpened && (!clairiere || clairiere.cleared) && cx >= 1185 && cx <= 1350) {
+      return { id: 'valve', label: '[ATK / ENTRÉE] OUVRIR LA VANNE' };
     }
     // 2. Arche du Mur païen (Tab 08 : 3360 + 240 = 3600)
     if (!this.archUnlocked && cx >= 3495 && cx <= 3680) {
@@ -856,6 +1037,13 @@ export class SainteOdileStage {
     if (this.intro.active) return this.intro.handleClick(ux, uy, game.audio);
     if (this.mastermind.isOpen()) return this.mastermind.handleClick(ux, uy, game.audio);
     if (this.pipeDream.isOpen()) return this.pipeDream.handleClick(ux, uy, game.audio);
+
+    if (this.sourceCelebrationActive) {
+      if (this.sourceCelebrationTimer >= 0.5) {
+        this._finishSourceCelebration(game);
+      }
+      return true;
+    }
 
     if (this.finalePhase === 'chapter_complete') {
       if (hitRect(ux, uy, this.continueChapterBtn) || this.finaleTimer > 0.4) {
@@ -905,6 +1093,12 @@ export class SainteOdileStage {
     if (this.goArrowTimer > 0) this.goArrowTimer = Math.max(0, this.goArrowTimer - dt);
     if (this.sasAnimTimer > 0) this.sasAnimTimer = Math.max(0, this.sasAnimTimer - dt);
     if (this.sourceWaveTimer > 0) this.sourceWaveTimer = Math.max(0, this.sourceWaveTimer - dt);
+    if (this.valveAnimTimer > 0) {
+      this.valveAnimTimer = Math.max(0, this.valveAnimTimer - dt);
+    }
+    if (this.valveOpened && this.valveWaterProgress < 1) {
+      this.valveWaterProgress = Math.min(1, this.valveWaterProgress + dt / 1.15);
+    }
     if (this.toast) {
       this.toast.timer -= dt;
       if (this.toast.timer <= 0) this.toast = null;
@@ -922,7 +1116,7 @@ export class SainteOdileStage {
         m.x = (m.x + 67) % VIEW_W;
       }
     }
-    if (this.sourceRestored) {
+    if (this.sourceRestored && this.sourceWaterProgress > 0.25) {
       for (const d of this.waterDrops) {
         d.y += d.vy * 1.7 * dt;
         if (d.zone === 'basin' && d.y > 212) d.y = 180;
@@ -954,6 +1148,13 @@ export class SainteOdileStage {
     }
     if (this.mastermind.isFadingOut()) this.mastermind.updateClosingFade(dt);
     if (this.pipeDream.isFadingOut()) this.pipeDream.updateClosingFade(dt);
+
+    // 1b. Mini-séquence en direct (~3,2 s, skippable) : la Source de Sainte-Odile repart grâce à nous !
+    if (this.sourceCelebrationActive) {
+      this._updateSourceCelebration(dt, game);
+      game.touchUI?.updateVisualState?.('paused', game.player);
+      return;
+    }
 
     // 2. Carnet de Mulhouse [P]
     if (game.input.wasCarnetPressed?.()) {
@@ -1017,20 +1218,24 @@ export class SainteOdileStage {
       return;
     }
 
-    // 4. Interaction contextuelle (Vanne / Arche / Source) sur Entrée ou F
+    // 4. Interaction contextuelle (Vanne / Arche / Source) sur Entrée, F ou coup de patte devant la vanne
     const prompt = this._getNearbyPrompt(game.player);
-    if (prompt && (game.input.justPressed.has('Enter') || game.input.justPressed.has('KeyF'))) {
-      if (prompt.id === 'valve') {
-        this._openForestValve(game);
-        return;
-      }
-      if (prompt.id === 'arche') {
-        this.openArchPuzzle(game);
-        return;
-      }
-      if (prompt.id === 'source') {
-        this.openSourcePuzzle(game);
-        return;
+    if (prompt) {
+      const pressedConfirm =
+        game.input.justPressed.has('Enter') || game.input.justPressed.has('KeyF');
+      const pressedPawOnValve =
+        prompt.id === 'valve' && Boolean(game.input.wasAttackPressed?.());
+      if (pressedConfirm || pressedPawOnValve) {
+        if (prompt.id === 'valve') {
+          this._openForestValve(game);
+          if (pressedConfirm) return;
+        } else if (prompt.id === 'arche') {
+          this.openArchPuzzle(game);
+          return;
+        } else if (prompt.id === 'source') {
+          this.openSourcePuzzle(game);
+          return;
+        }
       }
     }
 
@@ -1059,12 +1264,12 @@ export class SainteOdileStage {
       game.player.vx = Math.min(0, game.player.vx);
     }
 
-    // Activation automatique de la vanne si le joueur marche dessus une fois la clairière libérée
+    // Auto-secours vanne : si le joueur continue tout à droite après la clairière sans avoir frappé/validé
     const clairiere = this.arenas.find((a) => a.id === 'arena_clairiere');
     if (
       !this.valveOpened &&
       (!clairiere || clairiere.cleared) &&
-      Math.abs(game.player.x + game.player.w / 2 - 1262) < 22
+      game.player.x + game.player.w / 2 >= 1388
     ) {
       this._openForestValve(game);
     }
@@ -1278,16 +1483,27 @@ export class SainteOdileStage {
     ctx.fillStyle = activeZone.groundFill || '#3b2b22';
     ctx.fillRect(Math.floor(camX - 64), VIEW_H - 4, Math.ceil(visW + 128), 160);
 
-    // Dessine uniquement les tableaux appartenant à la zone active
+    // Dessine uniquement les tableaux appartenant à la zone active (avec fondu sec -> eau vive)
     for (const sc of this.scenes) {
       if (sc.order < activeZone.startOrder || sc.order > activeZone.endOrder) continue;
       if (sc.worldX + sc.width < camX - 64 || sc.worldX > camX + visW + 64) continue;
-      const img = this.images.get(sc.id);
-      if (img && img.naturalWidth > 0) {
-        ctx.drawImage(img, Math.floor(sc.worldX), 0, sc.width, sc.height);
+      const wetImg = this.images.get(sc.id);
+      const dryImg = this.dryImages.get(sc.id);
+      const waterProg = this.getSceneWaterProgress(sc.id);
+      const dx = Math.floor(sc.worldX);
+      if (dryImg && dryImg.naturalWidth > 0 && waterProg < 1) {
+        ctx.drawImage(dryImg, dx, 0, sc.width, sc.height);
+        if (waterProg > 0.01 && wetImg && wetImg.naturalWidth > 0) {
+          ctx.save();
+          ctx.globalAlpha = waterProg;
+          ctx.drawImage(wetImg, dx, 0, sc.width, sc.height);
+          ctx.restore();
+        }
+      } else if (wetImg && wetImg.naturalWidth > 0) {
+        ctx.drawImage(wetImg, dx, 0, sc.width, sc.height);
       } else {
         ctx.fillStyle = '#4e6347';
-        ctx.fillRect(Math.floor(sc.worldX), 0, sc.width, sc.height);
+        ctx.fillRect(dx, 0, sc.width, sc.height);
       }
     }
 
@@ -1295,7 +1511,7 @@ export class SainteOdileStage {
     this.fluidity.renderHorizontalSeamBridges(ctx, this.scenes, this.images, activeZone, camX, visW);
     this.fluidity.renderMidgroundSeamProps(ctx, activeZone, camX, visW, groundY, this.animTime);
 
-    // Effets de décor dynamiques sur les lieux clés (Tabs 03, 04/12, 08, 11, 14, 15)
+    // Effets de décor dynamiques sur les lieux clés (Tabs 03, 04/12, 08, 11, 12, 13, 19)
     this._renderWorldLandmarks(ctx, game, camX, visW, groundY);
 
     // Entités destructibles, collectibles, ennemis, Boss
@@ -1380,6 +1596,26 @@ export class SainteOdileStage {
     ctx.restore();
   }
 
+  _drawSchnoukiPlug(ctx, x, y, rot = 0, blinkOn = false) {
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    if (rot !== 0) ctx.rotate(rot);
+    // Corps métallique violet-acier du scellé Schnouki
+    ctx.fillStyle = '#2d1c3d';
+    ctx.fillRect(-7, -5, 14, 10);
+    ctx.fillStyle = '#6a3d8a';
+    ctx.fillRect(-6, -4, 12, 8);
+    // Bandeau de serrage cyan
+    ctx.fillStyle = '#4dd0e1';
+    ctx.fillRect(-5, -2, 10, 4);
+    ctx.fillStyle = '#1b1124';
+    ctx.fillRect(-3, -1, 6, 2);
+    // Voyant rouge clignotant (sabotage actif)
+    ctx.fillStyle = blinkOn ? '#ff5252' : '#880e4f';
+    ctx.fillRect(-1, -4, 3, 2);
+    ctx.restore();
+  }
+
   _renderWorldLandmarks(ctx, game, camX, visW, groundY) {
     const pulse = 0.65 + Math.sin(this.animTime * 4.2) * 0.35;
 
@@ -1394,16 +1630,54 @@ export class SainteOdileStage {
       }
     }
 
-    // Tab 03 — Vanne forestière (worldX 960 + 302 = 1262)
-    if (1262 >= camX - 40 && 1262 <= camX + visW + 40) {
+    // Tab 03 — Vanne forestière (worldX 960 + 302 = 1262, rigole 960 + 328..392)
+    if (960 + 480 >= camX - 40 && 960 <= camX + visW + 40) {
+      const vx = 960 + 302;
+      const vy = 182;
       if (this.valveOpened) {
-        ctx.fillStyle = 'rgba(79, 195, 247, 0.72)';
-        ctx.fillRect(1286, 212, 16, 40);
-        ctx.fillStyle = '#e1f5fe';
-        ctx.fillRect(1290, 214 + (Math.floor(this.animTime * 24) % 8), 5, 28);
+        const wp = this.valveWaterProgress;
+        // Rotation visuelle du volant pendant l'ouverture (1,25 s)
+        if (this.valveAnimTimer > 0) {
+          const spinAngle = (1.25 - this.valveAnimTimer) * 9.5;
+          ctx.save();
+          ctx.translate(vx, vy);
+          ctx.strokeStyle = '#ffdf80';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 12, 4, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          for (let s = 0; s < 4; s++) {
+            const a = spinAngle + (s * Math.PI) / 2;
+            ctx.fillStyle = '#fff59d';
+            ctx.fillRect(Math.round(Math.cos(a) * 10) - 1, Math.round(Math.sin(a) * 3) - 1, 3, 2);
+          }
+          ctx.restore();
+        }
+        // Jet et écume animés descendant la rigole du tunnel (960 + 372, 206 -> 960 + 334, 266)
+        const steps = Math.max(1, Math.round(8 * wp));
+        for (let i = 0; i < steps; i++) {
+          const frac = ((i / 8) + ((this.animTime * 1.45) % 1)) % 1;
+          if (frac > wp) continue;
+          const rx = Math.round(960 + 376 - frac * 42);
+          const ry = Math.round(206 + frac * 58);
+          ctx.fillStyle = i % 2 === 0 ? '#e1f5fe' : 'rgba(79, 195, 247, 0.85)';
+          ctx.fillRect(rx, ry, 5, 2);
+        }
+        // Mousse vive en sortie de tunnel et rebord inférieur
+        if (wp > 0.25) {
+          ctx.fillStyle = `rgba(225, 245, 254, ${(0.55 * wp).toFixed(2)})`;
+          ctx.fillRect(960 + 364, 212 + (Math.floor(this.animTime * 16) % 3), 10, 2);
+        }
+        if (wp > 0.72) {
+          ctx.fillStyle = '#e1f5fe';
+          ctx.fillRect(960 + 331, 248 + (Math.floor(this.animTime * 22) % 8), 8, 3);
+        }
       } else {
-        ctx.strokeStyle = `rgba(255, 223, 128, ${(0.5 + 0.4 * pulse).toFixed(2)})`;
-        ctx.strokeRect(1248.5, 182.5, 28, 28);
+        // Volant bloqué : léger halo ambre + voyant rouge de blocage
+        ctx.strokeStyle = `rgba(255, 223, 128, ${(0.45 + 0.4 * pulse).toFixed(2)})`;
+        ctx.strokeRect(vx - 15.5, vy - 12.5, 31, 34);
+        ctx.fillStyle = Math.floor(this.animTime * 3.5) % 2 === 0 ? '#ff5252' : '#ffab91';
+        ctx.fillRect(vx - 2, vy - 8, 4, 3);
       }
     }
 
@@ -1454,24 +1728,150 @@ export class SainteOdileStage {
       }
     }
 
+    // Tab 11 — Aqueduc en terrasses (worldX 4800) : à sec à l'aller, 4 cascades vives dès la Source rétablie
+    if (4800 + 480 >= camX - 40 && 4800 <= camX + visW + 40) {
+      const aqX = 4800;
+      const aqProg = this.getSceneWaterProgress('10-aqueduc-cascade');
+      if (aqProg > 0.2) {
+        const falls = [
+          { x: 158, y: 108, h: 24, w: 6 },
+          { x: 215, y: 140, h: 31, w: 7 },
+          { x: 179, y: 185, h: 22, w: 6 },
+          { x: 290, y: 180, h: 38, w: 8 },
+        ];
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, aqProg * 0.9);
+        for (let i = 0; i < falls.length; i++) {
+          const f = falls[i];
+          const off = Math.floor(this.animTime * 26 + i * 7) % 10;
+          ctx.fillStyle = '#e1f5fe';
+          ctx.fillRect(aqX + f.x, f.y + off, 2, Math.max(6, f.h - 10));
+          ctx.fillStyle = 'rgba(225, 245, 254, 0.85)';
+          ctx.fillRect(aqX + f.x - 3, f.y + f.h, f.w + 4, 2);
+        }
+        ctx.restore();
+      }
+    }
+
     // Tab 12 — La Source en contrebas 683 m (worldX 5280)
     if (5280 + 480 >= camX - 40 && 5280 <= camX + visW + 40) {
       const sx = 5280;
-      if (this.sourceRestored) {
-        ctx.fillStyle = '#4fc3f7';
-        ctx.fillRect(sx + 204, 178, 5, 28);
-        ctx.fillStyle = '#e1f5fe';
-        ctx.fillRect(sx + 206, 179 + (Math.floor(this.animTime * 22) % 6), 2, 20);
-        ctx.fillStyle = 'rgba(79, 195, 247, 0.78)';
-        ctx.fillRect(sx + 446, 174, 12, 54);
-        ctx.fillStyle = '#e1f5fe';
-        ctx.fillRect(sx + 448, 174 + (Math.floor(this.animTime * 28) % 10), 4, 42);
-        for (const d of this.waterDrops) {
-          ctx.fillRect(Math.round(sx + d.x), Math.round(d.y), 2, 3);
+      const wp = this.getSceneWaterProgress('11-grotte-source');
+      const blinkOn = Math.floor(this.animTime * 4) % 2 === 0;
+
+      // 1. Scellé/bouchon Schnouki sur le bec sec avant l'éjection
+      if (!this.sourceRestored || (this.sourceCelebrationActive && !this.sourcePlugEjected)) {
+        const shakeX =
+          this.sourceCelebrationActive && this.sourceCelebrationTimer < 0.36
+            ? Math.round(Math.sin(this.sourceCelebrationTimer * 65) * 2.5)
+            : 0;
+        const shakeY =
+          this.sourceCelebrationActive && this.sourceCelebrationTimer < 0.36
+            ? Math.round(Math.cos(this.sourceCelebrationTimer * 52) * 1.5)
+            : 0;
+        this._drawSchnoukiPlug(ctx, sx + 209 + shakeX, 178 + shakeY, 0, blinkOn);
+
+        // Goutte solitaire lente qui tombe dans la vasque sèche avant réparation
+        if (!this.sourceRestored) {
+          const dropCycle = (this.animTime % 1.55) / 1.55;
+          if (dropCycle < 0.65) {
+            const dy = Math.round(184 + (dropCycle / 0.65) * 24);
+            ctx.fillStyle = '#80deea';
+            ctx.fillRect(sx + 208, dy, 2, 3);
+          } else if (dropCycle < 0.78) {
+            ctx.fillStyle = 'rgba(128, 222, 234, 0.7)';
+            ctx.fillRect(sx + 205, 209, 8, 1);
+          }
+          // Halo d'invite subtil autour du bassin octogonal sec
+          ctx.strokeStyle = `rgba(129, 212, 250, ${(0.45 + 0.4 * pulse).toFixed(2)})`;
+          ctx.strokeRect(sx + 178.5, 198.5, 52, 22);
         }
-      } else {
-        ctx.strokeStyle = `rgba(129, 212, 250, ${(0.5 + 0.4 * pulse).toFixed(2)})`;
-        ctx.strokeRect(sx + 184.5, 196.5, 42, 18);
+      }
+
+      // 2. Bouchon Schnouki éjecté en vol parabolique
+      if (this.sourcePlugFly) {
+        this._drawSchnoukiPlug(
+          ctx,
+          this.sourcePlugFly.x,
+          this.sourcePlugFly.y,
+          this.sourcePlugFly.rot,
+          true
+        );
+      }
+
+      // 3. Jaillissement progressif puis scintillements subtils sur la Source rétablie
+      if (this.sourceRestored && wp > 0.02) {
+        const isSurging = this.sourceCelebrationActive || wp < 0.98;
+        // Halo turquoise discret autour de la source retrouvée
+        const glowR = Math.round(24 + 34 * wp);
+        const grad = ctx.createRadialGradient(sx + 204, 204, 4, sx + 204, 204, glowR);
+        grad.addColorStop(
+          0,
+          `rgba(129, 212, 250, ${((isSurging ? 0.44 : 0.22) * wp * pulse).toFixed(2)})`
+        );
+        grad.addColorStop(1, 'rgba(41, 182, 246, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(sx + 204 - glowR, 204 - glowR, glowR * 2, glowR * 2);
+
+        // Jet du bec -> vasque : jet plein pendant le jaillissement, puis fins éclats d'écume sur le jet peint
+        const jetFrac = Math.min(1, wp / 0.35);
+        const jetH = Math.max(4, Math.round(28 * jetFrac));
+        if (isSurging) {
+          ctx.fillStyle = 'rgba(79, 195, 247, 0.85)';
+          ctx.fillRect(sx + 203, 178, 5, jetH);
+        }
+        ctx.fillStyle = isSurging ? '#e1f5fe' : 'rgba(225, 245, 254, 0.62)';
+        const glintY = 180 + (Math.floor(this.animTime * 28) % Math.max(3, Math.min(10, jetH)));
+        ctx.fillRect(sx + 204, glintY, 2, isSurging ? Math.max(4, jetH - 8) : 7);
+
+        // Écume et remous dans la vasque octogonale (wp >= 0.22)
+        if (wp >= 0.22) {
+          const bAlpha = Math.min(1, (wp - 0.22) / 0.25);
+          ctx.fillStyle = `rgba(225, 245, 254, ${((isSurging ? 0.8 : 0.45) * bAlpha).toFixed(2)})`;
+          const rippleW = isSurging ? 22 : 14;
+          const rippleOff = Math.floor(this.animTime * 10) % 4;
+          ctx.fillRect(sx + 203 - Math.floor(rippleW / 2) + (rippleOff % 2), 208, rippleW, 2);
+        }
+
+        // Vague lumineuse courant au creux de la rigole du sol vers la droite (y = 224 -> 238)
+        if (wp >= 0.32) {
+          const troughReach = Math.min(1, (wp - 0.32) / 0.55);
+          const maxX = Math.round(230 + troughReach * 194);
+          const waveShift = Math.floor(this.animTime * 46) % 28;
+          ctx.fillStyle = isSurging ? 'rgba(225, 245, 254, 0.85)' : 'rgba(225, 245, 254, 0.5)';
+          for (let rx = 230 + waveShift; rx < maxX; rx += 28) {
+            const ry = Math.round(224 + ((rx - 230) / 194) * 14);
+            ctx.fillRect(sx + rx, ry, isSurging ? 8 : 5, 1);
+          }
+          // Front de vague brillant uniquement pendant le remplissage en direct
+          if (troughReach < 0.98) {
+            const headY = Math.round(224 + troughReach * 14);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(sx + maxX - 4, headY - 1, 8, 3);
+          }
+        }
+
+        // Cascades latérales gauche & droite : fins reflets animés sur l'eau peinte
+        if (wp >= 0.55) {
+          const sideAlpha = Math.min(1, (wp - 0.55) / 0.4);
+          ctx.save();
+          ctx.globalAlpha = sideAlpha * (isSurging ? 0.85 : 0.55);
+          ctx.fillStyle = '#e1f5fe';
+          ctx.fillRect(sx + 26, 171 + (Math.floor(this.animTime * 18) % 6), 2, 8);
+          if (isSurging) {
+            ctx.fillStyle = 'rgba(79, 195, 247, 0.65)';
+            ctx.fillRect(sx + 448, 178, 8, 46);
+          }
+          ctx.fillStyle = '#e1f5fe';
+          ctx.fillRect(sx + 450, 180 + (Math.floor(this.animTime * 26) % 12), 2, 16);
+          ctx.restore();
+        }
+
+        ctx.fillStyle = 'rgba(225, 245, 254, 0.72)';
+        for (const d of this.waterDrops) {
+          if (d.zone === 'cascade' && wp < 0.6) continue;
+          ctx.fillRect(Math.round(sx + d.x), Math.round(d.y), 1, 2);
+        }
       }
     }
 
@@ -1746,6 +2146,39 @@ export class SainteOdileStage {
       ctx.textAlign = 'center';
       ctx.fillText(this.toast.text, VIEW_W / 2, VIEW_H - 10);
       ctx.globalAlpha = 1;
+    }
+
+    // 6b. Bandeau de célébration en direct : « GRÂCE À VOUS, LA SOURCE COULE À NOUVEAU ! »
+    if (this.sourceCelebrationActive && this.sourceCelebrationTimer >= 0.85) {
+      const fadeIn = Math.min(1, (this.sourceCelebrationTimer - 0.85) / 0.35);
+      const bx2 = 44;
+      const by2 = 42;
+      const bw2 = VIEW_W - 88;
+      const bh2 = 36;
+      ctx.save();
+      ctx.globalAlpha = fadeIn;
+      ctx.fillStyle = 'rgba(10, 26, 36, 0.92)';
+      ctx.fillRect(bx2, by2, bw2, bh2);
+      ctx.strokeStyle = '#69f0ae';
+      ctx.strokeRect(bx2 + 0.5, by2 + 0.5, bw2 - 1, bh2 - 1);
+      ctx.strokeStyle = '#ffdf80';
+      ctx.strokeRect(bx2 + 2.5, by2 + 2.5, bw2 - 5, bh2 - 5);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fff59d';
+      ctx.font = 'bold 8px monospace';
+      ctx.fillText('★ GRÂCE À VOUS, LA SOURCE COULE À NOUVEAU ! ★', VIEW_W / 2, by2 + 15);
+
+      ctx.fillStyle = '#80deea';
+      ctx.font = 'bold 6px monospace';
+      ctx.fillText('LA SOURCE DE SAINTE-ODILE REPREND VIE • 75 %', VIEW_W / 2, by2 + 25);
+
+      if (this.sourceCelebrationTimer >= 0.95 && Math.floor(this.animTime * 3) % 2 === 0) {
+        ctx.fillStyle = '#cfd8dc';
+        ctx.font = '5.5px monospace';
+        ctx.fillText('[ENTRÉE / CLIC] CONTINUER', VIEW_W / 2, by2 + 33);
+      }
+      ctx.restore();
     }
 
     // 7. Flash doux de jalon
