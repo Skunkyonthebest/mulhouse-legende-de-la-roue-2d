@@ -369,4 +369,29 @@ assert.equal(stage.bossSpawned, true);
   assert.equal(s2.getSceneWaterProgress('10-aqueduc-cascade'), 1, 'Aqueduc en terrasses 100 % remis en eau');
 }
 
-console.log('✓ Niveau complet Mont Sainte-Odile (20 tableaux + falaise 3 écrans, fluidité 7 zones bornées & fondus doux, décors à sec -> source rétablie, Boss + Bob & épilogue) validé !');
+// 10. Fidélité historique, géographique & architecturale (Word + JSON OpenStreetMap)
+{
+  for (const file of [
+    'src/levels/legends/sainte-odile/manifest.json',
+    'src/levels/legends/sainte-odile/sainteOdileIntro.js',
+    'src/levels/legends/sainte-odile/pipeDreamSource.js',
+    'src/levels/legends/sainte-odile/sourcePreviewStage.js',
+    'src/levels/legends/sainte-odile/sainteOdileStage.js',
+    'src/data/poe-patrimoine-dialogues.json',
+  ]) {
+    assert.equal(fs.readFileSync(file, 'utf8').includes('683'), false, `Ancienne altitude 683 m interdite dans ${file}`);
+  }
+  const murPages = dialogues.poe_mur_paien.pages.join(' ');
+  assert.ok(murPages.includes('675') && murPages.includes('681'), 'Poe #1 doit citer la datation 675-681 des tenons en chêne');
+  const srcPages = dialogues.poe_source_sainte_odile.pages.join(' ');
+  assert.ok(srcPages.includes('678'), 'Poe #2 doit indiquer 678 m');
+  const couventPages = dialogues.poe_couvent_hohenbourg.pages.join(' ');
+  assert.ok(
+    couventPages.includes('1687') && couventPages.includes('1924') && couventPages.includes('1935'),
+    'Poe #3 doit distinguer 1687, 1924 et 1935 sans anachronisme'
+  );
+  const patrimoineText = fs.readFileSync('src/data/patrimoine.json', 'utf8');
+  assert.ok(patrimoineText.includes('OpenStreetMap'), 'Le crédit OpenStreetMap ODbL doit figurer dans patrimoine.json');
+}
+
+console.log('✓ Niveau complet Mont Sainte-Odile (20 tableaux + falaise 3 écrans, fidélité historique/OSM, décors à sec -> source rétablie, Boss + Bob & épilogue) validé !');

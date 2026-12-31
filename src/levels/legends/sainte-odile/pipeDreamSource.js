@@ -255,7 +255,7 @@ export class PipeDreamSourcePuzzle {
     this.solved = false;
     this.wateredCount = 0;
     this.poeMessage =
-      'Croa ! À 683 m sous le couvent, la source est liée aux soins des yeux. Pivote les rigoles jusqu’au bassin !';
+      'Croa ! À 678 m sous le couvent, la source est liée aux soins des yeux. Pivote les rigoles jusqu’au bassin !';
     this.lastStatusNote = '';
 
     this.recomputeFlow();
@@ -934,7 +934,7 @@ export class PipeDreamSourceModal {
       74
     );
 
-    // Panneau Poe (portrait + note sobre sur la Source à 683 m)
+    // Panneau Poe (portrait + note sobre sur la Source à 678 m)
     ctx.fillStyle = '#1b1728';
     ctx.fillRect(316, 90, 136, 78);
     ctx.strokeStyle = '#7e57c2';
@@ -947,7 +947,7 @@ export class PipeDreamSourceModal {
     const textMaxW = poeImg ? 91 : 124;
     ctx.fillStyle = '#b39ddb';
     ctx.font = 'bold 6px monospace';
-    ctx.fillText('POE (683 M) :', textX, 100);
+    ctx.fillText('POE (678 M) :', textX, 100);
     ctx.fillStyle = '#ede7f6';
     ctx.font = '5.5px monospace';
     const poeLines = wrapText(ctx, this.puzzle.poeMessage, textMaxW).slice(0, 8);

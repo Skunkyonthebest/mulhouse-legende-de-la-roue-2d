@@ -33,7 +33,7 @@ export const INTRO_SLIDES = [
     portraitKey: 'poe_modal_portrait',
     fallbackPortraitKey: 'poe_portrait',
     banner: 'ALERTE • SABOTAGE SCHNOUKI !',
-    text: "Les Schnoukis ont envahi la montagne ! Ils ont scellé l'Arche du Mur païen, bloqué la source à 683 m et branché leur énorme Machine d'Extraction pour voler toute l'eau !",
+    text: "Les Schnoukis ont envahi la montagne ! Ils ont scellé la Porte du Mur païen, bloqué la source à 678 m et branché leur énorme Machine d'Extraction pour voler toute l'eau !",
   },
   {
     id: 'skunk',

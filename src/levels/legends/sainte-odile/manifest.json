@@ -77,7 +77,7 @@
       "id": "03-clairiere-vanne",
       "order": 3,
       "zone": "Forêt de sapins des Vosges",
-      "label": "Clairière de la vanne",
+      "label": "Clairière de la Grossmatt",
       "file": "03-clairiere-vanne.png",
       "dryFile": "03-clairiere-vanne-sec.png",
       "worldX": 960,
@@ -154,8 +154,8 @@
     {
       "id": "06-cretes-escalade",
       "order": 6,
-      "zone": "Mur païen & Arche",
-      "label": "Crêtes du Mur païen",
+      "zone": "Mur païen & Porte",
+      "label": "Rocher du Panorama",
       "file": "06-cretes-escalade.png",
       "worldX": 2400,
       "width": 480,
@@ -172,7 +172,7 @@
     {
       "id": "07-steles-gravees",
       "order": 7,
-      "zone": "Mur païen & Arche",
+      "zone": "Mur païen & Porte",
       "label": "Allée des stèles",
       "file": "07-steles-gravees.png",
       "worldX": 2880,
@@ -190,8 +190,8 @@
     {
       "id": "08-arche-glyphes",
       "order": 8,
-      "zone": "Mur païen & Arche",
-      "label": "Le Seuil de grès (Arche)",
+      "zone": "Mur païen & Porte",
+      "label": "Porte du Mur païen",
       "file": "08-arche-glyphes.png",
       "worldX": 3360,
       "width": 480,
@@ -213,7 +213,7 @@
       "puzzle": {
         "id": "mastermind-arche",
         "type": "mastermind",
-        "label": "Sceau des 4 glyphes de l'Arche",
+        "label": "Sceau des 4 glyphes du Mur païen",
         "triggerOffsetX": 240,
         "slots": 4,
         "symbols": ["feuille", "eau", "pierre", "soleil", "etoile"],
@@ -226,7 +226,7 @@
     {
       "id": "09-ouverture-sas",
       "order": 9,
-      "zone": "Mur païen & Arche",
+      "zone": "Mur païen & Porte",
       "label": "Ouverture du Sas",
       "file": "09-ouverture-sas.png",
       "worldX": 3840,
@@ -277,7 +277,7 @@
       "id": "11-grotte-source",
       "order": 12,
       "zone": "Sentier escarpé & Source",
-      "label": "La Source en contrebas (683 m)",
+      "label": "Source Sainte-Odile (678 m)",
       "file": "11-grotte-source.png",
       "dryFile": "11-grotte-source-sec.png",
       "worldX": 5280,
@@ -349,7 +349,7 @@
       "id": "12-escalier-falaise",
       "order": 15,
       "zone": "Montée du Sanctuaire",
-      "label": "Escalier de la falaise",
+      "label": "Falaise & Croix",
       "file": "12-escalier-falaise.png",
       "worldX": 6720,
       "width": 480,
@@ -375,8 +375,8 @@
     {
       "id": "13-remparts-couvent",
       "order": 16,
-      "zone": "Sanctuaire de Hohenbourg",
-      "label": "Remparts panoramiques",
+      "zone": "Plateau du Couvent (764 m)",
+      "label": "Aile est du Couvent",
       "file": "13-remparts-couvent.png",
       "worldX": 7200,
       "width": 480,
@@ -392,8 +392,8 @@
     {
       "id": "14-esplanade-statue",
       "order": 17,
-      "zone": "Sanctuaire de Hohenbourg",
-      "label": "Cour du Couvent & cadran",
+      "zone": "Plateau du Couvent (764 m)",
+      "label": "Grande Terrasse",
       "file": "14-esplanade-statue.png",
       "worldX": 7680,
       "width": 480,
@@ -407,7 +407,7 @@
         {
           "id": "cadran-solaire-polyedrique",
           "offsetX": 406,
-          "label": "Cadran solaire polyédrique (24 faces)"
+          "label": "Cadran solaire polyédrique (24 faces, 1935)"
         }
       ],
       "events": ["approach_couvent"]
@@ -415,8 +415,8 @@
     {
       "id": "15-terrasse-hohenbourg",
       "order": 18,
-      "zone": "Sanctuaire de Hohenbourg",
-      "label": "Sanctuaire de Hohenbourg",
+      "zone": "Plateau du Couvent (764 m)",
+      "label": "Chapelle des Larmes",
       "file": "15-terrasse-hohenbourg.png",
       "worldX": 8160,
       "width": 480,
@@ -432,8 +432,8 @@
     {
       "id": "19-delivrance-odile",
       "order": 19,
-      "zone": "Sanctuaire de Hohenbourg",
-      "label": "Délivrance d'Odile",
+      "zone": "Plateau du Couvent (764 m)",
+      "label": "Chapelle des Anges",
       "file": "19-delivrance-odile.png",
       "worldX": 8640,
       "width": 480,

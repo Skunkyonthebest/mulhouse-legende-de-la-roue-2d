@@ -452,7 +452,7 @@ export class SourcePreviewStage {
     ctx.fillStyle = '#d7ccc8';
     ctx.font = 'bold 6px monospace';
     ctx.fillText(
-      `${cfg.name.toUpperCase()} • [1/2/3] SWITCH • SOURCE 683 M`,
+      `${cfg.name.toUpperCase()} • [1/2/3] SWITCH • SOURCE 678 M`,
       12,
       25
     );

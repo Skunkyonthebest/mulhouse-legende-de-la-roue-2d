@@ -1274,7 +1274,7 @@ export class SainteOdileStage {
       this._openForestValve(game);
     }
 
-    // 7. Haltes Poe RPG 16-bit #1 (Arche / Mur païen, Tab 08) & #2 (Source 683 m, Tab 12)
+    // 7. Haltes Poe RPG 16-bit #1 (Arche / Mur païen, Tab 08) & #2 (Source 678 m, Tab 12)
     const pcx = game.player.x + game.player.w / 2;
     if (pcx >= 3465 && pcx <= 3660 && !this.triggeredPoeStops.has('poe_mur_paien')) {
       this._triggerPoeStop('poe_mur_paien', game);
@@ -1681,6 +1681,24 @@ export class SainteOdileStage {
       }
     }
 
+    // Tab 05 — Micro-brume vosgienne légère sur le Mur païen (worldX 1920, ambiance image11)
+    if (1920 + 480 >= camX - 40 && 1920 <= camX + visW + 40) {
+      const mx0 = 1920;
+      ctx.save();
+      for (let i = 0; i < 3; i++) {
+        const drift = Math.round(((this.animTime * (7 + i * 3) + i * 145) % 440) - 40);
+        const my = 128 + i * 28 + Math.round(Math.sin(this.animTime * 0.9 + i) * 4);
+        const mw = 135 + i * 28;
+        const mistGrad = ctx.createLinearGradient(mx0 + drift, 0, mx0 + drift + mw, 0);
+        mistGrad.addColorStop(0, 'rgba(226, 238, 242, 0)');
+        mistGrad.addColorStop(0.5, `rgba(226, 238, 242, ${(0.11 - i * 0.015).toFixed(3)})`);
+        mistGrad.addColorStop(1, 'rgba(226, 238, 242, 0)');
+        ctx.fillStyle = mistGrad;
+        ctx.fillRect(mx0 + drift, my, mw, 16 + i * 4);
+      }
+      ctx.restore();
+    }
+
     // Tab 08 — Le Seuil de grès : Arche du Mur païen + Poe perché sur la stèle droite (worldX 3360)
     if (3360 + 480 >= camX - 40 && 3360 <= camX + visW + 40) {
       const ax = 3360;
@@ -1753,7 +1771,7 @@ export class SainteOdileStage {
       }
     }
 
-    // Tab 12 — La Source en contrebas 683 m (worldX 5280)
+    // Tab 12 — La Source en contrebas 678 m (worldX 5280)
     if (5280 + 480 >= camX - 40 && 5280 <= camX + visW + 40) {
       const sx = 5280;
       const wp = this.getSceneWaterProgress('11-grotte-source');
@@ -2211,29 +2229,52 @@ export class SainteOdileStage {
 
     ctx.fillStyle = '#e1f5fe';
     ctx.font = 'bold 7.5px monospace';
-    ctx.fillText(`SCORE TOTAL : ${String(game.score || 0).padStart(6, '0')}`, VIEW_W / 2, 120);
+    ctx.fillText(`SCORE TOTAL : ${String(game.score || 0).padStart(6, '0')}`, VIEW_W / 2, 114);
+
+    // Frise de parcours géographique parcouru (altitudes réelles OSM)
+    ctx.fillStyle = 'rgba(12, 24, 28, 0.85)';
+    ctx.fillRect(68, 124, 344, 24);
+    ctx.strokeStyle = '#4fc3f7';
+    ctx.strokeRect(68.5, 124.5, 343, 23);
+    ctx.fillStyle = '#80deea';
+    ctx.font = 'bold 5.5px monospace';
+    ctx.fillText(
+      'GROSSMATT (711 M)  →  MUR PAÏEN  →  SOURCE (678 M)  →  COUVENT (764 M)',
+      VIEW_W / 2,
+      135
+    );
+    ctx.fillStyle = '#cfd8dc';
+    ctx.font = '5px monospace';
+    ctx.fillText(
+      'Aile est (1687) • Chapelles Larmes & Anges (XIIe s.) • Tombes mérovingiennes',
+      VIEW_W / 2,
+      144
+    );
 
     ctx.fillStyle = '#ede7f6';
-    ctx.font = '7px monospace';
+    ctx.font = '6.5px monospace';
     ctx.fillText(
-      "Bob déploie ses ailes au-dessus des Vosges :",
+      "Bob déploie ses ailes : cap vers la prochaine page des « Légendes d'Alsace » !",
       VIEW_W / 2,
-      146
-    );
-    ctx.fillText(
-      "en route vers la prochaine page des « Légendes d'Alsace » !",
-      VIEW_W / 2,
-      160
+      164
     );
 
     const btn = this.continueChapterBtn;
     ctx.fillStyle = '#2e7d32';
-    ctx.fillRect(btn.x, btn.y, btn.w, btn.h);
+    ctx.fillRect(btn.x, btn.y - 12, btn.w, btn.h);
     ctx.strokeStyle = '#ffdf80';
-    ctx.strokeRect(btn.x + 0.5, btn.y + 0.5, btn.w - 1, btn.h - 1);
+    ctx.strokeRect(btn.x + 0.5, btn.y - 11.5, btn.w - 1, btn.h - 1);
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 7px monospace';
-    ctx.fillText('CONTINUER VERS LA SUITE [ENTRÉE]', btn.x + btn.w / 2, btn.y + 16);
+    ctx.fillText('CONTINUER VERS LA SUITE [ENTRÉE]', btn.x + btn.w / 2, btn.y + 4);
+
+    ctx.fillStyle = '#90a4ae';
+    ctx.font = '5px monospace';
+    ctx.fillText(
+      'Repères géographiques : © contributeurs OpenStreetMap (ODbL)',
+      VIEW_W / 2,
+      225
+    );
     ctx.restore();
   }
 

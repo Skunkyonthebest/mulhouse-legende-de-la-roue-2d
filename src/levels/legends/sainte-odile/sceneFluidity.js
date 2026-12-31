@@ -360,8 +360,56 @@ export class SainteOdileFluidityRenderer {
    * Lissage atmosphérique doux (plus aucun halo vertical fixé sur les raccords 480 px).
    * Conserve uniquement le réchauffement doré progressif de Tab 18 vers la Délivrance d'Odile (Tab 19).
    */
-  renderMidgroundSeamProps(ctx, zone, camX, visW, _groundY, _animTime) {
+  renderMidgroundSeamProps(ctx, zone, camX, visW, groundY, _animTime) {
     if (!zone) return;
+
+    if (zone.id === 'zone_sanctuaire') {
+      // Tilleuls de la Grande Terrasse & piliers de grès rose cadrant naturellement les 4 raccords du plateau (Tabs 15|16|17|18|19)
+      const plateauSeamXs = [7200, 7680, 8160, 8640];
+      const baseY = Math.round(groundY || 236);
+      for (let idx = 0; idx < plateauSeamXs.length; idx++) {
+        const sx = plateauSeamXs[idx];
+        if (sx + 48 < camX || sx - 48 > camX + visW) continue;
+        ctx.save();
+        // Tronc de tilleul (écorce brun-olive 16-bit) masquant la jonction verticale
+        ctx.fillStyle = '#3e2d22';
+        ctx.fillRect(sx - 6, 68, 12, baseY - 76);
+        ctx.fillStyle = '#5c4433';
+        ctx.fillRect(sx - 4, 70, 6, baseY - 78);
+        ctx.fillStyle = '#795c44';
+        ctx.fillRect(sx - 2, 74, 2, baseY - 84);
+        // Racines & petit pilier en grès rose au pied du muret
+        ctx.fillStyle = '#78503c';
+        ctx.fillRect(sx - 10, baseY - 26, 20, 26);
+        ctx.fillStyle = '#b67d5e';
+        ctx.fillRect(sx - 9, baseY - 25, 18, 24);
+        ctx.fillStyle = '#d49e7c';
+        ctx.fillRect(sx - 11, baseY - 27, 22, 4);
+        ctx.fillStyle = '#5e3c2c';
+        ctx.fillRect(sx - 9, baseY - 14, 18, 1);
+        ctx.fillRect(sx - 9, baseY - 7, 18, 1);
+
+        // Ramure & feuillage de tilleul en grappes pixel-art (couvre le joint haut sans masquer le sol)
+        const clusters = [
+          { dx: -24, dy: 28, rx: 22, ry: 18, c: '#354f2b' },
+          { dx: 20, dy: 34, rx: 22, ry: 17, c: '#354f2b' },
+          { dx: 0, dy: 16, rx: 28, ry: 22, c: '#3f5f32' },
+          { dx: -16, dy: 52, rx: 19, ry: 15, c: '#486c36' },
+          { dx: 16, dy: 56, rx: 18, ry: 14, c: '#486c36' },
+          { dx: -2, dy: 38, rx: 24, ry: 18, c: '#5c823d' },
+          { dx: -10, dy: 20, rx: 15, ry: 11, c: '#7a9e48' },
+          { dx: 10, dy: 28, rx: 14, ry: 10, c: '#8ab050' },
+          { dx: 0, dy: 48, rx: 16, ry: 11, c: '#719644' },
+        ];
+        for (const cl of clusters) {
+          ctx.fillStyle = cl.c;
+          ctx.beginPath();
+          ctx.ellipse(sx + cl.dx, cl.dy + (idx % 2) * 4, cl.rx, cl.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
 
     if (zone.id === 'zone_sanctuaire' && camX + visW > 8160) {
       const warmRatio = Math.max(0, Math.min(1, (camX + visW * 0.5 - 8160) / 720));
