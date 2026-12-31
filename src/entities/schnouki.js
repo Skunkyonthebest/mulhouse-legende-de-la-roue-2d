@@ -98,10 +98,39 @@ export class Schnouki {
     this.transformed = false;
     this.transformFood = 'bretzel';
     this.transformTimer = 0;
+
+    // État Attendri (Super PATOUNE ! de Poppy : danse joyeuse + cœurs anti-tirs + départ souriant avec bretzel)
+    this.charmed = false;
+    this.charmTimer = 0;
+    this.charmDuration = 2.2;
+    this.charmDeparting = false;
+    this.charmDepartTimer = 0;
+    this.charmDir = 1;
+  }
+
+  applyCharm(duration = 2.2, game = null) {
+    if (!this.alive || this.transformed || this.launched || this.charmed) return false;
+    this.charmed = true;
+    this.charmDuration = duration;
+    this.charmTimer = duration;
+    this.charmDeparting = false;
+    this.charmDepartTimer = 0;
+    this.charmDir = Math.random() < 0.5 ? 1 : -1;
+    this.isTelegraphing = false;
+    this.stunTimer = 0;
+    this.sleepTimer = 0;
+    this.vx = 0;
+    this.vy = this.cfg.flying ? 0 : -95;
+
+    const quips = ['♥ OOOOH !', 'TROP CHOU ♥', '♥ PATOUNE !'];
+    const label = quips[Math.floor(Math.abs(this.x) / 17) % quips.length];
+    game?.particles?.spawnHitSparks?.(this.x + this.w / 2, this.y + this.h * 0.35, '#ff80ab', 7);
+    game?.particles?.spawnFloatingText?.(this.x + this.w / 2, Math.max(24, this.y - 10), label, '#ff80ab');
+    return true;
   }
 
   applyStun(duration = 0.55, game = null) {
-    if (!this.alive || this.transformed || this.launched) return;
+    if (!this.alive || this.transformed || this.launched || this.charmed) return;
     this.stunTimer = Math.max(this.stunTimer, duration);
     if (game?.particles) {
       game.particles.spawnHitSparks(this.x + this.w / 2, this.y + this.h * 0.4, '#4fc3f7', 5);
@@ -109,7 +138,7 @@ export class Schnouki {
   }
 
   applySleep(duration = 2.5, game = null) {
-    if (!this.alive || this.transformed || this.launched) return;
+    if (!this.alive || this.transformed || this.launched || this.charmed) return;
     this.sleepTimer = Math.max(this.sleepTimer, duration);
     this.isTelegraphing = false;
     if (game?.particles) {
@@ -125,7 +154,7 @@ export class Schnouki {
   }
 
   hitByFoodWeapon(damage, foodType = 'bretzel', game, opts = {}) {
-    if (!this.alive || this.transformed) return;
+    if (!this.alive || this.transformed || this.charmed) return;
     const shielded = this._isShielded(game) && !opts.ignoreShield;
     const dmg = shielded ? Math.ceil(damage * 0.45) : damage;
     this.hp -= dmg;
@@ -170,7 +199,7 @@ export class Schnouki {
   }
 
   takeDamage(amount, knockX, knockY, game, opts = {}) {
-    if (!this.alive || this.transformed) return;
+    if (!this.alive || this.transformed || this.charmed) return;
     const shielded = this._isShielded(game) && !opts.ignoreShield && !opts.launchOffscreen;
     const shieldMult = opts.partialShieldPierce ? 0.7 : 0.4;
     const finalDmg = shielded ? Math.ceil(amount * shieldMult) : amount;
@@ -263,6 +292,58 @@ export class Schnouki {
         this.alive = false;
         game.collectibles.push(new Collectible(this.x + 4, this.y + 4, this.transformFood || 'bretzel'));
         game.particles.spawnHitSparks(this.x + this.w / 2, this.y + this.h / 2, '#ffca28', 8);
+      }
+      return;
+    }
+
+    // État Attendri (Super PATOUNE ! de Poppy) : danse joyeuse + cœurs anti-tirs + départ souriant avec bretzel
+    if (this.charmed) {
+      this.isTelegraphing = false;
+      const cx = this.x + this.w / 2;
+      const cy = this.y + this.h / 2;
+
+      // Les cœurs qui tourbillonnent autour du Schnouki attendri effacent les tirs ennemis proches !
+      for (const ep of game.enemyProjectiles || []) {
+        if (!ep.alive) continue;
+        const dist = Math.hypot(ep.x + (ep.w || 8) / 2 - cx, ep.y + (ep.h || 8) / 2 - cy);
+        if (dist <= 54) {
+          ep.alive = false;
+          game.particles?.spawnHitSparks?.(ep.x + 4, ep.y + 4, '#ff80ab', 5);
+        }
+      }
+
+      if (this.charmDeparting) {
+        this.charmDepartTimer -= dt;
+        this.x += this.charmDir * 64 * dt;
+        this.y -= 92 * dt;
+        this.facing = this.charmDir;
+        if (this.charmDepartTimer <= 0) {
+          this.alive = false;
+        }
+        return;
+      }
+
+      this.charmTimer -= dt;
+      // Danse joyeuse sur place (sautillements + léger balancement)
+      this.facing = Math.sin(this.age * 7) >= 0 ? 1 : -1;
+      this.vx *= Math.max(0, 1 - dt * 10);
+      if (this.cfg.flying) {
+        this.y = this.baseY + Math.sin(this.age * 9) * 8;
+      } else {
+        resolveEntityWorld(this, dt, game.level, {
+          minX: game.camera?.getLeftBound ? game.camera.getLeftBound() - 20 : 0,
+          maxX: game.level?.width || 9600,
+        });
+      }
+
+      if (this.charmTimer <= 0) {
+        this.charmDeparting = true;
+        this.charmDepartTimer = 0.55;
+        game.score += this.cfg.score;
+        game.collectibles?.push?.(new Collectible(this.x + 4, this.y + 4, 'bretzel'));
+        game.audio?.playBretzelPop?.();
+        game.particles?.spawnHitSparks?.(cx, cy, '#ff80ab', 8);
+        game.particles?.spawnFloatingText?.(cx, Math.max(24, this.y - 12), 'MERCI ♥', '#ff80ab');
       }
       return;
     }
@@ -517,13 +598,25 @@ export class Schnouki {
     ctx.save();
     ctx.translate(cx, bottomY);
 
-    if (!this.cfg.flying && !this.launched) {
+    if (this.charmed && this.charmDeparting) {
+      ctx.globalAlpha = Math.max(0.1, Math.min(1, this.charmDepartTimer / 0.55));
+    }
+
+    if (!this.cfg.flying && !this.launched && !this.charmDeparting) {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
       ctx.fillRect(-14, -2, 28, 4);
     }
 
-    // Aura bleue si protégé par un pylône-bouclier
-    if (game && !this.transformed && this._isShielded(game)) {
+    // Aura rose tendre de cœurs protecteurs quand le Schnouki est attendri
+    if (this.charmed) {
+      const pulse = 1 + Math.sin(this.age * 10) * 0.1;
+      ctx.strokeStyle = 'rgba(255, 128, 171, 0.72)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(0, -this.h / 2, Math.round(20 * pulse), Math.round(20 * pulse), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (game && !this.transformed && this._isShielded(game)) {
+      // Aura bleue si protégé par un pylône-bouclier
       ctx.strokeStyle = 'rgba(79, 195, 247, 0.75)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -535,6 +628,12 @@ export class Schnouki {
       ctx.translate(0, -this.h / 2);
       ctx.rotate(this.spinAngle);
       ctx.translate(0, this.h / 2);
+    } else if (this.charmed) {
+      // Danse joyeuse : sautillements + balancement heureux
+      const danceHop = -Math.abs(Math.sin(this.age * 11)) * 6;
+      const danceTilt = Math.sin(this.age * 11) * 0.16;
+      ctx.translate(0, danceHop);
+      ctx.rotate(danceTilt);
     }
 
     // Les sprites de base regardent vers la droite : on flippe si facing < 0
@@ -544,7 +643,7 @@ export class Schnouki {
 
     const drawX = Math.floor(-img.width / 2);
     const drawY = Math.floor(-img.height + 2);
-    const kamikazeFlash = this.type === 'kamikaze' && Math.floor(this.age * 16) % 2 === 0;
+    const kamikazeFlash = !this.charmed && this.type === 'kamikaze' && Math.floor(this.age * 16) % 2 === 0;
     if (this.hitFlash > 0) {
       ctx.filter = 'brightness(2.8)';
     } else if (this.sleepTimer > 0) {
@@ -555,8 +654,20 @@ export class Schnouki {
     ctx.drawImage(img, drawX, drawY);
     ctx.filter = 'none';
 
+    // Joues rosies & petit sourire attendri
+    if (this.charmed) {
+      ctx.fillStyle = 'rgba(255, 128, 171, 0.85)';
+      ctx.fillRect(-5, -this.h + 10, 3, 2);
+      ctx.fillRect(3, -this.h + 10, 3, 2);
+      ctx.strokeStyle = '#fff59d';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(1, -this.h + 11, 3, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+    }
+
     // Lueur de charge au canon pendant le télégraphe avant tir
-    if (this.isTelegraphing && !this.transformed) {
+    if (this.isTelegraphing && !this.transformed && !this.charmed) {
       const pulse = 3 + Math.sin(this.age * 36) * 1.5;
       ctx.fillStyle = this.type === 'lourd' ? '#ff5252' : '#ffca28';
       ctx.beginPath();
@@ -565,7 +676,7 @@ export class Schnouki {
     }
 
     // Arcs électriques visibles pendant la paralysie (Poppy)
-    if (this.stunTimer > 0) {
+    if (this.stunTimer > 0 && !this.charmed) {
       ctx.strokeStyle = Math.floor(this.age * 24) % 2 === 0 ? '#80deea' : '#ffffff';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -577,8 +688,33 @@ export class Schnouki {
     }
     ctx.restore();
 
+    // 3 cœurs roses/cyan en orbite autour du Schnouki attendri + cœur flottant au-dessus
+    if (this.charmed) {
+      ctx.save();
+      const alpha = this.charmDeparting ? Math.max(0.1, this.charmDepartTimer / 0.55) : 1;
+      ctx.globalAlpha = alpha;
+      ctx.font = 'bold 9px monospace';
+      ctx.textAlign = 'center';
+      for (let i = 0; i < 3; i++) {
+        const ang = this.age * 4.8 + (i * Math.PI * 2) / 3;
+        const hx = Math.round(cx + Math.cos(ang) * 19);
+        const hy = Math.round(this.y + this.h * 0.42 + Math.sin(ang) * 10);
+        ctx.fillStyle = '#000';
+        ctx.fillText('♥', hx + 1, hy + 1);
+        ctx.fillStyle = i % 2 === 0 ? '#ff80ab' : '#80deea';
+        ctx.fillText('♥', hx, hy);
+      }
+      const floatY = Math.sin(this.age * 6) * 3;
+      ctx.font = 'bold 10px monospace';
+      ctx.fillStyle = '#000';
+      ctx.fillText('♥', cx + 1, Math.floor(this.y - 8 + floatY));
+      ctx.fillStyle = '#ff4081';
+      ctx.fillText('♥', cx, Math.floor(this.y - 9 + floatY));
+      ctx.restore();
+    }
+
     // Indicateur « Zzz » flottant pendant le sommeil (Lance-Gaz)
-    if (this.sleepTimer > 0 && !this.transformed) {
+    if (this.sleepTimer > 0 && !this.transformed && !this.charmed) {
       const floatY = Math.sin(this.age * 5) * 3;
       ctx.save();
       ctx.font = 'bold 9px monospace';
@@ -591,7 +727,7 @@ export class Schnouki {
     }
 
     // Télégraphe visuel « ! » au-dessus de l'ennemi avant un tir au sol
-    if (this.isTelegraphing && !this.transformed) {
+    if (this.isTelegraphing && !this.transformed && !this.charmed) {
       const blink = Math.floor(this.age * 24) % 2 === 0;
       ctx.save();
       ctx.font = 'bold 12px monospace';
@@ -603,8 +739,8 @@ export class Schnouki {
       ctx.restore();
     }
 
-    // Petite barre de vie au-dessus si blessé
-    if (!this.transformed && !this.launched && this.hp < this.maxHp) {
+    // Petite barre de vie au-dessus si blessé (masquée quand attendri)
+    if (!this.transformed && !this.launched && !this.charmed && this.hp < this.maxHp) {
       const bw = 24;
       const bx = Math.floor(cx - bw / 2);
       const by = Math.floor(this.y - 6);

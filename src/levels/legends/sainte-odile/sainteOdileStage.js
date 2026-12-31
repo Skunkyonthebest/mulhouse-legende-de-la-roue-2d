@@ -1242,8 +1242,13 @@ export class SainteOdileStage {
     // 5. Auto-switch Coco sur parois d'escalade (Tabs 04, 15)
     this._checkCocoClimbAutoSwitch(game);
 
-    // 6. Contrôleur joueur + combat complet (zéro modif de catController.js / physics.js)
-    game.player.update(dt, game.input, game);
+    // 6. Contrôleur joueur + combat complet (pause mouvement pendant le patounage initial 1,1 s de Poppy)
+    const activePoppyPatoune = (game.stormZones || []).some(
+      (z) => z.alive && z.type === 'poppy_patoune'
+    );
+    if (!activePoppyPatoune) {
+      game.player.update(dt, game.input, game);
+    }
 
     // Synchronisation de sécurité si le joueur a été téléporté directement dans une autre zone
     if (

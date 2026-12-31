@@ -206,7 +206,7 @@ function createInput(overrides = {}) {
   p1.update(1 / 60, game);
   assert.equal(game.enemyProjectiles.length, 0, 'Un ennemi étourdi ne doit pas tirer');
 
-  // 2c. Super DASH ! : dash fulgurant traversant tout l'écran + 30 s de Mode Foudre Overdrive !
+  // 2c. Super PATOUNE ! : patounage 1,1 s sur coussin + onde de cœurs qui attendrit les Schnoukis & Boss + 30 s Mode Patoune !
   poppy.x = 220;
   poppy.y = GROUND_Y - poppy.h;
   poppy.facing = 1;
@@ -217,58 +217,93 @@ function createInput(overrides = {}) {
   const flyingEnemy = new Schnouki('volant', 390, 92);
   const offscreenEnemy = new Schnouki('soldat', 760, GROUND_Y - 32);
   const visibleShot = new EnemyProjectile(290, GROUND_Y - 24, -140, 0, 'bubble', 12);
-  const visibleCrate = { x: 180, y: GROUND_Y - 32, w: 28, h: 32, alive: true, hp: 20, takeDamage(dmg) { this.hp -= dmg; if (this.hp <= 0) this.alive = false; } };
-  const mockBoss = { x: 350, y: 110, w: 64, h: 64, alive: true, dying: false, hp: 500, getHitbox() { return { x: this.x, y: this.y, w: this.w, h: this.h }; }, takeDamage(dmg) { this.hp -= dmg; } };
+  const visibleCrate = {
+    x: 180,
+    y: GROUND_Y - 32,
+    w: 28,
+    h: 32,
+    alive: true,
+    hp: 20,
+    takeDamage(dmg) {
+      this.hp -= dmg;
+      if (this.hp <= 0) this.alive = false;
+    },
+  };
+  let bossCharmCalled = false;
+  const mockBoss = {
+    x: 350,
+    y: 110,
+    w: 64,
+    h: 64,
+    alive: true,
+    dying: false,
+    hp: 500,
+    getHitbox() {
+      return { x: this.x, y: this.y, w: this.w, h: this.h };
+    },
+    takeDamage(dmg) {
+      this.hp -= dmg;
+    },
+    applyCharm(_dur, dmg, gRef) {
+      bossCharmCalled = true;
+      this.takeDamage(dmg);
+      gRef.collectibles.push({ type: 'bretzel' }, { type: 'bretzel' });
+    },
+  };
 
   game.enemies = [behindEnemy, heavyEnemy, flyingEnemy, offscreenEnemy];
   game.enemyProjectiles = [visibleShot];
   game.destructibles = [visibleCrate];
+  game.collectibles = [];
   game.boss = mockBoss;
   game.stormZones = [];
+  game.score = 0;
 
   triggerCatSuper(poppy, game);
-  const poppyDash = game.stormZones.find((z) => z.type === 'poppy_dash');
+  const poppyPatoune = game.stormZones.find((z) => z.type === 'poppy_patoune');
   const poppyOverdrive = game.stormZones.find((z) => z.type === 'super_overdrive');
-  assert.ok(poppyDash, 'Poppy doit lancer son Rush Éclair !');
-  assert.ok(poppyOverdrive && poppyOverdrive.life === 30, 'Poppy doit aussi activer 30 s de Mode Foudre Overdrive !');
-  assert.equal(visibleShot.alive, false, 'Rush Éclair doit effacer immédiatement les tirs ennemis visibles');
+  assert.ok(poppyPatoune, 'Poppy doit lancer son Super PATOUNE !');
+  assert.ok(poppyOverdrive && poppyOverdrive.life === 30, 'Poppy doit activer 30 s de Mode Patoune Overdrive !');
 
-  for (let i = 0; i < 40; i++) {
+  // Simuler 1,15 s de patounage (~70 frames)
+  for (let i = 0; i < 70; i++) {
     for (const sz of game.stormZones) if (sz.alive) sz.update(1 / 60, game);
   }
-  assert.equal(poppyDash.alive, false, 'Rush Éclair doit se terminer en ~0,56 s');
-  assert.equal(poppyOverdrive.alive, true, 'Le Mode Foudre 30 s doit rester actif après la fin du dash');
-  assert.equal(behindEnemy.alive, false, 'Ennemi derrière Poppy sur l’écran doit être éliminé');
-  assert.equal(heavyEnemy.alive, false, 'Schnouki lourd visible doit être éliminé instantanément');
-  assert.equal(flyingEnemy.alive, false, 'Schnouki volant en hauteur doit être foudroyé');
-  assert.equal(offscreenEnemy.alive, true, 'Ennemi hors écran ne doit pas être touché');
-  assert.equal(visibleCrate.alive, false, 'Caisse / pylône visible doit être brisé');
-  assert.ok(mockBoss.hp < 500 && mockBoss.hp > 0, 'Le Boss doit subir de gros dégâts sans one-shot');
-  assert.ok(poppy.x > 380 && poppy.x < 480, 'Poppy doit s’arrêter près du bord devant elle dans les limites caméra');
-  assert.ok(poppy.invulnTimer >= 0.3, 'Poppy doit rester invincible pendant tout le Mode Foudre 30 s');
+  assert.equal(poppyPatoune.alive, false, 'La pose de patounage doit se terminer après ~1,1 s');
+  assert.equal(poppyOverdrive.alive, true, 'Le Mode Patoune 30 s doit rester actif ensuite');
+  assert.equal(visibleShot.alive, false, 'L’onde de patounage doit effacer les tirs ennemis');
+  assert.equal(behindEnemy.charmed, true, 'Schnouki derrière Poppy doit être attendri');
+  assert.equal(heavyEnemy.charmed, true, 'Schnouki lourd visible doit être attendri');
+  assert.equal(flyingEnemy.charmed, true, 'Schnouki volant visible doit être attendri');
+  assert.equal(offscreenEnemy.charmed, false, 'Ennemi hors écran ne doit pas être touché');
+  assert.equal(visibleCrate.alive, false, 'Caisse / pylône proche doit être brisé');
+  assert.equal(bossCharmCalled, true, 'Le Boss doit être attendri par le Patounage');
+  assert.ok(mockBoss.hp < 500 && mockBoss.hp > 0, 'Le Boss doit subir des dégâts d’émotion sans one-shot');
+  assert.ok(game.collectibles.filter((c) => c.type === 'bretzel').length >= 2, 'Le Boss attendri doit lâcher 2 bretzels');
+  assert.ok(poppy.invulnTimer >= 0.3, 'Poppy doit rester invincible pendant le Mode Patoune');
 
-  // Vérifie le bornage strict à l'écran visible même quand la caméra est déverrouillée (getRightBound = 8640)
-  const unlockedGame = createMockGame(poppy);
-  unlockedGame.level.width = 8640;
-  unlockedGame.camera = {
-    x: 5280,
-    shake() {},
-    getVisibleWidth: () => 480,
-    getLeftBound: () => 5280,
-    getRightBound: () => 8640,
-    isVisible: (x, w) => x + w > 5280 && x < 5760,
-  };
-  poppy.x = 5430;
-  poppy.y = GROUND_Y - poppy.h;
-  poppy.facing = 1;
-  triggerCatSuper(poppy, unlockedGame);
-  for (let i = 0; i < 40; i++) {
-    for (const sz of unlockedGame.stormZones) if (sz.alive) sz.update(1 / 60, unlockedGame);
+  // Les cœurs d'un Schnouki attendri effacent les tirs ennemis proches !
+  const nearHeartShot = new EnemyProjectile(heavyEnemy.x + 12, heavyEnemy.y + 12, -120, 0, 'bubble', 12);
+  game.enemyProjectiles = [nearHeartShot];
+  heavyEnemy.update(1 / 60, game);
+  assert.equal(nearHeartShot.alive, false, 'Les cœurs autour d’un Schnouki attendri doivent effacer les tirs ennemis');
+
+  // Après la danse joyeuse (~2,2 s + 0,55 s de départ), les Schnoukis attendris s'en vont en souriant en laissant un bretzel
+  const pretzelsBefore = game.collectibles.length;
+  for (let i = 0; i < 190; i++) {
+    for (const e of [behindEnemy, heavyEnemy, flyingEnemy]) {
+      if (e.alive) e.update(1 / 60, game);
+    }
   }
-  assert.ok(
-    poppy.x >= 5650 && poppy.x <= 5760,
-    `Caméra déverrouillée : Poppy doit rester sur l’écran courant [5280..5760], obtenu ${poppy.x}`
+  assert.equal(behindEnemy.alive, false, 'Schnouki attendri doit repartir proprement (débloque les arènes)');
+  assert.equal(heavyEnemy.alive, false, 'Schnouki lourd attendri doit repartir proprement');
+  assert.equal(flyingEnemy.alive, false, 'Schnouki volant attendri doit repartir proprement');
+  assert.equal(
+    game.collectibles.length - pretzelsBefore,
+    3,
+    'Les 3 Schnoukis attendris doivent chacun laisser un bretzel en partant'
   );
+  assert.ok(game.score > 0, 'Les Schnoukis attendris qui repartent doivent attribuer leur score');
 
   poppy.x = 220;
   game.boss = null;
@@ -430,12 +465,12 @@ function createInput(overrides = {}) {
 }
 
 // =========================================================================
-// 4. Bandeaux Cut-In géants Super : BAWAWWW ! (Skunk), DASH ! (Poppy), ZOOMIE ! (Coco)
+// 4. Bandeaux Cut-In géants Super : BAWAWWW ! (Skunk), PATOUNE ! (Poppy), ZOOMIE ! (Coco)
 // =========================================================================
 {
   const expected = [
     { idx: 0, id: 'skunk', word: 'BAWAWWW !' },
-    { idx: 1, id: 'poppy', word: 'DASH !' },
+    { idx: 1, id: 'poppy', word: 'PATOUNE !' },
     { idx: 2, id: 'coco', word: 'ZOOMIE !' },
   ];
   for (const item of expected) {
@@ -463,7 +498,7 @@ function createInput(overrides = {}) {
 
 // =========================================================================
 // 5. Overdrive Super 30 s : invincibilité totale, transfert au switch 1/2/3,
-//    pouvoirs actifs propres (Skunk / Poppy Foudre / Coco Clones), jauge figée & fin propre
+//    pouvoirs actifs propres (Skunk / Poppy Patoune / Coco Clones), jauge figée & fin propre
 // =========================================================================
 {
   const trio = new CatController(0); // Démarre sur Skunk
@@ -488,16 +523,20 @@ function createInput(overrides = {}) {
   assert.equal(incomingShot.alive, false, 'L’aura Overdrive doit pulvériser les projectiles ennemis');
   assert.ok(trio.invulnTimer > 0, 'Invincibilité totale garantie pendant les 30 s');
 
-  // Transfert instantané au switch 1 -> 2 (Poppy Mode Foudre) sur le temps restant !
+  // Transfert instantané au switch 1 -> 2 (Poppy Mode Patoune) sur le temps restant !
   trio.switchTo(1, g, true);
-  const boltTarget = new Schnouki('soldat', 290, GROUND_Y - 32);
-  g.enemies = [boltTarget];
+  const patouneTarget = new Schnouki('soldat', 290, GROUND_Y - 32);
+  g.enemies = [patouneTarget];
   ov.update(0.05, g);
-  assert.equal(ov.activeCatId, 'poppy', 'Switcher sur Poppy doit transférer l’Overdrive en Mode Foudre');
+  assert.equal(ov.activeCatId, 'poppy', 'Switcher sur Poppy doit transférer l’Overdrive en Mode Patoune');
   assert.ok(ov.transferFlash > 0, 'Le transfert au switch doit déclencher une onde de transfert');
-  // Avance 0.4 s pour déclencher les éclairs automatiques de Poppy
+  // Avance 0.4 s pour déclencher l'onde d'attendrissement automatique de Poppy
   for (let i = 0; i < 8; i++) ov.update(0.05, g);
-  assert.ok(boltTarget.hp < boltTarget.maxHp, 'Poppy en Mode Foudre 30 s doit foudroyer automatiquement les ennemis proches');
+  assert.equal(
+    patouneTarget.charmed,
+    true,
+    'Poppy en Mode Patoune 30 s doit attendrir automatiquement les Schnoukis proches'
+  );
 
   // Transfert instantané au switch 2 -> 3 (Coco 2 clones sur le temps restant !)
   trio.switchTo(2, g, true);

@@ -216,7 +216,7 @@ export class ArcadeHUD {
         activeOverdrive.activeCatId === 'skunk'
           ? 'INVINCIBLE • TITAN DORÉ'
           : activeOverdrive.activeCatId === 'poppy'
-          ? 'INVINCIBLE • MODE FOUDRE'
+          ? 'INVINCIBLE • MODE PATOUNE'
           : 'INVINCIBLE • 2 CLONES';
       ctx.fillStyle = '#09090b';
       ctx.fillText(tag, badgeX + 5, by + 9);
@@ -234,9 +234,11 @@ export class ArcadeHUD {
       drawBadge(`BAWAWWW ! ${player.goldenArmorTimer.toFixed(1)}s`, '#ffca28', '#140f20');
     } else if (activeStorm) {
       drawBadge(
-        activeStorm.type === 'poppy_dash' ? 'DASH !' : `ORAGE ${activeStorm.life.toFixed(1)}s`,
-        '#4fc3f7',
-        '#0d1b2a'
+        activeStorm.type === 'poppy_patoune' || activeStorm.type === 'poppy_dash'
+          ? 'PATOUNE !'
+          : `ORAGE ${activeStorm.life.toFixed(1)}s`,
+        '#ff80ab',
+        '#140f20'
       );
     } else if (player.ninjaModeTimer > 0) {
       drawBadge(`ZOOMIE ! ${player.ninjaModeTimer.toFixed(1)}s`, '#80deea', '#0d1b2a');

@@ -560,8 +560,8 @@ class MulhouseGame {
       };
       const labelMap = {
         'super-skunk': 'SKUNK : APPUIE SUR [ESPACE] POUR BAWAWWW !',
-        'super-poppy': 'POPPY : APPUIE SUR [ESPACE] POUR DASH !',
-        poppydash: 'POPPY : APPUIE SUR [ESPACE] POUR DASH !',
+        'super-poppy': 'POPPY : APPUIE SUR [ESPACE] POUR PATOUNE !',
+        poppydash: 'POPPY : APPUIE SUR [ESPACE] POUR PATOUNE !',
         'super-coco': 'COCO : APPUIE SUR [ESPACE] POUR ZOOMIE !',
       };
       const catIdx = catIndexMap[dbg];
@@ -998,12 +998,14 @@ class MulhouseGame {
       return;
     }
 
-    // Mise à jour du chat ou de Bob si monté (pendant Rush Éclair de Poppy, le dash contrôle sa course fulgurante)
-    const activePoppyDash = this.stormZones.find((z) => z.alive && z.type === 'poppy_dash');
+    // Mise à jour du chat ou de Bob si monté (pendant Patounage initial de Poppy, elle pétrit sur son coussin)
+    const activePoppyPose = this.stormZones.find(
+      (z) => z.alive && (z.type === 'poppy_patoune' || z.type === 'poppy_dash')
+    );
     const focusEntity = this.bob && this.bob.mounted ? this.bob : this.player;
     if (this.bob && this.bob.mounted) {
       this.bob.updateMounted(dt, this.input, this.player, this);
-    } else if (!activePoppyDash) {
+    } else if (!activePoppyPose) {
       this.player.update(dt, this.input, this);
       if (this.bob) this.bob.updateParked(dt, this);
     } else if (this.bob) {
@@ -1011,7 +1013,7 @@ class MulhouseGame {
     }
 
     this._updateArenas();
-    if (!activePoppyDash) {
+    if (!activePoppyPose) {
       this.camera.update(focusEntity.x + focusEntity.w / 2, dt, {
         targetY: focusEntity.y + focusEntity.h / 2,
         facing: focusEntity.facing,

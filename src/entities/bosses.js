@@ -31,10 +31,31 @@ export class AmiralCiboulo {
     this.hitFlash = 0;
     this.entering = true;
     this.boomTick = 0;
+    this.charmedTimer = 0;
   }
 
   getHitbox() {
     return { x: this.x + 12, y: this.y + 8, w: this.w - 24, h: this.h - 12 };
+  }
+
+  applyCharm(duration = 1.5, damage = 58, game = null) {
+    if (!this.alive || this.dying) return false;
+    this.charmedTimer = Math.max(this.charmedTimer || 0, duration);
+    this.beamActive = 0;
+    this.beamTelegraph = 0;
+    this.attackTimer = Math.max(this.attackTimer, duration + 0.35);
+    const cx = this.x + this.w / 2;
+    const cy = this.y + this.h * 0.45;
+    if (damage > 0) this.takeDamage(damage, game);
+    game?.particles?.spawnFloatingText?.(cx, Math.max(24, this.y - 6), '♥ OOOOH ! ♥', '#ff80ab');
+    game?.particles?.spawnHitSparks?.(cx, cy, '#ff80ab', 10);
+    // Lâche 2 bretzels de soin depuis le Boss attendri
+    if (game?.collectibles) {
+      const dropY = Math.min(this.groundY - 24, this.y + this.h + 10);
+      game.collectibles.push(new Collectible(cx - 22, dropY, 'bretzel'));
+      game.collectibles.push(new Collectible(cx + 12, dropY, 'bretzel'));
+    }
+    return true;
   }
 
   takeDamage(amount, game) {
@@ -108,6 +129,13 @@ export class AmiralCiboulo {
       if (Math.abs(this.y - this.targetY) < 2) {
         this.entering = false;
       }
+      return;
+    }
+
+    // Pilote Schnouki attendri par le Patounage de Poppy (~1,5 s : bercé sur place, ne tire pas)
+    if (this.charmedTimer > 0) {
+      this.charmedTimer = Math.max(0, this.charmedTimer - dt);
+      this.y = this.targetY + Math.sin(this.phase * 5.2) * 5;
       return;
     }
 
@@ -277,6 +305,20 @@ export class AmiralCiboulo {
       if (this.hitFlash > 0) ctx.filter = 'brightness(2.6)';
       ctx.drawImage(img, dx, dy);
       ctx.filter = 'none';
+    }
+
+    if (this.charmedTimer > 0) {
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      for (let i = 0; i < 4; i++) {
+        const ang = this.phase * 4.6 + (i * Math.PI) / 2;
+        const hx = Math.round(cx + Math.cos(ang) * 44);
+        const hy = Math.round(this.y + 24 + Math.sin(ang) * 16);
+        ctx.fillStyle = '#000';
+        ctx.fillText('♥', hx + 1, hy + 1);
+        ctx.fillStyle = i % 2 === 0 ? '#ff80ab' : '#80deea';
+        ctx.fillText('♥', hx, hy);
+      }
     }
     ctx.restore();
   }

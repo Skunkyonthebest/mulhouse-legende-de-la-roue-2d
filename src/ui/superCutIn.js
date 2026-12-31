@@ -25,18 +25,18 @@ export const SUPER_CUTIN_THEMES = {
   },
   poppy: {
     id: 'poppy',
-    word: 'DASH !',
+    word: 'PATOUNE !',
     portraitKey: 'portrait_poppy',
-    fontSize: 52,
-    bandTop: 'rgba(6, 70, 134, 0.90)',
-    bandBot: 'rgba(8, 16, 40, 0.92)',
-    border: '#4fc3f7',
-    accent: '#00b0ff',
+    fontSize: 44,
+    bandTop: 'rgba(136, 24, 86, 0.90)',
+    bandBot: 'rgba(10, 26, 56, 0.92)',
+    border: '#ff80ab',
+    accent: '#4fc3f7',
     textTop: '#ffffff',
-    textMid: '#81d4fa',
-    textBot: '#0288d1',
-    speedLine: '#b3e5fc',
-    cardBgTop: '#0d3b66',
+    textMid: '#ff80ab',
+    textBot: '#4fc3f7',
+    speedLine: '#fce4ec',
+    cardBgTop: '#6a1b4d',
     cardBgBot: '#0288d1',
   },
   coco: {
@@ -209,6 +209,20 @@ export class SuperCutInBanner {
     if (t < 0.11) {
       ctx.fillStyle = `rgba(255, 255, 255, ${(0.55 * (1 - t / 0.11)).toFixed(3)})`;
       ctx.fillRect(0, curBandY, VIEW_W, curBandH);
+    }
+
+    // Petits cœurs & empreintes de patounes sur le bandeau de Poppy (« PATOUNE ! »)
+    if (theme.id === 'poppy') {
+      ctx.save();
+      ctx.font = 'bold 12px monospace';
+      ctx.textAlign = 'center';
+      for (let i = 0; i < 7; i++) {
+        const hx = Math.floor(96 + ((i * 58 + t * 54) % (VIEW_W - 110)));
+        const hy = Math.floor(curBandY + 16 + ((i * 19) % Math.max(18, curBandH - 22)) + Math.sin(t * 7 + i) * 3);
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 128, 171, 0.72)' : 'rgba(128, 222, 234, 0.65)';
+        ctx.fillText('♥', hx, hy);
+      }
+      ctx.restore();
     }
 
     // 2. Portrait cut-in du chat sur le côté gauche (glisse vite depuis la gauche)

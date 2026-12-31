@@ -121,9 +121,12 @@ export class ArcadeAudio {
       this._tone(285, 140, 0.42, 'square', 0.12, 0.03);
       this._noise(0.25, 0.12);
     } else if (catId === 'poppy') {
-      // Rush d'impact électrique
-      this._tone(320, 1200, 0.2, 'sawtooth', 0.13);
-      this._noise(0.22, 0.14);
+      // PATOUNE ! : ronronnement doux + petit carillon joyeux de cœurs
+      this._tone(110, 92, 0.36, 'sine', 0.14);
+      this._tone(165, 138, 0.28, 'triangle', 0.08, 0.05);
+      this._tone(523, 659, 0.1, 'triangle', 0.1, 0.04);
+      this._tone(659, 784, 0.12, 'triangle', 0.1, 0.14);
+      this._tone(784, 1046, 0.16, 'triangle', 0.11, 0.24);
     } else {
       // Hyper Ball ricochets
       this._tone(580, 1420, 0.12, 'square', 0.11);

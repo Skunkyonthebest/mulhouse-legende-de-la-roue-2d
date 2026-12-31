@@ -75,6 +75,7 @@ export class MachineExtractionSchnouki {
     this.bobCooldown = 5.2;
     this.bobStrike = null; // { state: 'enter'|'fire'|'exit', timer, x, y, hitTicks }
     this.bobStrikeCount = 0;
+    this.charmedTimer = 0;
 
     // Précharge le sprite 16-bit dès l'instanciation
     getBossSprite();
@@ -88,6 +89,25 @@ export class MachineExtractionSchnouki {
       w: this.w - 30,
       h: this.h - 38,
     };
+  }
+
+  applyCharm(duration = 1.5, damage = 58, game = null) {
+    if (!this.alive || this.dying) return false;
+    this.charmedTimer = Math.max(this.charmedTimer || 0, duration);
+    this.telegraphType = null;
+    this.telegraphTimer = 0;
+    this.attackTimer = Math.max(this.attackTimer, duration + 0.35);
+    this.pressure = Math.max(15, this.pressure - 18);
+    const cx = this.x + this.w * 0.52;
+    const cy = this.y + 34;
+    if (damage > 0) this.takeDamage(damage, game);
+    game?.particles?.spawnFloatingText?.(cx, Math.max(24, this.y + 10), '♥ OOOOH ! ♥', '#ff80ab');
+    game?.particles?.spawnHitSparks?.(cx, cy, '#ff80ab', 10);
+    if (game?.collectibles) {
+      game.collectibles.push(new Collectible(this.x - 16, this.groundY - 26, 'bretzel'));
+      game.collectibles.push(new Collectible(this.x + 14, this.groundY - 26, 'bretzel'));
+    }
+    return true;
   }
 
   takeDamage(amount, game, fromBob = false) {
@@ -280,6 +300,13 @@ export class MachineExtractionSchnouki {
         game?.camera?.shake?.(4.5, 0.3);
         game?.audio?.playExplosion?.();
       }
+      return;
+    }
+
+    // Pilote Schnouki attendri par le Patounage de Poppy (~1,5 s : bercé, ne tire pas)
+    if (this.charmedTimer > 0) {
+      this.charmedTimer = Math.max(0, this.charmedTimer - dt);
+      this._updateBobStrike(dt, game);
       return;
     }
 
@@ -518,6 +545,23 @@ export class MachineExtractionSchnouki {
     // 8. Bob le Dragon en piqué aérien crachant son souffle de feu !
     if (this.bobStrike) {
       this._renderBobAirStrike(ctx, assets, x, y);
+    }
+
+    // 9. Cœurs roses autour du dôme pilote si attendri par le Patounage de Poppy
+    if (this.charmedTimer > 0 && !this.dying) {
+      const domeX = x + 94;
+      const domeY = y + 32;
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      for (let i = 0; i < 4; i++) {
+        const ang = this.animTime * 4.8 + (i * Math.PI) / 2;
+        const hx = Math.round(domeX + Math.cos(ang) * 32);
+        const hy = Math.round(domeY + Math.sin(ang) * 14);
+        ctx.fillStyle = '#000';
+        ctx.fillText('♥', hx + 1, hy + 1);
+        ctx.fillStyle = i % 2 === 0 ? '#ff80ab' : '#80deea';
+        ctx.fillText('♥', hx, hy);
+      }
     }
 
     ctx.restore();
