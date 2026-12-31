@@ -14,6 +14,10 @@ import { PlayerProjectile } from '../entities/projectile.js';
 
 const STUN_DURATION = 6.0;
 const FAT_MODE_DURATION = 8.0;
+const COCO_SALTO_DURATION = 0.34;
+const COCO_WALL_CLIMB_SPEED = 155;
+const COCO_WALL_MANTLE_VY = -195;
+const COCO_WALL_MANTLE_VX = 105;
 const SKUNK_COMBO_REACH = 56;
 const SKUNK_COMBO_WINDOW = 0.65;
 const SKUNK_COMBO_BUFFER = 0.16;
@@ -129,9 +133,18 @@ export class CatController {
     this.speedAfterimages = []; // Traînées d'images rémanentes pour Coco Turbo souriante
 
     // Pouvoirs distinctifs des 3 héros
-    this.airJumpsLeft = cfg.maxAirJumps || 0; // Double-saut exclusif à Coco
+    this.airJumpsLeft = cfg.maxAirJumps || 0; // Triple-saut exclusif à Coco (1 au sol + 2 en l'air)
     this.usedAirJump = false;
-    this.doubleJumpGrace = 0; // Évite qu'un tap rapide coupe immédiatement la hauteur du double-saut
+    this.doubleJumpGrace = 0; // Évite qu'un tap rapide coupe immédiatement la hauteur des sauts aériens
+    this.saltoTimer = 0; // Rotation 360° sur le 3e saut ninja de Coco
+    this.saltoDuration = COCO_SALTO_DURATION;
+    this.saltoDir = 1;
+    this.wallClimbing = false; // Grimpe murale ninja active (Coco)
+    this.wallClimbSide = 0; // -1 mur à gauche, +1 mur à droite
+    this.wallClimbCooldown = 0;
+    this.wallClimbSoundTimer = 0;
+    this.ninjaTrail = []; // Traînées fantômes cyan (Salto 360° & grimpe murale)
+    this.ninjaTrailTimer = 0;
     this.seismicSlam = false; // Plongeon sismique aérien de Skunk
     this.goldenArmorTimer = 0; // Armure dorée 3 s de Skunk (Super)
     this.ninjaModeTimer = 0; // Quart d'heure de folie 4 s de Coco (2 clones)
@@ -334,6 +347,16 @@ export class CatController {
     this.skunkComboBufferTimer = 0;
   }
 
+  _resetCocoNinja() {
+    this.saltoTimer = 0;
+    this.wallClimbing = false;
+    this.wallClimbSide = 0;
+    this.wallClimbCooldown = 0;
+    this.wallClimbSoundTimer = 0;
+    this.ninjaTrail = [];
+    this.ninjaTrailTimer = 0;
+  }
+
   switchTo(index, game, silent = false) {
     if (index === this.activeIndex) return false;
     if (index < 0 || index >= this.team.length) return false;
@@ -351,6 +374,7 @@ export class CatController {
     this.hyperBall = null;
     this.seismicSlam = false;
     this._resetSkunkCombo();
+    this._resetCocoNinja();
     if (cfg.id !== 'skunk') this.goldenArmorTimer = 0;
     if (cfg.id !== 'coco') this.ninjaModeTimer = 0;
     this.airJumpsLeft = this.onGround || !this.usedAirJump ? cfg.maxAirJumps || 0 : 0;
@@ -443,6 +467,7 @@ export class CatController {
     this.vy = -120 * cfg.knockbackTaken;
     this.bretzelStreak = 0;
     this._resetSkunkCombo();
+    this._resetCocoNinja();
 
     this.animator.triggerSquash(1.18, 0.84);
     game.audio.playHurt();
@@ -506,6 +531,16 @@ export class CatController {
     }
     if (this.tagInCooldown > 0) this.tagInCooldown = Math.max(0, this.tagInCooldown - dt);
     if (this.doubleJumpGrace > 0) this.doubleJumpGrace = Math.max(0, this.doubleJumpGrace - dt);
+    if (this.saltoTimer > 0) this.saltoTimer = Math.max(0, this.saltoTimer - dt);
+    if (this.wallClimbCooldown > 0) {
+      this.wallClimbCooldown = Math.max(0, this.wallClimbCooldown - dt);
+    }
+    if (this.wallClimbSoundTimer > 0) {
+      this.wallClimbSoundTimer = Math.max(0, this.wallClimbSoundTimer - dt);
+    }
+    if (this.ninjaTrailTimer > 0) {
+      this.ninjaTrailTimer = Math.max(0, this.ninjaTrailTimer - dt);
+    }
     if (this.skunkComboBufferTimer > 0) {
       this.skunkComboBufferTimer = Math.max(0, this.skunkComboBufferTimer - dt);
     }
@@ -518,10 +553,14 @@ export class CatController {
       if (this.skunkComboWindow <= 0) this.skunkComboStep = 0;
     }
 
-    // Mise à jour des traînées rémanentes de Coco Turbo souriante
+    // Mise à jour des traînées rémanentes (Coco Turbo & Coco Ninja)
     for (let i = this.speedAfterimages.length - 1; i >= 0; i--) {
       this.speedAfterimages[i].life -= dt;
       if (this.speedAfterimages[i].life <= 0) this.speedAfterimages.splice(i, 1);
+    }
+    for (let i = this.ninjaTrail.length - 1; i >= 0; i--) {
+      this.ninjaTrail[i].life -= dt;
+      if (this.ninjaTrail[i].life <= 0) this.ninjaTrail.splice(i, 1);
     }
 
     // Gestion du switch demandé
@@ -687,31 +726,41 @@ export class CatController {
       this.jumpBufferTimer -= dt;
     }
 
+    let jumpedThisFrame = false;
+
     // Exécution du saut normal (coyote + buffer) -> squash & stretch au décollage + poussière
     if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
       this.setCrouching(false);
       this.seismicSlam = false;
+      this.wallClimbing = false;
+      this.saltoTimer = 0;
       this.vy = cfg.jumpVel;
       this.onGround = false;
       this.coyoteTimer = 0;
       this.jumpBufferTimer = 0;
+      jumpedThisFrame = true;
       this.animator.triggerSquash(0.84, 1.2);
       game.audio.playJump();
       game.particles.spawnPawDust(this.x + this.w / 2, this.y + this.h, -this.facing, 5);
     } else if (
-      // Wall-jump exclusif à Coco
+      // Wall-jump exclusif à Coco (prioritaire même pendant la grimpe murale)
       cfg.canWallJump &&
       this.jumpBufferTimer > 0 &&
       !this.onGround &&
       this.touchingWall !== 0
     ) {
       const wallSide = this.touchingWall;
-      this.vy = cfg.jumpVel * 0.95;
-      this.vx = -wallSide * cfg.speed * 1.15;
+      this.vy = cfg.jumpVel * 0.96;
+      this.vx = -wallSide * cfg.speed * 1.18;
       this.facing = -wallSide;
       this.airJumpsLeft = cfg.maxAirJumps || 0;
       this.usedAirJump = false;
+      this.wallClimbing = false;
+      this.wallClimbSide = 0;
+      this.wallClimbCooldown = 0.14;
+      this.saltoTimer = 0;
       this.jumpBufferTimer = 0;
+      jumpedThisFrame = true;
       this.animator.triggerSquash(0.82, 1.22);
       game.audio.playJump();
       game.particles.spawnPawDust(
@@ -721,37 +770,90 @@ export class CatController {
         5
       );
     } else if (
-      // Double-saut aérien exclusif à Coco (garde une belle hauteur même sur un tap rapide mobile)
+      // Triple-saut aérien exclusif à Coco (2e saut agile + 3e saut Salto Ninja 360°)
       this.jumpBufferTimer > 0 &&
       !this.onGround &&
       this.airJumpsLeft > 0
     ) {
+      const isThirdSalto =
+        cfg.id === 'coco' && (cfg.maxAirJumps || 0) >= 2 && this.airJumpsLeft === 1;
       this.airJumpsLeft -= 1;
       this.usedAirJump = true;
-      this.vy = cfg.jumpVel * 0.96;
-      this.doubleJumpGrace = 0.14;
+      this.wallClimbing = false;
+      this.vy = cfg.jumpVel * (isThirdSalto ? 0.98 : 0.96);
+      this.doubleJumpGrace = isThirdSalto ? 0.16 : 0.14;
       this.jumpBufferTimer = 0;
-      this.animator.triggerSquash(0.78, 1.26);
+      jumpedThisFrame = true;
+      this.animator.triggerSquash(isThirdSalto ? 0.74 : 0.78, isThirdSalto ? 1.3 : 1.26);
       game.audio.playJump();
-      game.particles?.spawnShockwave?.(this.x + this.w / 2, this.y + this.h, '#80deea', 34);
-      game.particles?.spawnHitSparks?.(this.x + this.w / 2, this.y + this.h, '#e0f7fa', 6);
-      game.particles?.spawnPawDust?.(this.x + this.w / 2, this.y + this.h, -this.facing, 5);
+      if (isThirdSalto) {
+        this.saltoDuration = COCO_SALTO_DURATION;
+        this.saltoTimer = COCO_SALTO_DURATION;
+        this.saltoDir = this.facing || 1;
+        game.audio?._tone?.(420, 880, 0.14, 'triangle', 0.11);
+        game.particles?.spawnShockwave?.(this.x + this.w / 2, this.y + this.h, '#80deea', 38);
+        game.particles?.spawnShockwave?.(this.x + this.w / 2, this.y + this.h, '#ffffff', 22);
+        game.particles?.spawnHitSparks?.(this.x + this.w / 2, this.y + this.h, '#e0f7fa', 9);
+        game.particles?.spawnPawDust?.(this.x + this.w / 2, this.y + this.h, -this.facing, 6);
+        game.particles?.spawnFloatingText?.(this.x + this.w / 2, this.y - 10, 'SALTO !', '#80deea');
+      } else {
+        game.particles?.spawnShockwave?.(this.x + this.w / 2, this.y + this.h, '#80deea', 34);
+        game.particles?.spawnHitSparks?.(this.x + this.w / 2, this.y + this.h, '#e0f7fa', 6);
+        game.particles?.spawnPawDust?.(this.x + this.w / 2, this.y + this.h, -this.facing, 5);
+      }
     }
 
-    // Wall-slide pour Coco
-    const isWallSliding = cfg.canWallJump && !this.onGround && this.touchingWall !== 0 && this.vy > 0;
-    if (isWallSliding && this.vy > 45) {
-      this.vy = 45;
-    }
-    if (isWallSliding) {
+    // Grimpe murale ninja (Coco) : pousser contre un vrai mur fait courir Coco vers le haut
+    const pushingRealWall = this.touchingWall !== 0 && moveAxis * this.touchingWall > 0.25;
+    const canStartOrKeepClimb =
+      cfg.id === 'coco' &&
+      cfg.canWallJump &&
+      !this.crouching &&
+      !jumpedThisFrame &&
+      this.wallClimbCooldown <= 0 &&
+      pushingRealWall &&
+      (this.wallClimbing || this.vy >= -COCO_WALL_CLIMB_SPEED);
+
+    if (canStartOrKeepClimb) {
+      this.wallClimbing = true;
+      this.wallClimbSide = this.touchingWall;
+      this.onGround = false;
+      this.coyoteTimer = 0;
+      this.vy = -COCO_WALL_CLIMB_SPEED;
+      this.airJumpsLeft = cfg.maxAirJumps || 0;
+      this.usedAirJump = false;
+      this.saltoTimer = 0;
+
       this.wallSlideDustTimer -= dt;
       if (this.wallSlideDustTimer <= 0) {
-        this.wallSlideDustTimer = 0.14;
+        this.wallSlideDustTimer = 0.09;
         const wx = this.touchingWall > 0 ? this.x + this.w - 1 : this.x + 1;
-        game.particles.spawnPawDust(wx, this.y + this.h * 0.6, -this.touchingWall * 0.4, 2);
+        game.particles?.spawnPawDust?.(wx, this.y + this.h * 0.72, -this.touchingWall * 0.5, 2);
+        game.particles?.spawnHitSparks?.(wx, this.y + this.h * 0.45, '#80deea', 1);
+      }
+      if (this.wallClimbSoundTimer <= 0) {
+        this.wallClimbSoundTimer = 0.14;
+        game.audio?._tone?.(300, 440, 0.04, 'triangle', 0.05);
       }
     } else {
-      this.wallSlideDustTimer = 0;
+      this.wallClimbing = false;
+      this.wallClimbSide = 0;
+      // Wall-slide lent quand Coco relâche la direction sur un mur
+      const isWallSliding =
+        cfg.canWallJump && !this.onGround && this.touchingWall !== 0 && this.vy > 0;
+      if (isWallSliding && this.vy > 45) {
+        this.vy = 45;
+      }
+      if (isWallSliding) {
+        this.wallSlideDustTimer -= dt;
+        if (this.wallSlideDustTimer <= 0) {
+          this.wallSlideDustTimer = 0.14;
+          const wx = this.touchingWall > 0 ? this.x + this.w - 1 : this.x + 1;
+          game.particles.spawnPawDust(wx, this.y + this.h * 0.6, -this.touchingWall * 0.4, 2);
+        }
+      } else {
+        this.wallSlideDustTimer = 0;
+      }
     }
 
     // Plongeon sismique de Skunk en cours : accélère la descente avec étincelles dorées
@@ -760,13 +862,15 @@ export class CatController {
       game.particles?.spawnHitSparks?.(this.x + this.w / 2, this.y + this.h, '#ffca28', 1);
     }
 
-    // Saut variable (couper la montée si bouton relâché tôt — sauf pendant la fenêtre de grâce du double-saut)
-    if (!input.isJumpHeld() && this.doubleJumpGrace <= 0 && this.vy < -120) {
+    // Saut variable (couper la montée si bouton relâché tôt — sauf grâce saut aérien ou grimpe murale)
+    if (!input.isJumpHeld() && this.doubleJumpGrace <= 0 && !this.wallClimbing && this.vy < -120) {
       this.vy *= 0.85;
     }
 
     this.wasOnGround = this.onGround;
     this.prevVy = this.vy;
+    const climbingBeforeResolve = this.wallClimbing;
+    const climbSideBeforeResolve = this.wallClimbSide;
 
     // Physique AABB contre le niveau + bornes caméra
     resolveEntityWorld(this, dt, game.level, {
@@ -774,6 +878,26 @@ export class CatController {
       minX: game.camera.getLeftBound() + 2,
       maxX: game.camera.getRightBound() - 2,
     });
+
+    // Rétablissement ninja automatique en haut d'un mur (ledge-mantle hop)
+    if (
+      cfg.id === 'coco' &&
+      climbingBeforeResolve &&
+      this.touchingWall === 0 &&
+      this.vy < 0 &&
+      !this.onGround
+    ) {
+      const climbDir = climbSideBeforeResolve || this.facing || 1;
+      this.vy = Math.min(this.vy, COCO_WALL_MANTLE_VY);
+      this.vx = climbDir * Math.max(Math.abs(this.vx), COCO_WALL_MANTLE_VX);
+      this.facing = climbDir;
+      this.wallClimbing = false;
+      this.wallClimbSide = 0;
+      this.wallClimbCooldown = 0.14;
+      this.doubleJumpGrace = Math.max(this.doubleJumpGrace, 0.12);
+      this.animator.triggerSquash(0.84, 1.18);
+      game.particles?.spawnPawDust?.(this.x + this.w / 2, this.y + this.h, -climbDir, 4);
+    }
 
     // Synchroniser la posture accroupie après la résolution sol (atterrissage en Bas maintenu ou chute d'un rebord)
     const isCrouchingNow = this.onGround && input.isDown() && !input.isUp() && !this.hyperBall;
@@ -785,6 +909,9 @@ export class CatController {
     if (!this.wasOnGround && this.onGround) {
       this.airJumpsLeft = cfg.maxAirJumps || 0;
       this.usedAirJump = false;
+      this.saltoTimer = 0;
+      this.wallClimbing = false;
+      this.wallClimbSide = 0;
       if (this.seismicSlam && cfg.id === 'skunk') {
         this.seismicSlam = false;
         this._triggerSeismicImpact(game);
@@ -792,6 +919,29 @@ export class CatController {
         const heavy = this.prevVy > 220;
         this.animator.triggerSquash(heavy ? 1.22 : 1.14, heavy ? 0.8 : 0.88);
         game.particles.spawnLandingDust(this.x + this.w / 2, this.y + this.h, heavy ? 7 : 4);
+      }
+    }
+
+    // Traînées fantômes cyan ninja pendant le Salto 360° ou la grimpe murale (Coco)
+    if (cfg.id === 'coco' && (this.saltoTimer > 0 || this.wallClimbing)) {
+      if (this.ninjaTrailTimer <= 0) {
+        this.ninjaTrailTimer = this.saltoTimer > 0 ? 0.042 : 0.065;
+        const rot =
+          this.saltoTimer > 0
+            ? this.saltoDir *
+              (1 - this.saltoTimer / Math.max(0.01, this.saltoDuration)) *
+              Math.PI *
+              2
+            : -(this.wallClimbSide || this.facing) * 0.28;
+        this.ninjaTrail.push({
+          cx: this.x + this.w / 2,
+          bottomY: this.y + this.h,
+          facing: this.wallClimbing ? this.wallClimbSide || this.facing : this.facing,
+          rot,
+          life: 0.17,
+          maxLife: 0.17,
+        });
+        if (this.ninjaTrail.length > 4) this.ninjaTrail.shift();
       }
     }
 
@@ -1488,6 +1638,47 @@ export class CatController {
     }
   }
 
+  _renderCocoNinjaRibbon(ctx, cx, bottomY, renderFacing, now, alpha = 1) {
+    const dir = renderFacing >= 0 ? 1 : -1;
+    const anchorX = Math.floor(cx - dir * 5);
+    const anchorY = Math.floor(bottomY - (this.crouching ? 14 : 21));
+    const speedFactor = Math.min(1, Math.hypot(this.vx, this.vy) / 210);
+    const boost = this.saltoTimer > 0 || this.wallClimbing ? 1.35 : 1;
+    const phase = now * (0.014 + speedFactor * 0.01);
+
+    const trailX = -dir * (4 + speedFactor * 4) * boost;
+    const trailY = Math.max(-4, Math.min(5, -this.vy * 0.014));
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // Nœud du bandeau ninja cyan derrière la tête
+    ctx.fillStyle = '#006064';
+    ctx.fillRect(anchorX - 1, anchorY - 1, 3, 3);
+    ctx.fillStyle = '#80deea';
+    ctx.fillRect(anchorX, anchorY, 2, 2);
+
+    // 2 pans de ruban ninja cyan flottant au vent (3 segments pixel-perfect)
+    for (let tail = 0; tail < 2; tail++) {
+      const lenScale = tail === 0 ? 1 : 0.78;
+      const yBias = tail === 0 ? -1 : 1.5;
+      for (let seg = 1; seg <= 3; seg++) {
+        const t = seg / 3;
+        const flutter = Math.sin(phase - seg * 1.15 + tail * 1.9) * (1.2 + speedFactor * 1.4);
+        const sx = Math.round(anchorX + trailX * t * lenScale);
+        const sy = Math.round(anchorY + yBias * t + trailY * t + flutter);
+        const w = seg === 3 ? 2 : 3;
+        const h = seg === 3 ? 1 : 2;
+        ctx.fillStyle = '#006064';
+        ctx.fillRect(sx - 1, sy, w + 1, h + 1);
+        ctx.fillStyle = tail === 0 ? (seg === 3 ? '#e0f7fa' : '#80deea') : '#26c6da';
+        ctx.fillRect(sx, sy, w, h);
+      }
+    }
+
+    ctx.restore();
+  }
+
   render(ctx, assets) {
     const cfg = this.getActiveConfig();
     const now = typeof performance !== 'undefined' ? performance.now() : 0;
@@ -1560,9 +1751,11 @@ export class CatController {
         ? 'rgba(255, 215, 64, 0.35)'
         : null;
 
-    // En wall-slide (Coco), orienter les griffes vers le mur touché
+    // En grimpe murale ou wall-slide (Coco), orienter les griffes vers le mur touché
     const renderFacing =
-      this.animator.state === ANIM_STATES.WALL_SLIDE && this.touchingWall !== 0
+      cfg.id === 'coco' && this.wallClimbing && this.wallClimbSide !== 0
+        ? this.wallClimbSide
+        : this.animator.state === ANIM_STATES.WALL_SLIDE && this.touchingWall !== 0
         ? this.touchingWall
         : this.facing;
 
@@ -1581,6 +1774,28 @@ export class CatController {
           alpha: gAlpha,
           flashColor: 'rgba(128, 222, 234, 0.65)',
         });
+      }
+    }
+
+    // Traînées fantômes cyan ninja (Salto 360° & grimpe murale de Coco)
+    if (cfg.id === 'coco' && this.ninjaTrail.length > 0) {
+      for (const ghost of this.ninjaTrail) {
+        const gAlpha = Math.max(0.1, (ghost.life / ghost.maxLife) * 0.42);
+        const gx = Math.floor(ghost.cx);
+        const gy = Math.floor(ghost.bottomY);
+        ctx.save();
+        if (ghost.rot) {
+          ctx.translate(gx, gy - 12);
+          ctx.rotate(ghost.rot);
+          ctx.translate(-gx, -(gy - 12));
+        }
+        this.animator.renderSprite(ctx, assets, gx, gy, {
+          facing: ghost.facing,
+          overrideKey: isHyperCoco ? cfg.sprites.fat : null,
+          alpha: gAlpha,
+          flashColor: 'rgba(128, 222, 234, 0.72)',
+        });
+        ctx.restore();
       }
     }
 
@@ -1608,6 +1823,8 @@ export class CatController {
 
     const isSkunkComboPose =
       cfg.id === 'skunk' && this.skunkComboAnimTimer > 0 && this.skunkComboActiveStep >= 0;
+    const isCocoSalto = cfg.id === 'coco' && this.saltoTimer > 0;
+    const isCocoWallClimb = cfg.id === 'coco' && this.wallClimbing && !isCocoSalto;
 
     if (isSkunkComboPose) {
       const p =
@@ -1662,7 +1879,57 @@ export class CatController {
         giantScale,
       });
       ctx.restore();
+    } else if (isCocoSalto) {
+      // 3e saut ninja de Coco : salto fluide à 360° autour du centre du sprite
+      const progress =
+        1 - Math.max(0, Math.min(1, this.saltoTimer / Math.max(0.01, this.saltoDuration)));
+      const angle = this.saltoDir * progress * Math.PI * 2;
+      const pivotY = bottomY - 12;
+      ctx.save();
+      ctx.translate(cx, pivotY);
+      ctx.rotate(angle);
+      ctx.translate(-cx, -pivotY);
+      this._renderCocoNinjaRibbon(ctx, cx, bottomY, renderFacing, now, isBlinkDim ? 0.45 : 1);
+      this.animator.renderSprite(ctx, assets, cx, bottomY, {
+        facing: renderFacing,
+        overrideKey: this.fatModeTimer > 0 ? cfg.sprites.fat : null,
+        alpha: isBlinkDim ? 0.45 : 1,
+        flashColor: progress < 0.35 ? 'rgba(128, 222, 234, 0.35)' : flashColor,
+        weapon: this.weapon,
+        aimX: this.aimX,
+        aimY: this.aimY,
+        aimUp: effectiveAimUp,
+        firing: this.attackAnimTimer > 0,
+        giantScale,
+      });
+      ctx.restore();
+    } else if (isCocoWallClimb) {
+      // Grimpe murale ninja : Coco penchée vers la paroi avec balancement vif
+      const climbDir = this.wallClimbSide || renderFacing;
+      const crawlBob = Math.sin(now * 0.032) * 1.6;
+      const pivotY = bottomY - 11;
+      ctx.save();
+      ctx.translate(cx + climbDir * 2, pivotY + crawlBob);
+      ctx.rotate(-climbDir * 0.28);
+      ctx.translate(-cx, -pivotY);
+      this._renderCocoNinjaRibbon(ctx, cx, bottomY, climbDir, now, isBlinkDim ? 0.45 : 1);
+      this.animator.renderSprite(ctx, assets, cx, bottomY, {
+        facing: climbDir,
+        overrideKey: this.fatModeTimer > 0 ? cfg.sprites.fat : null,
+        alpha: isBlinkDim ? 0.45 : 1,
+        flashColor,
+        weapon: this.weapon,
+        aimX: this.aimX,
+        aimY: this.aimY,
+        aimUp: effectiveAimUp,
+        firing: this.attackAnimTimer > 0,
+        giantScale,
+      });
+      ctx.restore();
     } else {
+      if (cfg.id === 'coco') {
+        this._renderCocoNinjaRibbon(ctx, cx, bottomY, renderFacing, now, isBlinkDim ? 0.45 : 1);
+      }
       this.animator.renderSprite(ctx, assets, cx, bottomY, {
         facing: renderFacing,
         overrideKey: this.fatModeTimer > 0 ? cfg.sprites.fat : null,

@@ -75,7 +75,7 @@ function createMockGame(player) {
 function createInput(overrides = {}) {
   return {
     consumeCatSwitch: () => null,
-    getMoveX: () => 0,
+    getMoveX: () => (typeof overrides.moveX === 'number' ? overrides.moveX : 0),
     getAimVector: (facing, allowDown) => {
       if (overrides.down) {
         return allowDown
@@ -86,8 +86,8 @@ function createInput(overrides = {}) {
     },
     isDown: () => Boolean(overrides.down),
     isUp: () => false,
-    isLeft: () => false,
-    isRight: () => false,
+    isLeft: () => (overrides.moveX || 0) < 0,
+    isRight: () => (overrides.moveX || 0) > 0,
     wasJumpPressed: () => Boolean(overrides.jumpPressed),
     isJumpHeld: () => Boolean(overrides.jumpHeld),
     wasAttackPressed: () => Boolean(overrides.attackPressed),
@@ -284,11 +284,13 @@ function createInput(overrides = {}) {
 }
 
 // =========================================================================
-// 3. COCO : Triple rafale 3 griffes, Double-Saut exclusif, Quart d'heure de folie (2 clones) & Tag-In dash
+// 3. COCO NINJA : Triple rafale, Triple-Saut Salto 360°, Grimpe murale, Ledge-Mantle, ZOOMIE & Tag-In
 // =========================================================================
 {
   const coco = new CatController(2);
   const game = createMockGame(coco);
+  const floatingTexts = [];
+  game.particles.spawnFloatingText = (_x, _y, text) => floatingTexts.push(text);
   coco.x = 100;
   coco.y = GROUND_Y - coco.h;
   coco.onGround = true;
@@ -303,29 +305,51 @@ function createInput(overrides = {}) {
   const angles = game.projectiles.map((p) => Math.atan2(p.vy, p.vx));
   assert.ok(angles[0] < angles[1] && angles[1] < angles[2], 'Les 3 griffes doivent former un éventail');
 
-  // 3b. Double-saut aérien exclusif à Coco (même sur un tap rapide sans maintenir SAUT)
-  coco.y = 140;
-  coco.onGround = false;
-  coco.coyoteTimer = 0;
-  coco.vy = 50;
-  coco.airJumpsLeft = 1;
+  // 3b. Triple-saut ninja exclusif à Coco (1er au sol + 2e aérien + 3e Salto 360°, 4e refusé)
+  assert.equal(coco.getActiveConfig().maxAirJumps, 2, 'Coco doit disposer de 2 sauts aériens (triple-saut)');
+  coco.onGround = true;
+  coco.airJumpsLeft = 2;
   coco.usedAirJump = false;
-  // Tap rapide (jumpPressed: true, jumpHeld: false) : doit conserver une vraie poussée verticale
-  coco.update(1 / 60, createInput({ jumpPressed: true, jumpHeld: false }), game);
-  assert.ok(coco.vy < -320, 'Coco doit exécuter son double-saut aérien même sur un tap rapide');
-  assert.equal(coco.airJumpsLeft, 0);
-  // Frame suivante sans maintenir SAUT : la fenêtre de grâce empêche la coupure brutale
-  coco.update(1 / 60, createInput({ jumpPressed: false, jumpHeld: false }), game);
-  assert.ok(coco.vy < -300, 'La hauteur du double-saut ne doit pas être coupée immédiatement');
+  coco.saltoTimer = 0;
 
-  // Switch en l'air depuis Skunk vers Coco -> Coco peut déclencher son double-saut
+  // Saut #1 (depuis le sol)
+  coco.update(1 / 60, createInput({ jumpPressed: true, jumpHeld: true }), game);
+  assert.equal(coco.onGround, false, 'Saut #1 doit faire décoller Coco');
+  assert.equal(coco.airJumpsLeft, 2, 'Saut #1 ne consomme pas les sauts aériens');
+  assert.equal(coco.saltoTimer, 0, 'Pas encore de salto au 1er saut');
+
+  // Saut #2 (1er saut aérien, même sur tap rapide)
+  coco.vy = 20;
+  coco.update(1 / 60, createInput({ jumpPressed: true, jumpHeld: false }), game);
+  assert.ok(coco.vy < -320, 'Saut #2 doit offrir une vraie impulsion verticale');
+  assert.equal(coco.airJumpsLeft, 1, 'Il reste 1 saut aérien (le Salto 360°)');
+  assert.equal(coco.saltoTimer, 0, 'Le salto 360° est réservé au 3e saut');
+  coco.update(1 / 60, createInput({ jumpPressed: false, jumpHeld: false }), game);
+  assert.ok(coco.vy < -300, 'La fenêtre de grâce protège la hauteur du 2e saut');
+
+  // Saut #3 (Salto Ninja 360°)
+  coco.vy = 40;
+  floatingTexts.length = 0;
+  coco.update(1 / 60, createInput({ jumpPressed: true, jumpHeld: false }), game);
+  assert.ok(coco.vy < -320, 'Saut #3 (Salto) doit propulser Coco vers le haut');
+  assert.equal(coco.airJumpsLeft, 0, 'Les 2 sauts aériens sont consommés après le triple-saut');
+  assert.ok(coco.saltoTimer > 0.25, 'Le 3e saut doit activer le Salto Ninja 360°');
+  assert.ok(floatingTexts.includes('SALTO !'), 'Le 3e saut doit afficher le texte flottant SALTO !');
+  assert.ok(coco.ninjaTrail.length >= 1, 'Le Salto 360° doit générer des traînées fantômes cyan');
+
+  // 4e tentative en l'air refusée
+  coco.vy = 90;
+  coco.update(1 / 60, createInput({ jumpPressed: true, jumpHeld: true }), game);
+  assert.ok(coco.vy > 0, 'Un 4e saut en l’air doit être refusé avant de toucher sol ou mur');
+
+  // Switch en l'air depuis Skunk vers Coco -> Coco reçoit ses 2 sauts aériens
   const tagAir = new CatController(0);
   const gAir = createMockGame(tagAir);
   tagAir.y = 130;
   tagAir.onGround = false;
   tagAir.usedAirJump = false;
   tagAir.switchTo(2, gAir, true);
-  assert.equal(tagAir.airJumpsLeft, 1, 'Switcher vers Coco en l’air doit lui donner son double-saut');
+  assert.equal(tagAir.airJumpsLeft, 2, 'Switcher vers Coco en l’air doit lui donner ses 2 sauts aériens');
 
   const skunkNoDouble = new CatController(0);
   const g2 = createMockGame(skunkNoDouble);
@@ -334,7 +358,51 @@ function createInput(overrides = {}) {
   skunkNoDouble.coyoteTimer = 0;
   skunkNoDouble.vy = 50;
   skunkNoDouble.update(1 / 60, createInput({ jumpPressed: true, jumpHeld: true }), g2);
-  assert.ok(skunkNoDouble.vy > 0, 'Skunk ne doit pas avoir de double-saut');
+  assert.ok(skunkNoDouble.vy > 0, 'Skunk ne doit pas avoir de saut aérien');
+
+  // 3b-bis. Grimpe murale ninja + recharge des sauts + rétablissement automatique en haut du mur
+  const climbCoco = new CatController(2);
+  const gClimb = createMockGame(climbCoco);
+  gClimb.level.walls = [{ x: 200, y: 120, w: 20, h: 112 }];
+  climbCoco.x = 200 - climbCoco.w;
+  climbCoco.y = 185;
+  climbCoco.onGround = false;
+  climbCoco.touchingWall = 1;
+  climbCoco.airJumpsLeft = 0;
+  climbCoco.vy = 40;
+  const startClimbY = climbCoco.y;
+  for (let i = 0; i < 15; i++) {
+    climbCoco.update(1 / 60, createInput({ moveX: 1 }), gClimb);
+  }
+  assert.equal(climbCoco.wallClimbing, true, 'Pousser contre un vrai mur doit activer la grimpe murale ninja');
+  assert.ok(climbCoco.y < startClimbY - 25, `Coco doit monter le long du mur (y=${climbCoco.y}, début=${startClimbY})`);
+  assert.equal(climbCoco.airJumpsLeft, 2, 'La grimpe murale doit recharger le triple-saut');
+
+  // Continuer jusqu'au sommet du mur -> déclenche le rétablissement automatique (ledge-mantle hop)
+  let mantled = false;
+  for (let i = 0; i < 60; i++) {
+    climbCoco.update(1 / 60, createInput({ moveX: 1 }), gClimb);
+    if (!climbCoco.wallClimbing && climbCoco.vy <= -180 && climbCoco.y + climbCoco.h <= 122) {
+      mantled = true;
+      break;
+    }
+  }
+  assert.equal(mantled, true, 'Arriver en haut d’un mur doit déclencher le rétablissement ninja automatique');
+
+  // Wall-jump direct depuis la grimpe murale -> éjection franche côté opposé + recharge triple-saut
+  climbCoco.x = 200 - climbCoco.w;
+  climbCoco.y = 170;
+  climbCoco.vy = 20;
+  climbCoco.onGround = false;
+  climbCoco.touchingWall = 1;
+  climbCoco.wallClimbCooldown = 0;
+  climbCoco.airJumpsLeft = 0;
+  climbCoco.update(1 / 60, createInput({ moveX: 1 }), gClimb);
+  assert.equal(climbCoco.wallClimbing, true);
+  climbCoco.update(1 / 60, createInput({ moveX: 1, jumpPressed: true, jumpHeld: true }), gClimb);
+  assert.equal(climbCoco.wallClimbing, false, 'Wall-jump depuis la grimpe doit libérer Coco du mur');
+  assert.ok(climbCoco.vx < -100 && climbCoco.vy < -250, 'Wall-jump depuis la grimpe doit éjecter Coco côté opposé');
+  assert.equal(climbCoco.airJumpsLeft, 2, 'Wall-jump doit recharger les 2 sauts aériens');
 
   // 3c. Super ZOOMIE ! : 30 s + 2 clones qui répliquent patte (3 + 2 = 5) & arme dorsale (1 + 2 = 3)
   coco.y = GROUND_Y - coco.h;
