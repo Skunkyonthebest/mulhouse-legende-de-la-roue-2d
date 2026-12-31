@@ -368,6 +368,8 @@ for (let i = 0; i < CATS_CONFIG.length; i++) {
   assert.equal(player.getHurtbox().h, cfg.hitboxH);
   assert.equal(player.getHurtbox().bottom, GROUND_Y);
 
+  // Pour tester le tir à distance d'arme dorsale, éloigner l'ennemi hors de portée du combo corps-à-corps de Skunk (56 px)
+  closeEnemy.x = player.x + 140;
   dom.attackBtn.dispatch('pointerdown', { pointerId: 4, clientX: 700, clientY: 320 });
   player.update(1 / 60, input, game);
   window.dispatch('pointerup', { pointerId: 4, clientX: 700, clientY: 320 });

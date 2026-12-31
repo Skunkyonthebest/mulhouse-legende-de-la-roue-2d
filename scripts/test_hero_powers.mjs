@@ -446,4 +446,112 @@ function createInput(overrides = {}) {
   assert.ok(trio.staticEnergy > 0, 'Après les 30 s, la jauge Statique doit à nouveau se recharger');
 }
 
+// =========================================================================
+// 6. Combo 3 coups style Streets of Rage de Skunk (JAB! -> CROCHET! -> UPPERCUT!)
+// =========================================================================
+{
+  const labels = [];
+  const skunk = new CatController(0);
+  const g = createMockGame(skunk);
+  g.particles.spawnFloatingText = (_x, _y, text) => labels.push(text);
+  skunk.x = 80;
+  skunk.y = GROUND_Y - skunk.h;
+  skunk.onGround = true;
+  skunk.facing = 1;
+  skunk.aimX = 1;
+  skunk.aimY = 0;
+
+  // Arme dorsale équipée : au corps-à-corps, le combo 3 coups DOIT prendre le dessus sans consommer de munitions !
+  skunk.weapon = { id: 'bretzelisateur', ammo: 10, maxAmmo: 10, fireRate: 0.25 };
+
+  // Ennemi lourd (96 PV) collé devant Skunk (à ~28 px du bord avant)
+  const heavy = new Schnouki('lourd', skunk.x + skunk.w + 26, GROUND_Y - 40);
+  g.enemies = [heavy];
+
+  // Coup 1 : JAB! (14 dmg, aucun projectile, munitions intactes)
+  skunk.update(1 / 60, createInput({ attackPressed: true }), g);
+  assert.equal(heavy.maxHp - heavy.hp, 14, 'JAB! doit infliger 14 dégâts');
+  assert.equal(g.projectiles.length, 0, 'Le combo au corps-à-corps ne doit tirer aucun projectile');
+  assert.equal(skunk.weapon.ammo, 10, 'Le combo au corps-à-corps ne doit pas consommer les munitions dorsales');
+  assert.equal(skunk.skunkComboStep, 1);
+  assert.equal(labels.at(-1), 'JAB !');
+
+  // Rapproche l'ennemi après recul pour tester le buffer + Coup 2 : CROCHET! (20 dmg)
+  heavy.x = skunk.x + skunk.w + 22;
+  heavy.y = GROUND_Y - heavy.h;
+  skunk.attackCooldown = 0.08;
+  skunk.update(1 / 60, createInput({ attackPressed: true }), g); // mise en buffer
+  assert.ok(skunk.skunkComboBufferTimer > 0, 'Le tap rapide doit être mis en buffer');
+  for (let i = 0; i < 6; i++) {
+    heavy.x = skunk.x + skunk.w + 22;
+    skunk.update(1 / 60, createInput({}), g);
+  }
+  assert.equal(heavy.maxHp - heavy.hp, 34, 'JAB! (14) + CROCHET! (20) = 34 dégâts');
+  assert.equal(skunk.skunkComboStep, 2);
+  assert.equal(labels.at(-1), 'CROCHET !');
+
+  // Coup 3 : UPPERCUT! (34 dmg + projection aérienne vy === -295 + reset combo)
+  heavy.x = skunk.x + skunk.w + 22;
+  heavy.y = GROUND_Y - heavy.h;
+  skunk.attackCooldown = 0;
+  skunk.update(1 / 60, createInput({ attackPressed: true }), g);
+  assert.equal(heavy.maxHp - heavy.hp, 68, 'JAB! (14) + CROCHET! (20) + UPPERCUT! (34) = 68 dégâts');
+  assert.equal(heavy.vy, -295, 'UPPERCUT! doit projeter la cible en l’air');
+  assert.equal(labels.at(-1), 'UPPERCUT !');
+  assert.equal(skunk.skunkComboStep, 0, 'Le combo doit revenir à 0 après UPPERCUT!');
+  assert.equal(g.projectiles.length, 0, 'Aucun projectile tiré pendant tout le combo');
+  assert.equal(skunk.weapon.ammo, 10, 'Munitions toujours intactes après tout le combo');
+
+  // Test portée lointaine : pas d'ennemi proche -> l'onde sismique (ou l'arme) reste active !
+  skunk.weapon = null;
+  heavy.x = skunk.x + skunk.w + 150;
+  skunk.attackCooldown = 0;
+  skunk.update(1 / 60, createInput({ attackPressed: true }), g);
+  assert.equal(g.projectiles.length, 1, 'À distance, Skunk doit toujours tirer son onde d’énergie');
+  assert.equal(g.projectiles[0].type, 'skunk_seismic');
+
+  // Test reset après expiration de fenêtre (0.65 s)
+  g.projectiles = [];
+  heavy.hp = heavy.maxHp;
+  heavy.alive = true;
+  heavy.transformed = false;
+  heavy.y = GROUND_Y - heavy.h;
+  heavy.x = skunk.x + skunk.w + 20;
+  skunk.attackCooldown = 0;
+  skunk.update(1 / 60, createInput({ attackPressed: true }), g);
+  assert.equal(skunk.skunkComboStep, 1);
+  skunk.update(0.7, createInput({}), g);
+  assert.equal(skunk.skunkComboStep, 0, 'Le combo doit se réinitialiser après 0.65 s d’inactivité');
+
+  // Test reset au switch de chat
+  heavy.hp = heavy.maxHp;
+  heavy.alive = true;
+  heavy.x = skunk.x + skunk.w + 20;
+  skunk.attackCooldown = 0;
+  skunk.update(1 / 60, createInput({ attackPressed: true }), g);
+  assert.equal(skunk.skunkComboStep, 1);
+  skunk.switchTo(1, g, true);
+  assert.equal(skunk.skunkComboStep, 0, 'Le combo doit se réinitialiser au switch de chat');
+  skunk.switchTo(0, g, true);
+
+  // Test reset quand Skunk subit des dégâts + multiplicateur Choucroute (×1.3 -> 18 dmg)
+  heavy.hp = heavy.maxHp;
+  heavy.alive = true;
+  heavy.x = skunk.x + skunk.w + 20;
+  skunk.attackCooldown = 0;
+  skunk.update(1 / 60, createInput({ attackPressed: true }), g);
+  assert.equal(skunk.skunkComboStep, 1);
+  skunk.invulnTimer = 0;
+  skunk.takeDamage(10, -80, g);
+  assert.equal(skunk.skunkComboStep, 0, 'Le combo doit se réinitialiser quand Skunk prend un coup');
+  const hpBeforeBuff = heavy.hp;
+  skunk.onGround = true;
+  skunk.y = GROUND_Y - skunk.h;
+  skunk.vy = 0;
+  skunk.choucrouteBuffTimer = 4.0;
+  skunk.attackCooldown = 0;
+  skunk.update(1 / 60, createInput({ attackPressed: true }), g);
+  assert.equal(hpBeforeBuff - heavy.hp, 18, 'Le buff Choucroute ×1.3 doit porter JAB! de 14 à 18');
+}
+
 console.log('OK: tous les pouvoirs distinctifs de Skunk, Poppy et Coco sont validés !');
