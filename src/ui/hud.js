@@ -251,12 +251,16 @@ export class ArcadeHUD {
     } else if (activeCatCfg) {
       const passiveTag =
         activeCatCfg.id === 'skunk'
-          ? 'ONDE ANTI-TIRS'
+          ? 'COMBO 3× / ONDE'
           : activeCatCfg.id === 'poppy'
           ? 'SUPER ×2'
-          : player.airJumpsLeft > 0
-          ? '2×SAUT PRÊT'
-          : 'MUR + 3×GRIFFE';
+          : player.wallClimbing
+          ? 'GRIMPE MUR !'
+          : player.airJumpsLeft >= 2
+          ? '3×SAUT + MUR'
+          : player.airJumpsLeft === 1
+          ? 'SALTO PRÊT !'
+          : 'GRIMPE + 3×GRIFFE';
       drawBadge(passiveTag, 'rgba(14, 16, 30, 0.85)', activeCatCfg.accent);
     }
 

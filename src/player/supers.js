@@ -1154,7 +1154,10 @@ export function triggerCatSuper(player, game) {
   game.camera?.shake?.(4, 0.22);
   game.particles?.spawnShockwave?.(player.x + player.w / 2, player.y + player.h / 2, '#80deea', 85);
   player.ninjaModeTimer = SUPER_OVERDRIVE_DURATION;
-  player.airJumpsLeft = Math.max(player.airJumpsLeft || 0, 1);
+  player.airJumpsLeft = Math.max(
+    player.airJumpsLeft || 0,
+    player.getActiveConfig?.().maxAirJumps || 2
+  );
   if (aimUp) {
     player.vy = -250;
     player.onGround = false;

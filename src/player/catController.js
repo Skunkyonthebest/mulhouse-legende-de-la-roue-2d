@@ -14,52 +14,53 @@ import { PlayerProjectile } from '../entities/projectile.js';
 
 const STUN_DURATION = 6.0;
 const FAT_MODE_DURATION = 8.0;
-const COCO_SALTO_DURATION = 0.34;
+const COCO_SALTO_DURATION = 0.38;
 const COCO_WALL_CLIMB_SPEED = 155;
 const COCO_WALL_MANTLE_VY = -195;
 const COCO_WALL_MANTLE_VX = 105;
-const SKUNK_COMBO_REACH = 56;
-const SKUNK_COMBO_WINDOW = 0.65;
-const SKUNK_COMBO_BUFFER = 0.16;
+const SKUNK_COMBO_REACH = 78;
+const SKUNK_COMBO_CHAIN_REACH = 96;
+const SKUNK_COMBO_WINDOW = 0.72;
+const SKUNK_COMBO_BUFFER = 0.18;
 const SKUNK_COMBO_STEPS = [
   {
     label: 'JAB !',
-    cooldown: 0.17,
-    animDuration: 0.16,
+    cooldown: 0.16,
+    animDuration: 0.18,
     damage: 14,
-    knockX: 95,
-    knockY: -60,
+    knockX: 28,
+    knockY: 0,
     hitStop: 0.025,
-    stepVx: 35,
+    stepVx: 65,
     energy: 8,
     color: '#fff59d',
-    arcRadius: 22,
+    arcRadius: 24,
   },
   {
     label: 'CROCHET !',
-    cooldown: 0.21,
-    animDuration: 0.2,
+    cooldown: 0.2,
+    animDuration: 0.22,
     damage: 20,
-    knockX: 145,
-    knockY: -130,
-    hitStop: 0.038,
-    stepVx: 75,
+    knockX: 46,
+    knockY: -25,
+    hitStop: 0.04,
+    stepVx: 90,
     energy: 11,
     color: '#ffca28',
-    arcRadius: 30,
+    arcRadius: 32,
   },
   {
     label: 'UPPERCUT !',
     cooldown: 0.34,
-    animDuration: 0.28,
+    animDuration: 0.3,
     damage: 34,
-    knockX: 190,
+    knockX: 195,
     knockY: -295,
-    hitStop: 0.065,
-    stepVx: 55,
+    hitStop: 0.068,
+    stepVx: 65,
     energy: 16,
     color: '#ff7043',
-    arcRadius: 34,
+    arcRadius: 38,
   },
 ];
 
@@ -786,6 +787,7 @@ export class CatController {
       jumpedThisFrame = true;
       this.animator.triggerSquash(isThirdSalto ? 0.74 : 0.78, isThirdSalto ? 1.3 : 1.26);
       game.audio.playJump();
+      const textY = Math.max(26, this.y - 10);
       if (isThirdSalto) {
         this.saltoDuration = COCO_SALTO_DURATION;
         this.saltoTimer = COCO_SALTO_DURATION;
@@ -795,11 +797,13 @@ export class CatController {
         game.particles?.spawnShockwave?.(this.x + this.w / 2, this.y + this.h, '#ffffff', 22);
         game.particles?.spawnHitSparks?.(this.x + this.w / 2, this.y + this.h, '#e0f7fa', 9);
         game.particles?.spawnPawDust?.(this.x + this.w / 2, this.y + this.h, -this.facing, 6);
-        game.particles?.spawnFloatingText?.(this.x + this.w / 2, this.y - 10, 'SALTO !', '#80deea');
+        game.particles?.spawnFloatingText?.(this.x + this.w / 2, textY, 'SALTO !', '#80deea');
       } else {
+        game.audio?._tone?.(330, 620, 0.09, 'triangle', 0.09);
         game.particles?.spawnShockwave?.(this.x + this.w / 2, this.y + this.h, '#80deea', 34);
         game.particles?.spawnHitSparks?.(this.x + this.w / 2, this.y + this.h, '#e0f7fa', 6);
         game.particles?.spawnPawDust?.(this.x + this.w / 2, this.y + this.h, -this.facing, 5);
+        game.particles?.spawnFloatingText?.(this.x + this.w / 2, textY, 'SAUT ×2', '#b2ebf2');
       }
     }
 
@@ -1186,10 +1190,14 @@ export class CatController {
   }
 
   _getSkunkComboHitbox() {
-    const padBack = 6;
-    const w = SKUNK_COMBO_REACH + padBack;
+    const padBack = 8;
+    const reach =
+      this.skunkComboWindow > 0 && this.skunkComboStep > 0
+        ? SKUNK_COMBO_CHAIN_REACH
+        : SKUNK_COMBO_REACH;
+    const w = reach + padBack;
     return {
-      x: this.facing >= 0 ? this.x + this.w - padBack : this.x - SKUNK_COMBO_REACH,
+      x: this.facing >= 0 ? this.x + this.w - padBack : this.x - reach,
       y: this.y - 26,
       w,
       h: this.h + 34,
@@ -1841,24 +1849,24 @@ export class CatController {
       let sx = 1;
       let sy = 1;
       if (step === 0) {
-        // JAB : coup sec en avant
-        dx = renderFacing * 4 * punch;
-        rot = renderFacing * 0.09 * punch;
-        sx = 1 + 0.08 * punch;
+        // Coup 1 (JAB gauche) : coup sec en avant
+        dx = renderFacing * 6 * punch;
+        rot = renderFacing * 0.11 * punch;
+        sx = 1 + 0.1 * punch;
         sy = 1 - 0.04 * punch;
       } else if (step === 1) {
-        // CROCHET : large balancier vers l'avant
-        dx = renderFacing * 7 * punch;
-        rot = renderFacing * 0.18 * punch;
-        sx = 1 + 0.12 * punch;
+        // Coup 2 (CROCHET droit) : large balancier du buste vers l'avant
+        dx = renderFacing * 10 * punch;
+        rot = renderFacing * 0.22 * punch;
+        sx = 1 + 0.15 * punch;
         sy = 1 - 0.06 * punch;
       } else {
-        // UPPERCUT : impulsion ascendante façon Streets of Rage
-        dx = renderFacing * 4 * punch;
-        dy = -8 * punch;
-        rot = -renderFacing * 0.15 * punch;
+        // Coup 3 (UPPERCUT) : impulsion ascendante façon Streets of Rage
+        dx = renderFacing * 6 * punch;
+        dy = -12 * punch;
+        rot = -renderFacing * 0.2 * punch;
         sx = 1 - 0.08 * punch;
-        sy = 1 + 0.18 * punch;
+        sy = 1 + 0.22 * punch;
       }
 
       ctx.save();
@@ -1870,7 +1878,7 @@ export class CatController {
         facing: renderFacing,
         overrideKey: this.fatModeTimer > 0 ? cfg.sprites.fat : null,
         alpha: isBlinkDim ? 0.45 : 1,
-        flashColor: step === 2 && punch > 0.55 ? 'rgba(255, 167, 38, 0.32)' : flashColor,
+        flashColor: step === 2 && punch > 0.45 ? 'rgba(255, 167, 38, 0.36)' : flashColor,
         weapon: this.weapon,
         aimX: this.aimX,
         aimY: this.aimY,
@@ -1879,12 +1887,76 @@ export class CatController {
         giantScale,
       });
       ctx.restore();
+
+      // Effet visuel arcade distinct par coup (Jab gauche -> Crochet droit -> Uppercut ascendant)
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.25, punch);
+      const dir = renderFacing >= 0 ? 1 : -1;
+      if (step === 0) {
+        // Jab gauche horizontal vif
+        const fx = Math.round(cx + dir * (16 + 10 * punch));
+        const fy = Math.round(bottomY - 17);
+        ctx.fillStyle = '#fff9c4';
+        ctx.fillRect(Math.min(cx + dir * 8, fx), fy - 2, Math.abs(fx - (cx + dir * 8)), 3);
+        ctx.fillStyle = '#ffca28';
+        ctx.fillRect(fx - 3, fy - 4, 7, 7);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(fx - 1, fy - 2, 3, 3);
+      } else if (step === 1) {
+        // Crochet droit en large arc doré
+        const fx = Math.round(cx + dir * (20 + 13 * punch));
+        const fy = Math.round(bottomY - 14);
+        ctx.strokeStyle = '#ffca28';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(
+          cx + dir * 6,
+          bottomY - 15,
+          24,
+          dir > 0 ? -0.65 : Math.PI - 0.65,
+          dir > 0 ? 0.55 : Math.PI + 0.55
+        );
+        ctx.stroke();
+        ctx.fillStyle = '#ff9800';
+        ctx.fillRect(fx - 4, fy - 4, 9, 8);
+        ctx.fillStyle = '#fff59d';
+        ctx.fillRect(fx - 2, fy - 2, 5, 4);
+      } else {
+        // Uppercut ascendant enflammé
+        const fx = Math.round(cx + dir * (16 + 5 * punch));
+        const fy = Math.round(bottomY - 16 - 20 * punch);
+        ctx.strokeStyle = '#ff7043';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(cx + dir * 12, bottomY - 6);
+        ctx.lineTo(fx, fy);
+        ctx.stroke();
+        ctx.strokeStyle = '#fff59d';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 7 + 4 * punch, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#ff7043';
+        ctx.fillRect(fx - 5, fy - 5, 10, 10);
+        ctx.fillStyle = '#fff9c4';
+        ctx.fillRect(fx - 2, fy - 2, 5, 5);
+      }
+      ctx.restore();
     } else if (isCocoSalto) {
-      // 3e saut ninja de Coco : salto fluide à 360° autour du centre du sprite
+      // 3e saut ninja de Coco : salto fluide à 360° autour du centre du sprite + halo cyan
       const progress =
         1 - Math.max(0, Math.min(1, this.saltoTimer / Math.max(0.01, this.saltoDuration)));
       const angle = this.saltoDir * progress * Math.PI * 2;
       const pivotY = bottomY - 12;
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(128, 222, 234, 0.72)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, pivotY, 15, angle, angle + Math.PI * 1.25);
+      ctx.stroke();
+      ctx.restore();
+
       ctx.save();
       ctx.translate(cx, pivotY);
       ctx.rotate(angle);

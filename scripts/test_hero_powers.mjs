@@ -578,7 +578,35 @@ function createInput(overrides = {}) {
   assert.equal(g.projectiles.length, 1, 'À distance, Skunk doit toujours tirer son onde d’énergie');
   assert.equal(g.projectiles[0].type, 'skunk_seismic');
 
-  // Test reset après expiration de fenêtre (0.65 s)
+  // Test enchaînement naturel 1-2-3 en rue ouverte (SANS rapprocher manuellement l'ennemi !)
+  g.projectiles = [];
+  labels.length = 0;
+  const openEnemy = new Schnouki('lourd', skunk.x + skunk.w + 54, GROUND_Y - 40);
+  g.enemies = [openEnemy];
+  skunk.attackCooldown = 0;
+  skunk.skunkComboStep = 0;
+  skunk.skunkComboWindow = 0;
+  // Coup 1 (JAB) à 54 px + simulation physique réelle pendant 12 frames -> Coup 2 (CROCHET) -> 14 frames -> Coup 3 (UPPERCUT)
+  skunk.update(1 / 60, createInput({ attackPressed: true }), g);
+  for (let i = 0; i < 12; i++) {
+    skunk.update(1 / 60, createInput({}), g);
+    openEnemy.update(1 / 60, g);
+  }
+  skunk.update(1 / 60, createInput({ attackPressed: true }), g);
+  for (let i = 0; i < 14; i++) {
+    skunk.update(1 / 60, createInput({}), g);
+    openEnemy.update(1 / 60, g);
+  }
+  skunk.update(1 / 60, createInput({ attackPressed: true }), g);
+  assert.deepEqual(
+    labels,
+    ['JAB !', 'CROCHET !', 'UPPERCUT !'],
+    'En rue ouverte sans rapprocher la cible, Skunk doit enchaîner JAB ! -> CROCHET ! -> UPPERCUT !'
+  );
+  assert.equal(g.projectiles.length, 0, 'Aucun projectile ne doit casser la chaîne JAB->CROCHET->UPPERCUT');
+  g.enemies = [heavy];
+
+  // Test reset après expiration de fenêtre (0.72 s)
   g.projectiles = [];
   heavy.hp = heavy.maxHp;
   heavy.alive = true;
@@ -588,8 +616,8 @@ function createInput(overrides = {}) {
   skunk.attackCooldown = 0;
   skunk.update(1 / 60, createInput({ attackPressed: true }), g);
   assert.equal(skunk.skunkComboStep, 1);
-  skunk.update(0.7, createInput({}), g);
-  assert.equal(skunk.skunkComboStep, 0, 'Le combo doit se réinitialiser après 0.65 s d’inactivité');
+  skunk.update(0.76, createInput({}), g);
+  assert.equal(skunk.skunkComboStep, 0, 'Le combo doit se réinitialiser après 0.72 s d’inactivité');
 
   // Test reset au switch de chat
   heavy.hp = heavy.maxHp;
