@@ -1017,5 +1017,10 @@
     "anchor": "bottom-center",
     "anchorX": 22,
     "anchorY": 58
+  },
+  "klapperstein_duel_bg": {
+    "src": "assets/sprites/mulhouse/klapperstein_duel_bg.png",
+    "w": 480,
+    "h": 270
   }
 }
