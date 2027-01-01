@@ -554,7 +554,7 @@ function createInput(overrides = {}) {
 }
 
 // =========================================================================
-// 6. Combo 3 coups style Streets of Rage de Skunk (JAB! -> CROCHET! -> UPPERCUT!)
+// 6. Combo 3 coups style Streets of Rage de Skunk (GAUCHE ! -> DROITE ! -> UPPERCUT !)
 // =========================================================================
 {
   const labels = [];
@@ -571,81 +571,103 @@ function createInput(overrides = {}) {
   // Arme dorsale équipée : au corps-à-corps, le combo 3 coups DOIT prendre le dessus sans consommer de munitions !
   skunk.weapon = { id: 'bretzelisateur', ammo: 10, maxAmmo: 10, fireRate: 0.25 };
 
-  // Ennemi lourd (96 PV) collé devant Skunk (à ~28 px du bord avant)
+  // Ennemi lourd (96 PV) devant Skunk (à ~26 px)
   const heavy = new Schnouki('lourd', skunk.x + skunk.w + 26, GROUND_Y - 40);
   g.enemies = [heavy];
 
-  // Coup 1 : JAB! (14 dmg, aucun projectile, munitions intactes)
+  // Coup 1 : GAUCHE ! (12 dmg + hitstun 0,55 s, aucun projectile, munitions intactes)
   skunk.update(1 / 60, createInput({ attackPressed: true }), g);
-  assert.equal(heavy.maxHp - heavy.hp, 14, 'JAB! doit infliger 14 dégâts');
+  assert.equal(heavy.maxHp - heavy.hp, 12, 'GAUCHE ! doit infliger 12 dégâts');
+  assert.ok(heavy.stunTimer >= 0.5, 'GAUCHE ! doit appliquer un hit-stun de 0,55 s sur la cible');
   assert.equal(g.projectiles.length, 0, 'Le combo au corps-à-corps ne doit tirer aucun projectile');
   assert.equal(skunk.weapon.ammo, 10, 'Le combo au corps-à-corps ne doit pas consommer les munitions dorsales');
   assert.equal(skunk.skunkComboStep, 1);
-  assert.equal(labels.at(-1), 'JAB !');
+  assert.equal(labels.at(-1), 'GAUCHE !');
 
-  // Rapproche l'ennemi après recul pour tester le buffer + Coup 2 : CROCHET! (20 dmg)
-  heavy.x = skunk.x + skunk.w + 22;
-  heavy.y = GROUND_Y - heavy.h;
+  // Super-armure pendant l'animation du coup : un contact ennemi ne casse PAS le combo !
+  const hpBeforeSuperArmor = skunk.getActiveState().hp;
+  skunk.invulnTimer = 0;
+  skunk.takeDamage(14, -100, g);
+  assert.equal(skunk.getActiveState().hp, hpBeforeSuperArmor, 'Super-armure doit protéger pendant le coup');
+  assert.equal(skunk.skunkComboStep, 1, 'Super-armure ne doit pas casser le combo en cours');
+
+  // Test du buffer + Coup 2 : DROITE ! (16 dmg)
   skunk.attackCooldown = 0.08;
   skunk.update(1 / 60, createInput({ attackPressed: true }), g); // mise en buffer
   assert.ok(skunk.skunkComboBufferTimer > 0, 'Le tap rapide doit être mis en buffer');
   for (let i = 0; i < 6; i++) {
-    heavy.x = skunk.x + skunk.w + 22;
     skunk.update(1 / 60, createInput({}), g);
   }
-  assert.equal(heavy.maxHp - heavy.hp, 34, 'JAB! (14) + CROCHET! (20) = 34 dégâts');
+  assert.equal(heavy.maxHp - heavy.hp, 28, 'GAUCHE ! (12) + DROITE ! (16) = 28 dégâts');
   assert.equal(skunk.skunkComboStep, 2);
-  assert.equal(labels.at(-1), 'CROCHET !');
+  assert.equal(labels.at(-1), 'DROITE !');
 
-  // Coup 3 : UPPERCUT! (34 dmg + projection aérienne vy === -295 + reset combo)
-  heavy.x = skunk.x + skunk.w + 22;
-  heavy.y = GROUND_Y - heavy.h;
+  // Coup 3 : UPPERCUT ! (36 dmg + projection aérienne vy === -310 + reset combo)
   skunk.attackCooldown = 0;
   skunk.update(1 / 60, createInput({ attackPressed: true }), g);
-  assert.equal(heavy.maxHp - heavy.hp, 68, 'JAB! (14) + CROCHET! (20) + UPPERCUT! (34) = 68 dégâts');
-  assert.equal(heavy.vy, -295, 'UPPERCUT! doit projeter la cible en l’air');
+  assert.equal(heavy.maxHp - heavy.hp, 64, 'GAUCHE ! (12) + DROITE ! (16) + UPPERCUT ! (36) = 64 dégâts');
+  assert.equal(heavy.vy, -310, 'UPPERCUT ! doit projeter la cible en l’air');
   assert.equal(labels.at(-1), 'UPPERCUT !');
-  assert.equal(skunk.skunkComboStep, 0, 'Le combo doit revenir à 0 après UPPERCUT!');
+  assert.equal(skunk.skunkComboStep, 0, 'Le combo doit revenir à 0 après UPPERCUT !');
   assert.equal(g.projectiles.length, 0, 'Aucun projectile tiré pendant tout le combo');
   assert.equal(skunk.weapon.ammo, 10, 'Munitions toujours intactes après tout le combo');
 
-  // Test portée lointaine : pas d'ennemi proche -> l'onde sismique (ou l'arme) reste active !
+  // Test portée lointaine : ennemi loin devant -> l'onde sismique reste active !
   skunk.weapon = null;
-  heavy.x = skunk.x + skunk.w + 150;
+  heavy.x = skunk.x + skunk.w + 165;
   skunk.attackCooldown = 0;
   skunk.update(1 / 60, createInput({ attackPressed: true }), g);
-  assert.equal(g.projectiles.length, 1, 'À distance, Skunk doit toujours tirer son onde d’énergie');
+  assert.equal(g.projectiles.length, 1, 'À distance avec ennemi devant, Skunk doit tirer son onde d’énergie');
   assert.equal(g.projectiles[0].type, 'skunk_seismic');
 
-  // Test enchaînement naturel 1-2-3 en rue ouverte (SANS rapprocher manuellement l'ennemi !)
+  // Test dans le vide : taper 3 fois vite exécute GAUCHE ! -> DROITE ! -> UPPERCUT ! sur place !
+  g.enemies = [];
   g.projectiles = [];
   labels.length = 0;
-  const openEnemy = new Schnouki('lourd', skunk.x + skunk.w + 54, GROUND_Y - 40);
-  g.enemies = [openEnemy];
   skunk.attackCooldown = 0;
   skunk.skunkComboStep = 0;
   skunk.skunkComboWindow = 0;
-  // Coup 1 (JAB) à 54 px + simulation physique réelle pendant 12 frames -> Coup 2 (CROCHET) -> 14 frames -> Coup 3 (UPPERCUT)
   skunk.update(1 / 60, createInput({ attackPressed: true }), g);
-  for (let i = 0; i < 12; i++) {
-    skunk.update(1 / 60, createInput({}), g);
-    openEnemy.update(1 / 60, g);
-  }
+  skunk.attackCooldown = 0;
   skunk.update(1 / 60, createInput({ attackPressed: true }), g);
-  for (let i = 0; i < 14; i++) {
-    skunk.update(1 / 60, createInput({}), g);
-    openEnemy.update(1 / 60, g);
-  }
+  skunk.attackCooldown = 0;
   skunk.update(1 / 60, createInput({ attackPressed: true }), g);
   assert.deepEqual(
     labels,
-    ['JAB !', 'CROCHET !', 'UPPERCUT !'],
-    'En rue ouverte sans rapprocher la cible, Skunk doit enchaîner JAB ! -> CROCHET ! -> UPPERCUT !'
+    ['GAUCHE !', 'DROITE !', 'UPPERCUT !'],
+    'Dans le vide, 3 taps rapides doivent exécuter GAUCHE ! -> DROITE ! -> UPPERCUT !'
   );
-  assert.equal(g.projectiles.length, 0, 'Aucun projectile ne doit casser la chaîne JAB->CROCHET->UPPERCUT');
+  assert.equal(g.projectiles.length, 0, 'Aucun projectile pendant les 3 taps rapides dans le vide');
+
+  // Maintien dans le vide (sans ennemi proche) -> tire la vague d'énergie
+  skunk.attackCooldown = 0;
+  skunk.update(1 / 60, createInput({ attackHeld: true }), g);
+  assert.equal(g.projectiles.length, 1, 'Maintenir ATK dans le vide doit tirer la vague d’énergie');
+
+  // Test enchaînement naturel 1-2-3 en rue ouverte sur un Soldat 42 PV (encaisse 12+16=28 puis KO sur UPPERCUT 36!)
+  g.projectiles = [];
+  labels.length = 0;
+  const soldat = new Schnouki('soldat', skunk.x + skunk.w + 56, GROUND_Y - 32);
+  g.enemies = [soldat];
+  skunk.attackCooldown = 0;
+  skunk.skunkComboStep = 0;
+  skunk.skunkComboWindow = 0;
+  // Maintien continu devant un ennemi proche -> auto-enchaîne 1 -> 2 -> 3 !
+  for (let i = 0; i < 42; i++) {
+    skunk.update(1 / 60, createInput({ attackHeld: true }), g);
+    if (soldat.alive) soldat.update(1 / 60, g);
+    if (labels.length >= 3) break;
+  }
+  assert.deepEqual(
+    labels,
+    ['GAUCHE !', 'DROITE !', 'UPPERCUT !'],
+    'En rue ouverte sur un Soldat 42 PV, maintenir ATK doit enchaîner GAUCHE ! -> DROITE ! -> UPPERCUT !'
+  );
+  assert.equal(soldat.alive, false, 'Le Soldat 42 PV doit tomber pile sur l’UPPERCUT !');
+  assert.equal(g.projectiles.length, 0, 'Aucun projectile ne doit casser la chaîne 1-2-3');
   g.enemies = [heavy];
 
-  // Test reset après expiration de fenêtre (0.72 s)
+  // Test reset après expiration de fenêtre (0.85 s)
   g.projectiles = [];
   heavy.hp = heavy.maxHp;
   heavy.alive = true;
@@ -655,8 +677,8 @@ function createInput(overrides = {}) {
   skunk.attackCooldown = 0;
   skunk.update(1 / 60, createInput({ attackPressed: true }), g);
   assert.equal(skunk.skunkComboStep, 1);
-  skunk.update(0.76, createInput({}), g);
-  assert.equal(skunk.skunkComboStep, 0, 'Le combo doit se réinitialiser après 0.72 s d’inactivité');
+  skunk.update(0.9, createInput({}), g);
+  assert.equal(skunk.skunkComboStep, 0, 'Le combo doit se réinitialiser après 0.85 s d’inactivité');
 
   // Test reset au switch de chat
   heavy.hp = heavy.maxHp;
@@ -669,16 +691,17 @@ function createInput(overrides = {}) {
   assert.equal(skunk.skunkComboStep, 0, 'Le combo doit se réinitialiser au switch de chat');
   skunk.switchTo(0, g, true);
 
-  // Test reset quand Skunk subit des dégâts + multiplicateur Choucroute (×1.3 -> 18 dmg)
+  // Test reset quand Skunk subit un coup HORS animation de frappe + multiplicateur Choucroute (×1.3 -> 16 dmg)
   heavy.hp = heavy.maxHp;
   heavy.alive = true;
   heavy.x = skunk.x + skunk.w + 20;
   skunk.attackCooldown = 0;
   skunk.update(1 / 60, createInput({ attackPressed: true }), g);
   assert.equal(skunk.skunkComboStep, 1);
+  skunk.skunkComboAnimTimer = 0;
   skunk.invulnTimer = 0;
   skunk.takeDamage(10, -80, g);
-  assert.equal(skunk.skunkComboStep, 0, 'Le combo doit se réinitialiser quand Skunk prend un coup');
+  assert.equal(skunk.skunkComboStep, 0, 'Le combo doit se réinitialiser quand Skunk prend un coup entre 2 frappes');
   const hpBeforeBuff = heavy.hp;
   skunk.onGround = true;
   skunk.y = GROUND_Y - skunk.h;
@@ -686,7 +709,7 @@ function createInput(overrides = {}) {
   skunk.choucrouteBuffTimer = 4.0;
   skunk.attackCooldown = 0;
   skunk.update(1 / 60, createInput({ attackPressed: true }), g);
-  assert.equal(hpBeforeBuff - heavy.hp, 18, 'Le buff Choucroute ×1.3 doit porter JAB! de 14 à 18');
+  assert.equal(hpBeforeBuff - heavy.hp, 16, 'Le buff Choucroute ×1.3 doit porter GAUCHE ! de 12 à 16');
 }
 
 console.log('OK: tous les pouvoirs distinctifs de Skunk, Poppy et Coco sont validés !');

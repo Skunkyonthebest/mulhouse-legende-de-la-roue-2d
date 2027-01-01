@@ -18,46 +18,52 @@ const COCO_SALTO_DURATION = 0.38;
 const COCO_WALL_CLIMB_SPEED = 155;
 const COCO_WALL_MANTLE_VY = -195;
 const COCO_WALL_MANTLE_VX = 105;
-const SKUNK_COMBO_REACH = 78;
-const SKUNK_COMBO_CHAIN_REACH = 96;
-const SKUNK_COMBO_WINDOW = 0.72;
-const SKUNK_COMBO_BUFFER = 0.18;
+const SKUNK_COMBO_REACH = 92;
+const SKUNK_COMBO_CHAIN_REACH = 104;
+const SKUNK_COMBO_WINDOW = 0.85;
+const SKUNK_COMBO_BUFFER = 0.24;
 const SKUNK_COMBO_STEPS = [
   {
-    label: 'JAB !',
-    cooldown: 0.16,
-    animDuration: 0.18,
-    damage: 14,
-    knockX: 28,
+    label: 'GAUCHE !',
+    spriteKey: 'skunk_combo_1',
+    cooldown: 0.17,
+    animDuration: 0.22,
+    damage: 12,
+    knockX: 18,
     knockY: 0,
-    hitStop: 0.025,
-    stepVx: 65,
+    stunDuration: 0.55,
+    hitStop: 0.024,
+    stepVx: 48,
     energy: 8,
     color: '#fff59d',
     arcRadius: 24,
   },
   {
-    label: 'CROCHET !',
+    label: 'DROITE !',
+    spriteKey: 'skunk_combo_2',
     cooldown: 0.2,
-    animDuration: 0.22,
-    damage: 20,
-    knockX: 46,
-    knockY: -25,
-    hitStop: 0.04,
-    stepVx: 90,
+    animDuration: 0.25,
+    damage: 16,
+    knockX: 28,
+    knockY: 0,
+    stunDuration: 0.55,
+    hitStop: 0.038,
+    stepVx: 72,
     energy: 11,
     color: '#ffca28',
     arcRadius: 32,
   },
   {
     label: 'UPPERCUT !',
+    spriteKey: 'skunk_combo_3',
     cooldown: 0.34,
-    animDuration: 0.3,
-    damage: 34,
-    knockX: 195,
-    knockY: -295,
+    animDuration: 0.34,
+    damage: 36,
+    knockX: 185,
+    knockY: -310,
+    stunDuration: 0,
     hitStop: 0.068,
-    stepVx: 65,
+    stepVx: 55,
     energy: 16,
     color: '#ff7043',
     arcRadius: 38,
@@ -448,6 +454,11 @@ export class CatController {
           '#80deea'
         );
       }
+      return;
+    }
+    // Super-armure de mêlée pendant les coups du combo Streets of Rage de Skunk (zéro interruption au contact)
+    if (cfg.id === 'skunk' && this.skunkComboAnimTimer > 0) {
+      game?.particles?.spawnHitSparks?.(this.x + this.w / 2, this.y + this.h * 0.45, '#ffca28', 6);
       return;
     }
     if (this.invulnTimer > 0 || this.hyperBall) return;
@@ -961,32 +972,52 @@ export class CatController {
       this.runDustTimer = 0.05;
     }
 
-    // Buffer court pour enchaîner fluidement les 3 coups de Skunk façon Streets of Rage
+    // Buffer réactif pour enchaîner fluidement les 3 coups de Skunk façon Streets of Rage
     const canSkunkGroundCombo =
       cfg.id === 'skunk' && this.onGround && !this.crouching && !this.aimUp && !this.aimDown;
+    const attackTapped = input.wasAttackPressed();
     if (
       canSkunkGroundCombo &&
-      input.wasAttackPressed() &&
+      attackTapped &&
       this.attackCooldown > 0 &&
-      this.attackCooldown <= 0.16 &&
-      this.skunkComboWindow > 0
+      this.attackCooldown <= 0.24
     ) {
       this.skunkComboBufferTimer = SKUNK_COMBO_BUFFER;
     }
 
     // Attaque de base ou tir d'arme dorsale : interdit en position accroupie au sol
     // (les attaques aériennes / pogo vers le bas restent actives car crouching === false hors sol)
-    const wantsAttack =
-      input.wasAttackPressed() || input.isAttackHeld() || this.skunkComboBufferTimer > 0;
+    const attackBuffered = this.skunkComboBufferTimer > 0;
+    const attackHeld = input.isAttackHeld();
+    const wantsAttack = attackTapped || attackHeld || attackBuffered;
     if (!this.crouching && wantsAttack && this.attackCooldown <= 0) {
       this.skunkComboBufferTimer = 0;
       this.attackAimUp = this.aimUp;
-      if (canSkunkGroundCombo && this._hasSkunkCloseTarget(game)) {
+      const inComboChain = canSkunkGroundCombo && this.skunkComboWindow > 0 && this.skunkComboStep > 0;
+      const hasCloseTarget = canSkunkGroundCombo && this._hasSkunkCloseTarget(game);
+      const hasDistantTarget =
+        canSkunkGroundCombo && !hasCloseTarget && this._hasSkunkDistantTarget(game);
+
+      const continueCombo = inComboChain && (attackTapped || attackBuffered || hasCloseTarget);
+      const startCloseCombo = canSkunkGroundCombo && hasCloseTarget;
+      const startShadowCombo =
+        canSkunkGroundCombo &&
+        (attackTapped || attackBuffered) &&
+        !hasDistantTarget &&
+        !(this.weapon && this.weapon.ammo > 0);
+
+      if (continueCombo || startCloseCombo || startShadowCombo) {
         this._performSkunkComboAttack(game);
-      } else if (this.weapon && this.weapon.ammo > 0) {
-        this._fireWeapon(game);
       } else {
-        this._meleeAttack(game);
+        if (inComboChain) {
+          this.skunkComboStep = 0;
+          this.skunkComboWindow = 0;
+        }
+        if (this.weapon && this.weapon.ammo > 0) {
+          this._fireWeapon(game);
+        } else {
+          this._meleeAttack(game);
+        }
       }
     }
 
@@ -1208,16 +1239,44 @@ export class CatController {
     if (!game) return false;
     const box = this._getSkunkComboHitbox();
     for (const enemy of game.enemies || []) {
-      if (enemy.alive && !enemy.transformed && aabbOverlap(box, enemy)) return true;
+      if (enemy.alive && !enemy.transformed && !enemy.charmed && aabbOverlap(box, enemy)) return true;
     }
     for (const crate of game.destructibles || []) {
       if (crate.alive && aabbOverlap(box, crate)) return true;
     }
-    if (game.boss && game.boss.alive && aabbOverlap(box, game.boss.getHitbox())) {
+    if (game.boss && game.boss.alive && !game.boss.dying && aabbOverlap(box, game.boss.getHitbox())) {
       return true;
     }
     for (const h of game.hostages || []) {
       if (h.alive && aabbOverlap(box, h)) return true;
+    }
+    return false;
+  }
+
+  _hasSkunkDistantTarget(game) {
+    if (!game) return false;
+    const cx = this.x + this.w / 2;
+    const dir = this.facing >= 0 ? 1 : -1;
+    const isAheadVisible = (tx, tw = 24) => {
+      const targetCx = tx + tw / 2;
+      const dx = (targetCx - cx) * dir;
+      if (dx <= SKUNK_COMBO_REACH - 8 || dx > 440) return false;
+      return !game.camera || game.camera.isVisible(tx - 16, tw + 32);
+    };
+    for (const enemy of game.enemies || []) {
+      if (enemy.alive && !enemy.transformed && !enemy.charmed && isAheadVisible(enemy.x, enemy.w)) {
+        return true;
+      }
+    }
+    for (const crate of game.destructibles || []) {
+      if (crate.alive && isAheadVisible(crate.x, crate.w)) return true;
+    }
+    if (game.boss && game.boss.alive && !game.boss.dying) {
+      const hb = game.boss.getHitbox();
+      if (isAheadVisible(hb.x, hb.w)) return true;
+    }
+    for (const ep of game.enemyProjectiles || []) {
+      if (ep.alive && isAheadVisible(ep.x, ep.w || 10)) return true;
     }
     return false;
   }
@@ -1240,11 +1299,11 @@ export class CatController {
     this.vx = this.facing * spec.stepVx;
 
     if (step === 0) {
-      this.animator.triggerSquash(1.08, 0.94);
+      this.animator.triggerSquash(1.06, 0.95);
     } else if (step === 1) {
-      this.animator.triggerSquash(1.16, 0.88);
+      this.animator.triggerSquash(1.1, 0.92);
     } else {
-      this.animator.triggerSquash(0.86, 1.22);
+      this.animator.triggerSquash(0.9, 1.15);
     }
 
     // Sons arcade différenciés (montée incisive sur l'UPPERCUT)
@@ -1261,8 +1320,8 @@ export class CatController {
     const cx = this.x + this.w / 2;
     const cy = this.y + this.h * 0.46;
     const hitBox = this._getSkunkComboHitbox();
-    const arcX = cx + this.facing * (step === 0 ? 20 : step === 1 ? 26 : 22);
-    const arcY = step === 2 ? cy - 10 : cy + (step === 1 ? -2 : 0);
+    const arcX = cx + this.facing * (step === 0 ? 24 : step === 1 ? 28 : 20);
+    const arcY = step === 2 ? cy - 14 : cy + (step === 1 ? -2 : 0);
     const arcAngle = step === 2 ? -Math.PI / 2 : this.facing >= 0 ? 0 : Math.PI;
 
     game.particles?.spawnSlashArc?.(arcX, arcY, arcAngle, spec.color, spec.arcRadius);
@@ -1288,15 +1347,17 @@ export class CatController {
 
     let hitAny = false;
     let fxX = cx + this.facing * 32;
-    let fxY = this.y - 12;
+    let fxY = Math.max(26, this.y - 12);
 
     for (const enemy of game.enemies || []) {
-      if (!enemy.alive || enemy.transformed) continue;
+      if (!enemy.alive || enemy.transformed || enemy.charmed) continue;
       if (aabbOverlap(hitBox, enemy)) {
-        enemy.takeDamage(dmg, this.facing * spec.knockX * mult, spec.knockY, game);
+        enemy.takeDamage(dmg, this.facing * spec.knockX * mult, spec.knockY, game, {
+          stunDuration: spec.stunDuration || 0,
+        });
         this.addEnergy(spec.energy);
         fxX = enemy.x + enemy.w / 2;
-        fxY = enemy.y - 10;
+        fxY = Math.max(26, enemy.y - 10);
         game.particles?.spawnHitSparks?.(
           fxX,
           enemy.y + enemy.h * 0.45,
@@ -1843,103 +1904,85 @@ export class CatController {
         );
       const punch = Math.sin(p * Math.PI);
       const step = this.skunkComboActiveStep;
+      const spec = SKUNK_COMBO_STEPS[step] || SKUNK_COMBO_STEPS[0];
+      const hasCustomSprite = Boolean(assets?.get?.(spec.spriteKey));
+      const comboSpriteKey =
+        this.fatModeTimer > 0 ? cfg.sprites.fat : hasCustomSprite ? spec.spriteKey : null;
+
       let dx = 0;
       let dy = 0;
       let rot = 0;
-      let sx = 1;
-      let sy = 1;
       if (step === 0) {
-        // Coup 1 (JAB gauche) : coup sec en avant
-        dx = renderFacing * 6 * punch;
-        rot = renderFacing * 0.11 * punch;
-        sx = 1 + 0.1 * punch;
-        sy = 1 - 0.04 * punch;
+        // Coup 1 (GAUCHE !) : légère avancée nette du jab
+        dx = renderFacing * 5 * punch;
       } else if (step === 1) {
-        // Coup 2 (CROCHET droit) : large balancier du buste vers l'avant
-        dx = renderFacing * 10 * punch;
-        rot = renderFacing * 0.22 * punch;
-        sx = 1 + 0.15 * punch;
-        sy = 1 - 0.06 * punch;
+        // Coup 2 (DROITE !) : poussée plus appuyée du crochet
+        dx = renderFacing * 8 * punch;
+        rot = renderFacing * 0.05 * punch;
       } else {
-        // Coup 3 (UPPERCUT) : impulsion ascendante façon Streets of Rage
-        dx = renderFacing * 6 * punch;
-        dy = -12 * punch;
-        rot = -renderFacing * 0.2 * punch;
-        sx = 1 - 0.08 * punch;
-        sy = 1 + 0.22 * punch;
+        // Coup 3 (UPPERCUT !) : bond vertical vers le ciel façon Streets of Rage
+        dx = renderFacing * 4 * punch;
+        dy = -10 * punch;
       }
 
       ctx.save();
       ctx.translate(cx + dx, bottomY + dy);
-      ctx.rotate(rot);
-      ctx.scale(sx, sy);
+      if (rot) ctx.rotate(rot);
       ctx.translate(-cx, -bottomY);
       this.animator.renderSprite(ctx, assets, cx, bottomY, {
         facing: renderFacing,
-        overrideKey: this.fatModeTimer > 0 ? cfg.sprites.fat : null,
+        overrideKey: comboSpriteKey,
         alpha: isBlinkDim ? 0.45 : 1,
-        flashColor: step === 2 && punch > 0.45 ? 'rgba(255, 167, 38, 0.36)' : flashColor,
-        weapon: this.weapon,
+        flashColor: step === 2 && punch > 0.5 ? 'rgba(255, 193, 7, 0.28)' : flashColor,
+        weapon: null,
         aimX: this.aimX,
         aimY: this.aimY,
-        aimUp: effectiveAimUp,
+        aimUp: false,
         firing: true,
         giantScale,
       });
       ctx.restore();
 
-      // Effet visuel arcade distinct par coup (Jab gauche -> Crochet droit -> Uppercut ascendant)
+      // Effets arcade nets autour de la patte qui frappe (sans masquer les 3 nouveaux sprites)
       ctx.save();
-      ctx.globalAlpha = Math.max(0.25, punch);
+      ctx.globalAlpha = Math.max(0.25, punch * 0.9);
       const dir = renderFacing >= 0 ? 1 : -1;
       if (step === 0) {
-        // Jab gauche horizontal vif
-        const fx = Math.round(cx + dir * (16 + 10 * punch));
-        const fy = Math.round(bottomY - 17);
+        // Trait de vitesse horizontal devant la patte gauche
+        const fx = Math.round(cx + dir * (28 + 8 * punch));
+        const fy = Math.round(bottomY - 26);
         ctx.fillStyle = '#fff9c4';
-        ctx.fillRect(Math.min(cx + dir * 8, fx), fy - 2, Math.abs(fx - (cx + dir * 8)), 3);
+        ctx.fillRect(fx - (dir > 0 ? 8 : 0), fy, 8, 2);
         ctx.fillStyle = '#ffca28';
-        ctx.fillRect(fx - 3, fy - 4, 7, 7);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(fx - 1, fy - 2, 3, 3);
+        ctx.fillRect(fx - (dir > 0 ? 5 : -2), fy + 4, 6, 1);
       } else if (step === 1) {
-        // Crochet droit en large arc doré
-        const fx = Math.round(cx + dir * (20 + 13 * punch));
-        const fy = Math.round(bottomY - 14);
+        // Arc doré du crochet droit
         ctx.strokeStyle = '#ffca28';
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.arc(
-          cx + dir * 6,
-          bottomY - 15,
-          24,
-          dir > 0 ? -0.65 : Math.PI - 0.65,
-          dir > 0 ? 0.55 : Math.PI + 0.55
+          cx + dir * 10,
+          bottomY - 24,
+          26,
+          dir > 0 ? -0.55 : Math.PI - 0.55,
+          dir > 0 ? 0.45 : Math.PI + 0.45
         );
         ctx.stroke();
-        ctx.fillStyle = '#ff9800';
-        ctx.fillRect(fx - 4, fy - 4, 9, 8);
-        ctx.fillStyle = '#fff59d';
-        ctx.fillRect(fx - 2, fy - 2, 5, 4);
       } else {
-        // Uppercut ascendant enflammé
-        const fx = Math.round(cx + dir * (16 + 5 * punch));
-        const fy = Math.round(bottomY - 16 - 20 * punch);
+        // Sillage enflammé ascendant de l'UPPERCUT !
+        const ux = Math.round(cx + dir * 14);
+        const uyTop = Math.round(bottomY - 52 - 10 * punch);
         ctx.strokeStyle = '#ff7043';
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.moveTo(cx + dir * 12, bottomY - 6);
-        ctx.lineTo(fx, fy);
+        ctx.moveTo(ux, bottomY - 14);
+        ctx.lineTo(ux + dir * 4, uyTop);
         ctx.stroke();
         ctx.strokeStyle = '#fff59d';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.arc(fx, fy, 7 + 4 * punch, 0, Math.PI * 2);
+        ctx.arc(ux + dir * 4, uyTop, 6 + 3 * punch, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.fillStyle = '#ff7043';
-        ctx.fillRect(fx - 5, fy - 5, 10, 10);
-        ctx.fillStyle = '#fff9c4';
-        ctx.fillRect(fx - 2, fy - 2, 5, 5);
       }
       ctx.restore();
     } else if (isCocoSalto) {
