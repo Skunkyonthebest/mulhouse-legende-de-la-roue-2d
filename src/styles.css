@@ -404,8 +404,13 @@ body {
   top: 10.5%;
 }
 
-/* --- 1. MODALE DUEL KLAPPERSTEIN (Place de la Réunion) --- */
+/* --- 1. DUEL KLAPPERSTEIN PLEIN ÉCRAN (Place de la Réunion edge-to-edge) --- */
 #hd-klapperstein {
+  position: fixed;
+  inset: 0;
+  width: 100dvw;
+  height: 100dvh;
+  z-index: 28;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -417,11 +422,11 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: clamp(6px, 1vw, 14px);
-  padding: clamp(4px, 0.7vh, 7px) clamp(134px, 13vw, 158px) clamp(4px, 0.7vh, 7px) clamp(10px, 1.4vw, 16px);
-  background: rgba(9, 12, 26, 0.94);
-  border-bottom: 2px solid #ffca28;
-  min-height: 36px;
+  gap: clamp(8px, 1.2vw, 16px);
+  padding: max(6px, env(safe-area-inset-top)) clamp(134px, 13vw, 158px) 6px clamp(12px, 1.6vw, 22px);
+  background: linear-gradient(180deg, rgba(8, 10, 24, 0.9) 0%, rgba(8, 10, 24, 0.45) 100%);
+  border-bottom: 1px solid rgba(255, 202, 40, 0.45);
+  min-height: 40px;
 }
 
 .klap-title-group {
@@ -435,22 +440,23 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
   background: #9aa8b2;
   border: 1.5px solid #ffca28;
   color: #c62828;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 900;
   flex-shrink: 0;
 }
 
 .klap-title {
-  font-size: clamp(12px, 1.55vw, 17px);
+  font-size: clamp(13px, 1.65vw, 19px);
   font-weight: 800;
   color: #ffca28;
   letter-spacing: 0.03em;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -460,24 +466,25 @@ body {
   display: flex;
   align-items: center;
   gap: clamp(6px, 0.9vw, 12px);
-  background: rgba(20, 26, 48, 0.9);
-  border: 1px solid rgba(128, 222, 234, 0.45);
+  background: rgba(12, 16, 34, 0.86);
+  border: 1.5px solid rgba(128, 222, 234, 0.55);
   border-radius: 999px;
-  padding: 3px 12px;
-  font-size: clamp(11px, 1.3vw, 14px);
+  padding: 4px 14px;
+  font-size: clamp(12px, 1.35vw, 15px);
   font-weight: 800;
   flex-shrink: 0;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
 
 .klap-pips {
   display: inline-flex;
-  gap: 4px;
+  gap: 5px;
   align-items: center;
 }
 
 .klap-pip {
-  width: clamp(9px, 1.1vw, 13px);
-  height: clamp(9px, 1.1vw, 13px);
+  width: clamp(10px, 1.15vw, 14px);
+  height: clamp(10px, 1.15vw, 14px);
   border-radius: 3px;
   border: 1.5px solid #546e7a;
   background: #172036;
@@ -486,32 +493,32 @@ body {
 .klap-pip.cat-on {
   background: #69f0ae;
   border-color: #fff59d;
-  box-shadow: 0 0 6px rgba(105, 240, 174, 0.7);
+  box-shadow: 0 0 8px rgba(105, 240, 174, 0.8);
 }
 
 .klap-pip.enemy-on {
   background: #ff5252;
   border-color: #ffcdd2;
-  box-shadow: 0 0 6px rgba(255, 82, 82, 0.7);
+  box-shadow: 0 0 8px rgba(255, 82, 82, 0.8);
 }
 
 .klap-header-actions {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
 .hd-btn {
   pointer-events: auto;
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: 7px;
   border: 1.5px solid #80deea;
-  background: #1a2944;
+  background: rgba(20, 34, 60, 0.92);
   color: #ffffff;
   font-family: inherit;
   font-weight: 800;
-  font-size: clamp(10px, 1.2vw, 13px);
-  padding: clamp(4px, 0.6vh, 6px) clamp(8px, 1.1vw, 12px);
+  font-size: clamp(11px, 1.25vw, 14px);
+  padding: clamp(5px, 0.7vh, 7px) clamp(10px, 1.2vw, 14px);
   transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
 }
 
@@ -525,7 +532,7 @@ body {
 }
 
 .hd-btn-danger {
-  background: #6d1f2b;
+  background: rgba(114, 30, 44, 0.92);
   border-color: #ffab91;
 }
 
@@ -537,9 +544,9 @@ body {
 .hd-btn-primary {
   background: #00796b;
   border: 2px solid #ffca28;
-  font-size: clamp(13px, 1.55vw, 16px);
-  padding: clamp(7px, 1.1vh, 11px) clamp(18px, 2.4vw, 28px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  font-size: clamp(14px, 1.65vw, 18px);
+  padding: clamp(9px, 1.2vh, 13px) clamp(22px, 2.8vw, 34px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
 }
 
 .hd-btn-primary:hover {
@@ -562,7 +569,7 @@ body {
   background: #c2185b;
 }
 
-/* Zone transparente au-dessus du décor Place de la Réunion (laisse voir les 3 chats, Poe et le Schnouki) */
+/* Zone transparente plein écran au-dessus de la Place de la Réunion (ciel, Hôtel de Ville, 3 chats, Poe, Schnouki) */
 .klap-stage-overlay {
   position: relative;
   flex: 1 1 auto;
@@ -571,33 +578,34 @@ body {
 
 .klap-bubble {
   position: absolute;
-  background: rgba(10, 13, 28, 0.93);
+  background: rgba(10, 13, 28, 0.92);
   border: 2px solid #ffca28;
-  border-radius: 10px;
-  padding: clamp(6px, 1vh, 10px) clamp(10px, 1.4vw, 16px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
-  max-width: 72%;
+  border-radius: 12px;
+  padding: clamp(8px, 1.2vh, 14px) clamp(14px, 1.8vw, 22px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  max-width: 78%;
 }
 
 .klap-bubble-speaker {
-  font-size: clamp(10px, 1.15vw, 13px);
+  font-size: clamp(11px, 1.2vw, 14px);
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 
 .klap-bubble-text {
-  font-size: clamp(13px, 1.7vw, 18px);
+  font-size: clamp(15px, 2vw, 22px);
   font-weight: 700;
-  line-height: 1.32;
+  line-height: 1.34;
   color: #ffffff;
 }
 
 .klap-bubble-enemy {
   top: 4%;
-  right: 2.5%;
-  width: min(68%, 620px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(82%, 760px);
   border-color: #ff7043;
 }
 
@@ -611,60 +619,65 @@ body {
 
 .klap-bubble-poe-intro {
   top: 5%;
-  left: 7%;
-  width: min(76%, 680px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(84%, 780px);
   border-color: #ffca28;
 }
 
 .klap-bubble-poe-tip {
-  bottom: 4%;
-  left: 2%;
-  max-width: 46%;
+  bottom: 5%;
+  left: 2.5%;
+  max-width: 48%;
   border-color: #ffca28;
-  padding: clamp(5px, 0.8vh, 8px) clamp(9px, 1.2vw, 13px);
+  padding: clamp(7px, 1vh, 11px) clamp(12px, 1.5vw, 16px);
 }
 
 .klap-bubble-poe-tip .klap-bubble-text {
-  font-size: clamp(11px, 1.35vw, 15px);
+  font-size: clamp(13px, 1.55vw, 17px);
   color: #e8f5e9;
 }
 
 .klap-bubble-trio {
-  bottom: 34%;
-  left: 22%;
-  padding: 4px 11px;
+  bottom: 26%;
+  left: 20%;
+  padding: 5px 14px;
   border-radius: 999px;
   border: 2px solid #ffca28;
   background: rgba(12, 16, 34, 0.92);
   color: #fff59d;
-  font-size: clamp(11px, 1.35vw, 15px);
+  font-size: clamp(12px, 1.45vw, 16px);
   font-weight: 900;
   letter-spacing: 0.04em;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
 }
 
-/* Panneau inférieur RPG 16-bit (intro, grille 2x2 de choix, réaction, conclusion) */
+/* Zone d'action plein écran en bas (bord à bord, sans cadre fenêtre) */
 .klap-bottom-panel {
   pointer-events: auto;
-  height: 41%;
-  min-height: 150px;
-  margin: 0 clamp(6px, 1vw, 14px) clamp(6px, 1vh, 10px);
-  padding: clamp(8px, 1.2vh, 14px) clamp(10px, 1.5vw, 18px);
-  background: rgba(11, 14, 29, 0.96);
-  border: 2px solid #ffca28;
-  box-shadow: inset 0 0 0 2px #26a69a, 0 -4px 18px rgba(0, 0, 0, 0.55);
-  border-radius: 8px;
+  width: 100%;
+  min-height: 29%;
+  padding: clamp(10px, 1.4vh, 16px) clamp(14px, 2vw, 28px) max(12px, env(safe-area-inset-bottom));
+  background: linear-gradient(
+    180deg,
+    rgba(9, 11, 24, 0.08) 0%,
+    rgba(9, 11, 24, 0.88) 18%,
+    rgba(9, 11, 24, 0.96) 100%
+  );
+  border-top: 1.5px solid rgba(255, 202, 40, 0.45);
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: clamp(6px, 1vh, 10px);
+  gap: clamp(8px, 1.1vh, 12px);
 }
 
 .klap-choices-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: clamp(6px, 1vw, 10px);
-  height: 100%;
+  gap: clamp(8px, 1.2vw, 14px);
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
 }
 
 .klap-choice-btn {
@@ -672,24 +685,26 @@ body {
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: clamp(8px, 1vw, 12px);
+  gap: clamp(10px, 1.2vw, 14px);
   text-align: left;
-  padding: clamp(6px, 1vh, 10px) clamp(10px, 1.3vw, 14px);
-  background: #141d38;
-  border: 1.5px solid #3c537d;
-  border-radius: 8px;
-  color: #f1f5f9;
+  padding: clamp(9px, 1.3vh, 14px) clamp(12px, 1.6vw, 18px);
+  background: rgba(18, 27, 54, 0.92);
+  border: 1.5px solid #496699;
+  border-radius: 10px;
+  color: #f8fafc;
   font-family: inherit;
-  font-size: clamp(12px, 1.48vw, 16px);
+  font-size: clamp(14px, 1.68vw, 19px);
   font-weight: 600;
-  line-height: 1.28;
+  line-height: 1.32;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
   transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
 }
 
 .klap-choice-btn:hover {
-  background: #22355c;
+  background: rgba(34, 54, 96, 0.96);
   border-color: #ffca28;
   color: #fffde7;
+  transform: translateY(-1px);
 }
 
 .klap-choice-btn:active {
@@ -700,14 +715,14 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: clamp(22px, 2.4vw, 28px);
-  height: clamp(22px, 2.4vw, 28px);
-  border-radius: 6px;
+  width: clamp(26px, 2.6vw, 32px);
+  height: clamp(26px, 2.6vw, 32px);
+  border-radius: 7px;
   background: #1f3154;
   border: 1.5px solid #80deea;
   color: #80deea;
   font-weight: 900;
-  font-size: clamp(12px, 1.35vw, 15px);
+  font-size: clamp(13px, 1.45vw, 17px);
   flex-shrink: 0;
 }
 
@@ -723,54 +738,58 @@ body {
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: clamp(6px, 1vh, 10px);
+  gap: clamp(8px, 1.1vh, 12px);
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
 }
 
 .klap-headline {
-  font-size: clamp(14px, 1.85vw, 20px);
+  font-size: clamp(16px, 2.1vw, 24px);
   font-weight: 900;
   color: #ffca28;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
 }
 
 .klap-subline {
-  font-size: clamp(12px, 1.45vw, 15px);
-  color: #dbeafe;
-  line-height: 1.35;
+  font-size: clamp(13px, 1.55vw, 17px);
+  color: #e2e8f0;
+  line-height: 1.38;
 }
 
 .klap-reward-pill {
-  background: #122c20;
+  background: rgba(18, 44, 32, 0.94);
   border: 1.5px solid #69f0ae;
   border-radius: 999px;
-  padding: 4px 16px;
+  padding: 5px 18px;
   color: #b9f6ca;
-  font-size: clamp(11px, 1.35vw, 14px);
+  font-size: clamp(12px, 1.45vw, 16px);
   font-weight: 800;
 }
 
 .klap-reply-recap {
   width: 100%;
-  border-radius: 8px;
-  padding: clamp(7px, 1vh, 11px) clamp(12px, 1.5vw, 16px);
+  border-radius: 10px;
+  padding: clamp(9px, 1.2vh, 13px) clamp(14px, 1.8vw, 20px);
   border: 1.5px solid #69f0ae;
-  background: #0f291f;
+  background: rgba(15, 41, 31, 0.94);
   text-align: left;
 }
 
 .klap-reply-recap.wrong {
   border-color: #ff7043;
-  background: #2c151b;
+  background: rgba(44, 21, 27, 0.94);
 }
 
 .klap-reply-recap-label {
-  font-size: clamp(10px, 1.2vw, 13px);
+  font-size: clamp(11px, 1.25vw, 14px);
   font-weight: 800;
   text-transform: uppercase;
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 
 .klap-reply-recap-text {
-  font-size: clamp(13px, 1.55vw, 16px);
+  font-size: clamp(14px, 1.68vw, 19px);
   font-weight: 600;
   color: #f8fafc;
 }

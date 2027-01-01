@@ -1537,8 +1537,12 @@ class MulhouseGame {
       }
     }
     if (inKlappersteinModal) {
-      this._renderUiScaled((c) =>
-        this.klappersteinModal.render(c, this.assets, this.player.getActiveConfig())
+      this.klappersteinModal.render(
+        ctx,
+        this.assets,
+        this.player.getActiveConfig(),
+        this.viewW,
+        this.viewH
       );
     } else {
       if (this.klappersteinModal.isFadingOut()) {

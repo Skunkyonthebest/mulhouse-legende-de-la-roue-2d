@@ -730,31 +730,28 @@ export class KlappersteinModal {
   }
 
   _renderStageScene(ctx, assets, activeCatCfg) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(STAGE.x, STAGE.y, STAGE.w, STAGE.h);
-    ctx.clip();
-
-    // 1. Décor Place de la Réunion contemporain SANS HUMAINS (Hôtel de Ville, Klapperstein, terrasses vides, Poe sur le lampadaire)
+    // 1. Décor Place de la Réunion contemporain SANS HUMAINS en plein écran complet (0, 0, 480, 270)
     const bg = assets?.get?.('klapperstein_duel_bg');
     if (bg && bg.naturalWidth > 0) {
-      ctx.drawImage(bg, 0, -82, VIEW_W, VIEW_H);
+      ctx.drawImage(bg, 0, 0, VIEW_W, VIEW_H);
     } else {
-      const grad = ctx.createLinearGradient(0, STAGE.y, 0, STAGE.y + STAGE.h);
+      const grad = ctx.createLinearGradient(0, 0, 0, VIEW_H);
       grad.addColorStop(0, '#231942');
       grad.addColorStop(1, '#121629');
       ctx.fillStyle = grad;
-      ctx.fillRect(STAGE.x, STAGE.y, STAGE.w, STAGE.h);
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     }
 
-    // Léger dégradé crépusculaire en bas de scène pour ancrer les sprites sur les pavés
-    const floorGrad = ctx.createLinearGradient(0, STAGE.floorY - 24, 0, STAGE.y + STAGE.h);
-    floorGrad.addColorStop(0, 'rgba(10, 10, 22, 0)');
-    floorGrad.addColorStop(1, 'rgba(10, 10, 22, 0.62)');
-    ctx.fillStyle = floorGrad;
-    ctx.fillRect(0, STAGE.floorY - 24, VIEW_W, 38);
+    // Léger dégradé crépusculaire en bas de l'écran pour que les choix flottants restent ultra-lisibles
+    const bottomGrad = ctx.createLinearGradient(0, 178, 0, VIEW_H);
+    bottomGrad.addColorStop(0, 'rgba(9, 11, 24, 0)');
+    bottomGrad.addColorStop(0.35, 'rgba(9, 11, 24, 0.55)');
+    bottomGrad.addColorStop(1, 'rgba(9, 11, 24, 0.88)');
+    ctx.fillStyle = bottomGrad;
+    ctx.fillRect(0, 178, VIEW_W, VIEW_H - 178);
 
-    // 2. Le trio des 3 chats à gauche : les 2 compagnons derrière qui réagissent + le chat actif au premier plan !
+    // 2. Le trio des 3 chats sur les vrais pavés (dégagés du parasol à gauche et au-dessus des choix bas)
+    const floorY = 196;
     const activeId = activeCatCfg?.id || 'skunk';
     const companions = CATS_CONFIG.filter((c) => c.id !== activeId);
     const companionPose =
@@ -766,25 +763,25 @@ export class KlappersteinModal {
         : 'idle';
 
     if (companions[0]) {
-      this._drawCatOnStage(ctx, assets, companions[0], 116, STAGE.floorY - 5, 0.78, companionPose, 0.6);
+      this._drawCatOnStage(ctx, assets, companions[0], 134, floorY - 5, 0.84, companionPose, 0.6);
     }
     if (companions[1]) {
-      this._drawCatOnStage(ctx, assets, companions[1], 150, STAGE.floorY - 2, 0.82, companionPose, 1.4);
+      this._drawCatOnStage(ctx, assets, companions[1], 166, floorY - 2, 0.88, companionPose, 1.4);
     }
 
-    // Chat actif devant face au Schnouki Commère
+    // Chat actif au premier plan face au Schnouki Commère
     this._drawCatOnStage(
       ctx,
       assets,
       activeCatCfg || CATS_CONFIG[0],
-      194,
-      STAGE.floorY + 1,
-      0.96,
+      206,
+      floorY + 2,
+      1.04,
       this.catPoseType,
       0
     );
 
-    // 3. Schnouki Commère à droite + Klapperstein qui lui pèse sur le cou
+    // 3. Schnouki Commère à droite + Klapperstein qui pèse sur son cou
     const playerPts = this.duel.playerScore;
     const walkingOff = this.duel.phase === 'won' && !this.showIntro;
     const walkStep = walkingOff ? Math.round(Math.sin(this.elapsed * 10) * 1.5) : 0;
@@ -796,21 +793,21 @@ export class KlappersteinModal {
       this.weightImpactTimer > 0
         ? Math.round(Math.sin(Math.min(1, this.weightImpactTimer / 0.85) * Math.PI) * 5)
         : 0;
-    const neckSagY = playerPts * 2.5 + impactDropY + walkStep;
-    const schnoukiX = Math.floor(334 + this.schnoukiWalkOff + impactShakeX);
-    const schnoukiGroundY = STAGE.floorY + 1;
+    const neckSagY = playerPts * 2.6 + impactDropY + walkStep;
+    const schnoukiX = Math.floor(338 + this.schnoukiWalkOff + impactShakeX);
+    const schnoukiGroundY = floorY + 2;
 
-    if (schnoukiX < VIEW_W + 40) {
-      ctx.fillStyle = 'rgba(8, 6, 18, 0.54)';
+    if (schnoukiX < VIEW_W + 44) {
+      ctx.fillStyle = 'rgba(8, 6, 18, 0.56)';
       ctx.beginPath();
-      ctx.ellipse(schnoukiX, schnoukiGroundY + 1, 17, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(schnoukiX, schnoukiGroundY + 1, 18, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
       const enemyImg =
         assets?.get?.('schnouki_soldat') || assets?.get?.('schnouki_technicien');
       if (enemyImg && enemyImg.naturalWidth > 0) {
-        const ew = 42;
-        const eh = Math.max(30, Math.round(44 - playerPts * 1.8));
+        const ew = 46;
+        const eh = Math.max(33, Math.round(48 - playerPts * 2));
         ctx.save();
         ctx.translate(schnoukiX, Math.floor(schnoukiGroundY + Math.round(neckSagY * 0.4)));
         ctx.scale(walkingOff ? 1 : -1, 1);
@@ -820,50 +817,56 @@ export class KlappersteinModal {
 
       // Klapperstein qui tombe et tire sur le cou du Schnouki Commère dès le 1er point
       if (playerPts > 0) {
-        const stoneScale = 0.85 + playerPts * 0.18;
+        const stoneScale = 0.92 + playerPts * 0.2;
         const stoneDropAnim =
           this.weightImpactTimer > 0.55
-            ? -Math.round(((this.weightImpactTimer - 0.55) / 0.3) * 24)
+            ? -Math.round(((this.weightImpactTimer - 0.55) / 0.3) * 26)
             : 0;
-        const stoneX = schnoukiX + (walkingOff ? 4 : -4);
-        const stoneY = Math.floor(schnoukiGroundY - 19 + neckSagY + stoneDropAnim);
+        const stoneX = schnoukiX + (walkingOff ? 5 : -5);
+        const stoneY = Math.floor(schnoukiGroundY - 21 + neckSagY + stoneDropAnim);
 
         this._drawKlappersteinStone(ctx, stoneX, stoneY, stoneScale, true);
 
         if (this.weightImpactTimer > 0.15) {
           ctx.fillStyle = '#ffab40';
-          ctx.fillRect(stoneX - 10, stoneY - 2, 2, 7);
-          ctx.fillRect(stoneX + 9, stoneY - 2, 2, 7);
+          ctx.fillRect(stoneX - 11, stoneY - 2, 2, 8);
+          ctx.fillRect(stoneX + 10, stoneY - 2, 2, 8);
         }
 
         if (playerPts >= 2) {
-          const dropY = Math.floor((this.elapsed * 22) % 10);
+          const dropY = Math.floor((this.elapsed * 22) % 11);
           ctx.fillStyle = '#80deea';
-          ctx.fillRect(schnoukiX + 12, schnoukiGroundY - 38 + dropY, 2, 3);
-          ctx.fillRect(schnoukiX - 14, schnoukiGroundY - 34 + ((dropY + 5) % 10), 2, 3);
+          ctx.fillRect(schnoukiX + 13, schnoukiGroundY - 42 + dropY, 2, 3);
+          ctx.fillRect(schnoukiX - 15, schnoukiGroundY - 38 + ((dropY + 5) % 11), 2, 3);
         }
       }
     }
-
-    ctx.restore();
   }
 
-  render(ctx, assets = null, activeCatCfg = null) {
+  render(ctx, assets = null, activeCatCfg = null, targetW = VIEW_W, targetH = VIEW_H) {
     if (!this.active) return;
     if (activeCatCfg) this.lastActiveCatCfg = activeCatCfg;
+
+    const vw = targetW || VIEW_W;
+    const vh = targetH || VIEW_H;
+    // Remplissage plein écran (cover) sans bandes noires quel que soit le ratio écran (16:9, 20:9, portrait)
+    const scale = Math.max(vw / VIEW_W, vh / VIEW_H);
+    const ox = Math.floor((vw - VIEW_W * scale) / 2);
+    const oy = Math.floor((vh - VIEW_H * scale) / 2);
 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
 
-    // Fond crépusculaire doux qui s'installe en fondu
     ctx.fillStyle = `rgba(9, 11, 24, ${(this.fadeAlpha * 0.98).toFixed(3)})`;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillRect(0, 0, vw, vh);
 
     ctx.globalAlpha = Math.max(0.05, this.fadeAlpha);
+    ctx.translate(ox, oy);
+    if (scale !== 1) ctx.scale(scale, scale);
     this._renderStageScene(ctx, assets, activeCatCfg);
     ctx.restore();
 
-    // Synchronise l'overlay texte HD (en-tête, bulles, 4 répliques, conclusion) + FLASH INFO
+    // Synchronise l'overlay texte HD plein écran + FLASH INFO
     this._syncModalDom(activeCatCfg);
     this._syncFlashDom(this.showIntro ? 'bottom' : 'top');
   }

@@ -317,6 +317,12 @@
 - **Textes HD vectoriels légers (`index.html`, `src/styles.css`, `src/ui/klappersteinModal.js`, `src/ui/poePatrimoineModal.js`, `src/ui/carnet.js`)** : overlay HTML/CSS sans framework (`#hd-ui-overlay`) rendant en texte HD ultra-lisible le Duel Klapperstein (grille 2×2 de choix + bulles + `FLASH INFO`), la fenêtre RPG de Poe (portraits pixel art conservés sur Canvas) et le Carnet de Mulhouse (9 fiches), tout en gardant le jeu et ses décors 100 % Canvas `480×270` pixel-perfect.
 - **Validation** : `npm test` (**12/12**), `npm run build` (`1,72 s`) et validation navigateur live complète sur `?debug=modal-hdv`, `KeyP` (Carnet HD), `?debug=hdv` (transition douce post-arène) et le duel sans humains avec les 3 chats (**0 erreur JS** ; `physics.js`, `catController.js` et `animator.js` intacts).
 
+## Jalon 2.63 — Duel Klapperstein en plein écran immersif (edge-to-edge, zéro cadre fenêtre) (2027-01-01)
+- **Scène 100 % plein écran (`src/ui/klappersteinModal.js`, `src/main.js`)** : suppression du découpage en fenêtre/letterbox `_renderUiScaled` au profit d'un rendu `cover` plein cadre (`viewW × viewH`) affichant l'intégralité du décor Place de la Réunion (toiture de l'Hôtel de Ville, ciel crépusculaire, Klapperstein, Poe, terrasses vides et pavés) avec les **3 chats** et le *Schnouki Commère* agrandis et bien dégagés sur le parvis (`floorY = 196`).
+- **Interface plein écran haute lisibilité (`src/styles.css`)** : passage de `#hd-klapperstein` en `fixed inset: 0` (`100dvw × 100dvh`) avec bandeau haut translucide léger, grande bulle centrée dans le ciel crépusculaire (`clamp(15px, 2vw, 22px)`) et zone de choix 2×2 bord à bord sans bordure de fenêtre (`clamp(14px, 1.68vw, 19px)`).
+- **Validation** : `npm test` (**12/12**), `npm run build` OK et validation navigateur live sur `?debug=klapperstein&reset=1` (**0 erreur JS**, 100 % edge-to-edge, boutons `Recommencer`/`Quitter` dégagés).
+
+
 
 
 
