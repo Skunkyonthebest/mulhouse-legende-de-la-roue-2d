@@ -78,5 +78,15 @@
     "poeLine": "Croa ! À 678 m sous le couvent, la source est liée aux soins des yeux, et 22 tenons du Mur païen datent de 675-681 !",
     "schnoukiNote": "Rapport Ciboulo #08 : « 300 000 blocs assemblés sans mortier sur plus de 10 km ! Nos capteurs débattent encore de sa fonction. »",
     "history": "Sur le plateau du Hohenbourg (764 m), Odile fonda le couvent vers 680-690 ; les tombes mérovingiennes dans le roc restent le seul vestige visible de son époque, près des chapelles des Larmes et des Anges (XIIe s.), des bâtiments rebâtis dès 1687, de la statue de 1924 et du cadran solaire installé en 1935. À 678 m, la source est liée au soin des yeux. (Repères géographiques : © contributeurs OpenStreetMap, ODbL.)"
+  },
+  {
+    "id": "klapperstein",
+    "mission": 1,
+    "narrator": "poe",
+    "title": "Le Klapperstein",
+    "subtitle": "La Pierre des Bavards — Hôtel de Ville",
+    "poeLine": "Croa ! Douze kilos de grès qui tirent la langue : gare aux mauvaises langues à Mulhouse !",
+    "schnoukiNote": "Rapport Commère #09 : « Caillou médiéval de 12 kg équipé d'un système dissuasif anti-ragots. Nos agents refusent d'approcher le crochet. »",
+    "history": "Suspendue à la façade de l'Hôtel de Ville de Mulhouse, la copie du Klapperstein (« pierre des bavards ») rappelle une sanction civique des XVIe–XVIIIe siècles : les calomniateurs condamnés devaient traverser la ville à dos d'âne avec cette lourde pierre sculptée autour du cou (l'original est conservé au Musée Historique)."
   }
 ]

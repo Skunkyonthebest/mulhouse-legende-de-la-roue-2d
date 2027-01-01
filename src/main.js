@@ -7,7 +7,13 @@ import { ArcadeAudio } from './core/audio.js';
 import { GameLoop } from './core/loop.js';
 import { CatController } from './player/catController.js';
 import { triggerCatSuper } from './player/supers.js';
-import { createLevel1Reunion, FinaleAct1AController } from './levels/level1-reunion.js';
+import {
+  createLevel1Reunion,
+  FinaleAct1AController,
+  isPlayerInKlappersteinZone,
+  isPointInKlappersteinWorldTrigger,
+  renderKlappersteinParvisMarker,
+} from './levels/level1-reunion.js';
 import {
   renderParallaxBackground,
   renderPlayableStreet,
@@ -25,6 +31,7 @@ import { FlashInfoTicker } from './ui/flashInfo.js';
 import { MenuUI } from './ui/menus.js';
 import { CarnetUI } from './ui/carnet.js';
 import { PoePatrimoineModal, POE_PATRIMOINE_MODAL } from './ui/poePatrimoineModal.js';
+import { KlappersteinModal, KLAPPERSTEIN_MODAL } from './ui/klappersteinModal.js';
 import { SuperCutInBanner } from './ui/superCutIn.js';
 import { TouchControlsUI } from './ui/touchControls.js';
 import { ArchePreviewStage, ARCH_STAGE_MODE } from './levels/legends/sainte-odile/archePreviewStage.js';
@@ -54,6 +61,7 @@ class MulhouseGame {
     this.menu = new MenuUI();
     this.carnet = new CarnetUI();
     this.poeModal = new PoePatrimoineModal();
+    this.klappersteinModal = new KlappersteinModal();
     this.superCutIn = new SuperCutInBanner();
     this.archePreview = new ArchePreviewStage();
     this.sourcePreview = new SourcePreviewStage();
@@ -62,7 +70,7 @@ class MulhouseGame {
     this.preModalMode = 'playing';
     this.touchUI = new TouchControlsUI(this.input, this.audio);
 
-    this.mode = 'loading'; // 'loading' | 'select' | 'playing' | 'victory' | 'POE_PATRIMOINE_MODAL' | 'SAINTE_ODILE_*'
+    this.mode = 'loading'; // 'loading' | 'select' | 'playing' | 'victory' | 'POE_PATRIMOINE_MODAL' | 'KLAPPERSTEIN_MODAL' | 'SAINTE_ODILE_*'
     this.score = 0;
 
     this.level = createLevel1Reunion();
@@ -112,6 +120,7 @@ class MulhouseGame {
     window.__debugPoe = (action = 'cycle') => this._debugPoeAction(action);
     window.__debugPoeModal = (monumentId = 'hotel_de_ville') =>
       this._enterPoeModalDebug(monumentId);
+    window.__debugKlapperstein = (act = null) => this._enterKlappersteinDebug(act);
     window.__debugSetBobFire = (lv) => {
       if (this.bob) this.bob.fireLevel = Math.max(1, Math.min(3, Number(lv) || 1));
       return this.bob ? this.bob.fireLevel : 0;
@@ -279,17 +288,26 @@ class MulhouseGame {
   }
 
   _bindCanvasPointer() {
-    this.canvas.addEventListener('pointerdown', (e) => {
-      this.audio.unlock();
-      this.audio.startBgm();
+    const toCoords = (e) => {
       const rect = this.canvas.getBoundingClientRect();
       const cx = ((e.clientX - rect.left) / rect.width) * this.viewW;
       const cy = ((e.clientY - rect.top) / rect.height) * this.viewH;
-
-      // Conversion vers l'espace 480x270 pour Carnet / Menus
       const ui = this.getUiTransform();
       const ux = (cx - ui.offsetX) / ui.scale;
       const uy = (cy - ui.offsetY) / ui.scale;
+      return { cx, cy, ux, uy };
+    };
+
+    this.canvas.addEventListener('pointerdown', (e) => {
+      this.audio.unlock();
+      this.audio.startBgm();
+      const { cx, cy, ux, uy } = toCoords(e);
+
+      // Modale isolée Klapperstein (« La Pierre des Bavards »)
+      if (this.mode === KLAPPERSTEIN_MODAL && this.klappersteinModal.isOpen()) {
+        this.klappersteinModal.handlePointerDown(ux, uy, this.audio);
+        return;
+      }
 
       // Si la fenêtre RPG 16-bit patrimoniale de Poe est ouverte (pause complète), elle gère le clic
       if (this.mode === POE_PATRIMOINE_MODAL && this.poeModal.isOpen()) {
@@ -358,6 +376,31 @@ class MulhouseGame {
             return;
           }
         }
+
+        // Clic/tap sur le Klapperstein devant l'Hôtel de Ville (Place de la Réunion, TAB-10)
+        if (!this.activeArena && !(this.bob && this.bob.mounted)) {
+          const zoom = this.camera.zoom || 1;
+          const worldX = cx / zoom + this.camera.x;
+          const worldY = cy / zoom + this.camera.y;
+          if (isPointInKlappersteinWorldTrigger(worldX, worldY)) {
+            this.openKlappersteinModal();
+            return;
+          }
+        }
+      }
+    });
+
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (this.mode === KLAPPERSTEIN_MODAL && this.klappersteinModal.isOpen()) {
+        const { ux, uy } = toCoords(e);
+        this.klappersteinModal.handlePointerMove(ux, uy);
+      }
+    });
+
+    this.canvas.addEventListener('pointerup', (e) => {
+      if (this.mode === KLAPPERSTEIN_MODAL && this.klappersteinModal.isOpen()) {
+        const { ux, uy } = toCoords(e);
+        this.klappersteinModal.handlePointerUp(ux, uy, this.audio);
       }
     });
   }
@@ -523,6 +566,79 @@ class MulhouseGame {
     return this.poeModal.getSnapshot();
   }
 
+  openKlappersteinModal({ act = null, debug = false } = {}) {
+    if (this.mode === KLAPPERSTEIN_MODAL && this.klappersteinModal.isOpen()) {
+      if (act === 1 || act === 2 || act === 3) {
+        this.klappersteinModal.jumpToAct(act);
+      }
+      return true;
+    }
+
+    const prevMode =
+      this.mode === KLAPPERSTEIN_MODAL || this.mode === POE_PATRIMOINE_MODAL
+        ? this.preModalMode || 'playing'
+        : this.mode;
+
+    this.preModalMode = prevMode;
+    this.mode = KLAPPERSTEIN_MODAL;
+    this.carnet.open = false;
+    this.input.clearTouch();
+
+    this.klappersteinModal.open({
+      act,
+      debug,
+      flashInfo: this.flashInfo,
+      audio: this.audio,
+      onClose: () => {
+        this.mode = this.preModalMode || 'playing';
+      },
+      onComplete: ({ reward, applyBonus, flashInfoOnWin }) => {
+        if (reward?.patrimoineId) {
+          this.carnet.unlock(reward.patrimoineId);
+        }
+        if (flashInfoOnWin) {
+          this.flashInfo.setUrgentMessage(flashInfoOnWin);
+        }
+        if (applyBonus && reward) {
+          const heal = Number(reward.healAmount) || 0;
+          const superBonus = Number(reward.superGaugeBonus) || 0;
+          if (heal > 0) {
+            this.player.hp = Math.min(this.player.maxHp, this.player.hp + heal);
+          }
+          if (superBonus > 0) {
+            this.player.staticEnergy = Math.min(
+              100,
+              (this.player.staticEnergy || 0) + superBonus
+            );
+          }
+          this.particles.spawnFloatingText(
+            this.player.x + this.player.w / 2,
+            this.player.y - 10,
+            `+${heal} PV • +${superBonus}% STATIQUE !`,
+            '#69f0ae'
+          );
+        }
+      },
+    });
+    return true;
+  }
+
+  _enterKlappersteinDebug(act = null) {
+    if (this.mode !== 'playing' && this.mode !== KLAPPERSTEIN_MODAL) {
+      this.startMission(this.player.activeIndex || 0, false);
+    }
+    this.fleeingCrowd.clear();
+    this.poeModal.close(false);
+    this.mode = 'playing';
+    this.finale.warpToStage('hdv', this);
+    this.enemies = [];
+    this.activeArena = null;
+    this.player.x = 4496;
+    this.player.y = this.level.groundY - this.player.h;
+    this.openKlappersteinModal({ act, debug: true });
+    return this.klappersteinModal.getSnapshot();
+  }
+
   async init() {
     this.render();
     await this.assets.loadAll();
@@ -530,10 +646,27 @@ class MulhouseGame {
     this.syncCanvasViewport();
     this.loop.start();
 
-    // Raccourcis debug URL : ?debug=poe | hdv | temple | bob | boss | dropoff | grandrue | meio | lore | modal-hdv | modal-cathedrale | modal-bibliotheque
+    // Raccourcis debug URL : ?debug=poe | hdv | temple | bob | boss | dropoff | grandrue | meio | lore | modal-hdv | modal-cathedrale | modal-bibliotheque | klapperstein(-1|-2|-3)
     const params = new URLSearchParams(window.location.search);
     const dbg = params.get('debug');
     if (
+      dbg === 'klapperstein' ||
+      dbg === 'klapperstein-1' ||
+      dbg === 'klapperstein-2' ||
+      dbg === 'klapperstein-3'
+    ) {
+      const actParam =
+        dbg === 'klapperstein-1'
+          ? 1
+          : dbg === 'klapperstein-2'
+          ? 2
+          : dbg === 'klapperstein-3'
+          ? 3
+          : null;
+      this.startMission(0, false);
+      this.fleeingCrowd.clear();
+      this._enterKlappersteinDebug(actParam);
+    } else if (
       dbg === 'modal-hdv' ||
       dbg === 'modal-cathedrale' ||
       dbg === 'modal-bibliotheque'
@@ -813,6 +946,12 @@ class MulhouseGame {
 
   _handleDebugWarpShortcuts() {
     const jp = this.input.justPressed;
+    const shiftHeld =
+      this.input.keys.has('ShiftLeft') || this.input.keys.has('ShiftRight');
+    if (jp.has('F6') || (shiftHeld && jp.has('KeyK'))) {
+      this._enterKlappersteinDebug(null);
+      return true;
+    }
     if (jp.has('KeyJ') || jp.has('F4')) {
       if (this.mode !== 'playing') {
         this.startMission(this.player.activeIndex || 0, false);
@@ -862,7 +1001,7 @@ class MulhouseGame {
       if (btn) btn.textContent = muted ? '🔇' : '🔊';
     }
 
-    // Raccourcis debug directs (7/F7: Hôtel de Ville, 8/F8: Fontaine/Manège, 9/F9: Envol Bob)
+    // Raccourcis debug directs (7/F7: Hôtel de Ville, 8/F8: Fontaine/Manège, 9/F9: Envol Bob, F6/Shift+K: Klapperstein)
     if (this.mode === 'select' || this.mode === 'playing') {
       if (this._handleDebugWarpShortcuts()) {
         this.input.endFrame();
@@ -885,6 +1024,18 @@ class MulhouseGame {
       this.input.endFrame();
       return;
     }
+
+    // Pause complète pendant la modale isolée du mini-jeu Klapperstein (Option A)
+    if (this.mode === KLAPPERSTEIN_MODAL && this.klappersteinModal.isOpen()) {
+      this.klappersteinModal.update(dt, this.input, this.audio);
+      this.touchUI.updateVisualState('paused', this.player);
+      if (this.input.consumeCatSwitch) this.input.consumeCatSwitch();
+      this.input.endFrame();
+      return;
+    }
+
+    // Bandeau FLASH INFO éphémère du Klapperstein (continue de s'effacer en douceur après fermeture)
+    this.klappersteinModal.updateFlashBanner(dt);
 
     // Pause complète pendant la fenêtre RPG 16-bit patrimoniale de Poe (décor visible derrière)
     if (this.mode === POE_PATRIMOINE_MODAL && this.poeModal.isOpen()) {
@@ -931,6 +1082,20 @@ class MulhouseGame {
     // Toggle Carnet de Mulhouse (met le jeu en pause)
     if (this.input.wasCarnetPressed()) {
       this.carnet.toggle();
+      this.input.endFrame();
+      return;
+    }
+
+    // Déclencheur clavier sur le parvis de l'Hôtel de Ville (Entrée ou F devant le Klapperstein)
+    if (
+      !this.carnet.open &&
+      !this.activeArena &&
+      !(this.bob && this.bob.mounted) &&
+      !this.fleeingCrowd.isIntroBlocking() &&
+      isPlayerInKlappersteinZone(this.player) &&
+      (this.input.justPressed.has('Enter') || this.input.justPressed.has('KeyF'))
+    ) {
+      this.openKlappersteinModal();
       this.input.endFrame();
       return;
     }
@@ -1211,13 +1376,24 @@ class MulhouseGame {
     for (const ep of this.enemyProjectiles) ep.render(ctx);
 
     const inPoeModal = this.mode === POE_PATRIMOINE_MODAL && this.poeModal.isOpen();
+    const inKlappersteinModal =
+      this.mode === KLAPPERSTEIN_MODAL && this.klappersteinModal.isOpen();
+    const inAnyModal = inPoeModal || inKlappersteinModal;
     const isPoeDebug = this.finale?.phase === 'poe_debug';
+
+    if (!inAnyModal && !isVertical && !(this.bob && this.bob.mounted)) {
+      renderKlappersteinParvisMarker(ctx, this.camera, this.player, {
+        completed: this.klappersteinModal.isCompleted(),
+        arenaBusy: Boolean(this.activeArena),
+        animTime: this.finale?.animTime || 0,
+      });
+    }
 
     this.particles.render(ctx);
     if (this.finale?.renderWorldOverlay) {
       this.finale.renderWorldOverlay(ctx, this);
     }
-    if (!inPoeModal && isPoeDebug) {
+    if (!inAnyModal && isPoeDebug) {
       this.poe.renderWorld(ctx, this.assets, this.camera);
     }
 
@@ -1234,31 +1410,31 @@ class MulhouseGame {
     const inChapterTransition = Boolean(this.finale?.meio?.isChapterTransition?.());
 
     // 3a. Vignette lumineuse dynamique sur les 4 bords pendant l'Overdrive Super (30 s)
-    if (!inChapterTransition && !inPoeModal && !(this.bob && this.bob.mounted)) {
+    if (!inChapterTransition && !inAnyModal && !(this.bob && this.bob.mounted)) {
       const activeOverdrive = this.stormZones.find((z) => z.alive && z.type === 'super_overdrive');
       if (activeOverdrive?.renderScreenVignette) {
         activeOverdrive.renderScreenVignette(ctx, this.viewW, this.viewH);
       }
     }
 
-    // 3b. Overlays de la séquence de fin Acte 1A (masqués quand la modale RPG Poe est ouverte)
-    if (this.finale && !inPoeModal) {
+    // 3b. Overlays de la séquence de fin Acte 1A (masqués quand une modale est ouverte)
+    if (this.finale && !inAnyModal) {
       this.finale.renderOverlay(ctx, this);
     }
-    if (!inPoeModal) {
+    if (!inAnyModal) {
       this.fleeingCrowd.renderIntroBanner(ctx, this.viewW);
     }
 
-    // 4. HUD Arcade (masqué sur transition chapitre et pendant POE_PATRIMOINE_MODAL)
-    if (!inChapterTransition && !inPoeModal) {
+    // 4. HUD Arcade (masqué sur transition chapitre et pendant les modales)
+    if (!inChapterTransition && !inAnyModal) {
       this.hud.render(ctx, this);
       if (isPoeDebug) {
         this.poe.renderHud(ctx, this.assets, this.viewW, this.viewH);
       }
     }
 
-    // 4a. Cut-in géant BD/Arcade au déclenchement d'un Super (BAWAWWW ! / DASH ! / ZOOMIE !)
-    if (this.superCutIn.isActive() && !inPoeModal && !this.carnet.open) {
+    // 4a. Cut-in géant BD/Arcade au déclenchement d'un Super (BAWAWWW ! / PATOUNE ! / ZOOMIE !)
+    if (this.superCutIn.isActive() && !inAnyModal && !this.carnet.open) {
       this.superCutIn.syncDuringFreeze();
       this._renderUiScaled((c) => this.superCutIn.render(c, this.assets));
     }
@@ -1270,6 +1446,15 @@ class MulhouseGame {
       );
     } else if (this.poeModal.isFadingOut()) {
       this._renderUiScaled((c) => this.poeModal.renderClosingFade(c, this.assets));
+    }
+
+    // 4c. Modale isolée Klapperstein (« La Pierre des Bavards ») + bandeau FLASH INFO éphémère
+    if (inKlappersteinModal) {
+      this._renderUiScaled((c) =>
+        this.klappersteinModal.render(c, this.assets, this.player.getActiveConfig())
+      );
+    } else if (this.klappersteinModal.flashBannerTimer > 0) {
+      this._renderUiScaled((c) => this.klappersteinModal.renderFlashBanner(c));
     }
 
     // 5. Carnet de Mulhouse (si ouvert)

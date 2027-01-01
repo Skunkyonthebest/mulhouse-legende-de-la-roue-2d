@@ -121,7 +121,7 @@ export class CarnetUI {
     const listW = 152;
     const availH = 200;
     const rowStep = Math.min(32, Math.floor(availH / Math.max(1, this.entries.length)));
-    const rowH = Math.max(22, rowStep - 3);
+    const rowH = Math.max(19, rowStep - 2);
     for (let i = 0; i < this.entries.length; i++) {
       const entry = this.entries[i];
       const unlocked = this.unlocked.has(entry.id);
