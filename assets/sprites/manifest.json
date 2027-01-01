@@ -932,10 +932,22 @@
     "anchorX": 24,
     "anchorY": 44,
     "states": {
-      "perch": { "row": 0, "frames": 3 },
-      "flap": { "row": 1, "frames": 4 },
-      "croak": { "row": 2, "frames": 3 },
-      "alert": { "row": 3, "frames": 2 }
+      "perch": {
+        "row": 0,
+        "frames": 3
+      },
+      "flap": {
+        "row": 1,
+        "frames": 4
+      },
+      "croak": {
+        "row": 2,
+        "frames": 3
+      },
+      "alert": {
+        "row": 3,
+        "frames": 2
+      }
     }
   },
   "poe_portrait": {
@@ -960,11 +972,50 @@
     "anchorX": 36,
     "anchorY": 68,
     "states": {
-      "walk": { "row": 0, "frames": 6 },
-      "grab_book": { "row": 1, "frames": 6 },
-      "cast_spell": { "row": 2, "frames": 8 },
-      "idle": { "row": 3, "frames": 4 },
-      "hurt": { "row": 4, "frames": 3 }
+      "walk": {
+        "row": 0,
+        "frames": 6
+      },
+      "grab_book": {
+        "row": 1,
+        "frames": 6
+      },
+      "cast_spell": {
+        "row": 2,
+        "frames": 8
+      },
+      "idle": {
+        "row": 3,
+        "frames": 4
+      },
+      "hurt": {
+        "row": 4,
+        "frames": 3
+      }
     }
+  },
+  "skunk_combo_1": {
+    "src": "assets/sprites/cats/skunk_combo_1.png",
+    "w": 64,
+    "h": 48,
+    "anchor": "bottom-center",
+    "anchorX": 28,
+    "anchorY": 48
+  },
+  "skunk_combo_2": {
+    "src": "assets/sprites/cats/skunk_combo_2.png",
+    "w": 68,
+    "h": 48,
+    "anchor": "bottom-center",
+    "anchorX": 30,
+    "anchorY": 48
+  },
+  "skunk_combo_3": {
+    "src": "assets/sprites/cats/skunk_combo_3.png",
+    "w": 45,
+    "h": 58,
+    "anchor": "bottom-center",
+    "anchorX": 22,
+    "anchorY": 58
   }
 }
