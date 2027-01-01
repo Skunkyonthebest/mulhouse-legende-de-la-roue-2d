@@ -1,25 +1,24 @@
-// Modale isolée « La Pierre des Bavards » (Klapperstein) — Option A
-// Résolution logique 480x270 pixel-perfect, 100 % français, aucun chrono d'échec.
-// Unique source de vérité : src/data/klapperstein.json (+ moteur pur src/systems/klappersteinGrid.js).
+// Modale isolée « La Pierre des Bavards — Duel de Mauvaises Langues » (Option A)
+// Résolution logique 480x270 pixel-perfect, ambiance crépusculaire contemporaine Place de la Réunion,
+// 100 % français, aucun chrono d'échec, souris + tactile + clavier.
+// Unique source de vérité : src/data/klapperstein.json (+ moteur pur src/systems/klappersteinDuel.js).
 
 import { VIEW_W, VIEW_H } from '../core/camera2d.js';
 import klappersteinData from '../data/klapperstein.json' with { type: 'json' };
-import {
-  KlappersteinGridEngine,
-  GRID_REJECT_REASONS,
-} from '../systems/klappersteinGrid.js';
+import { KlappersteinDuelEngine } from '../systems/klappersteinDuel.js';
 
 export const KLAPPERSTEIN_MODAL = 'KLAPPERSTEIN_MODAL';
 
-const FADE_IN_DURATION = 0.28;
+const FADE_IN_DURATION = 0.25;
 const FLASH_BANNER_DURATION = 4.2;
 
-const PANEL = { x: 8, y: 6, w: 464, h: 258 };
-const BTN_RESTART = { x: 344, y: 10, w: 68, h: 15 };
-const BTN_QUIT = { x: 416, y: 10, w: 50, h: 15 };
+// Boutons barre supérieure (dégagés des 4 icônes outils en haut à droite)
+const BTN_RESTART = { x: 294, y: 4, w: 66, h: 14 };
+const BTN_QUIT = { x: 364, y: 4, w: 48, h: 14 };
 
-// Grille Acte 3 (6x5)
-const GRID_ORIGIN = { x: 18, y: 42, cellW: 40, cellH: 38 };
+// Zone de scène haute (Place de la Réunion) & panneau bas (répliques / actions)
+const STAGE = { x: 0, y: 22, w: VIEW_W, h: 134, floorY: 148 };
+const BOTTOM_PANEL = { x: 6, y: 158, w: VIEW_W - 12, h: 108 };
 
 function easeOutCubic(t) {
   const c = Math.max(0, Math.min(1, t));
@@ -30,16 +29,7 @@ function hitRect(x, y, r) {
   return Boolean(r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
 }
 
-function shuffleArray(list, rng = Math.random) {
-  const out = list.slice();
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
-
-function wrapTextLines(ctx, text, maxW, maxLines = 10) {
+function wrapTextLines(ctx, text, maxW, maxLines = 6) {
   if (!text) return [];
   const words = String(text).split(/\s+/);
   const lines = [];
@@ -73,7 +63,7 @@ function safeStorageSet(key, value) {
     if (typeof window === 'undefined' || !window.localStorage) return;
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Stockage indisponible (navigation privée / tests hors navigateur)
+    // Stockage indisponible (tests headless / mode privé)
   }
 }
 
@@ -87,214 +77,69 @@ function safeStorageRemove(key) {
 }
 
 export class KlappersteinModal {
-  constructor(data = klappersteinData) {
+  constructor(data = klappersteinData, options = {}) {
     this.data = data;
     this.storageKey = data.storageKey || 'elsass_attack_klapperstein_v1';
     this.active = false;
-    this.debugMode = false;
     this.elapsed = 0;
     this.fadeElapsed = 0;
     this.fadeAlpha = 0;
     this.pointerX = -100;
     this.pointerY = -100;
 
-    // Callback de fermeture / victoire
+    // Callbacks
     this.onCloseCallback = null;
     this.onCompleteCallback = null;
 
-    // Bandeau FLASH INFO éphémère (visible au démarrage et à la victoire)
+    // Bandeau FLASH INFO éphémère
     this.flashBannerText = '';
     this.flashBannerTimer = 0;
     this.flashBannerDuration = FLASH_BANNER_DURATION;
 
-    // Progression persistée
-    this.currentAct = 1; // 1 | 2 | 3 | 4 (4 = écran conclusion)
+    // Moteur pur du duel
+    this.duel = new KlappersteinDuelEngine(this.data.duel, { rng: options.rng });
+    this.showIntro = true;
     this.completed = false;
     this.rewardGranted = false;
 
-    // --- Acte 1 : Remonter la rumeur ---
-    this.testimonyById = new Map(
-      (this.data.acte1_rumeurs.testimonies || []).map((t) => [t.id, t])
-    );
-    this.act1Order = [];
-    this.act1SelectedCulprit = null;
-    this.act1Errors = 0;
-    this.act1Feedback = '';
-    this.act1Solved = false;
-    this.act1Drag = null; // { index, startY, currentY, targetIndex, moved }
-    this.act1Zones = { cards: [], upBtns: [], downBtns: [], culpritBtns: [], validateBtn: null };
+    // Animations de scène (poids du Klapperstein au cou + départ humilié)
+    this.weightImpactTimer = 0;
+    this.catPoseTimer = 0;
+    this.catPoseType = 'idle'; // 'idle' | 'attack' | 'hurt' | 'happy'
+    this.schnoukiWalkOff = 0;
 
-    // --- Acte 2 : Duel de mauvaises langues ---
-    this.act2PlayerScore = 0;
-    this.act2EnemyScore = 0;
-    this.act2Deck = [];
-    this.act2Round = null;
-    this.act2ShuffledChoices = [];
-    this.act2Phase = 'choose'; // 'choose' | 'feedback' | 'won' | 'lost'
-    this.act2LastChoice = null;
-    this.act2LastPoeComment = '';
-    this.act2PoeCommentCursor = 0;
-    this.act2RoundNumber = 1;
-    this.act2Zones = { choiceBtns: [], nextBtn: null };
+    // Hitboxes interactives recalculées à chaque rendu
+    this.choiceBtns = [];
+    this.primaryActionBtn = null;
 
-    // --- Acte 3 : La tournée de l'âne ---
-    this.grid = new KlappersteinGridEngine(this.data.acte3_tournee);
-    this.act3Message = '';
-    this.act3MessageTone = 'info'; // 'info' | 'warn' | 'ok'
-    this.act3Zones = { undoBtn: null, restartActBtn: null };
-
-    // --- Conclusion ---
-    this.conclusionBtn = { x: 152, y: 214, w: 176, h: 26 };
-    this.debugActBtns = [
-      { act: 1, label: 'A1', x: 276, y: 10, w: 19, h: 15 },
-      { act: 2, label: 'A2', x: 298, y: 10, w: 19, h: 15 },
-      { act: 3, label: 'A3', x: 320, y: 10, w: 19, h: 15 },
-    ];
-
-    this._initFreshState(false);
     this._loadFromStorage();
-  }
-
-  _initFreshState(keepRewardFlag = true) {
-    const prevReward = keepRewardFlag ? this.rewardGranted : false;
-    this.currentAct = 1;
-    this.completed = false;
-    this.rewardGranted = prevReward;
-    this._resetAct1State();
-    this._resetAct2State();
-    this._resetAct3State();
-  }
-
-  _resetAct1State() {
-    this.act1Order = (this.data.acte1_rumeurs.testimonies || []).map((t) => t.id);
-    this.act1SelectedCulprit = null;
-    this.act1Errors = 0;
-    this.act1Feedback = '';
-    this.act1Solved = false;
-    this.act1Drag = null;
-  }
-
-  _resetAct2State() {
-    this.act2PlayerScore = 0;
-    this.act2EnemyScore = 0;
-    this.act2Deck = shuffleArray(
-      (this.data.acte2_duel.rounds || []).map((r) => r.id)
-    );
-    this.act2Round = null;
-    this.act2ShuffledChoices = [];
-    this.act2Phase = 'choose';
-    this.act2LastChoice = null;
-    this.act2LastPoeComment = '';
-    this.act2RoundNumber = 0;
-    this._drawNextAct2Round();
-  }
-
-  _resetAct3State() {
-    this.grid.reset();
-    this.act3Message = '';
-    this.act3MessageTone = 'info';
-  }
-
-  _drawNextAct2Round() {
-    const rounds = this.data.acte2_duel.rounds || [];
-    if (this.act2Deck.length === 0) {
-      // Sécurité uniquement si un futur JSON avait moins de tours que nécessaire
-      this.act2Deck = shuffleArray(rounds.map((r) => r.id));
-    }
-    const nextId = this.act2Deck.shift();
-    const round = rounds.find((r) => r.id === nextId) || rounds[0];
-    this.act2Round = round;
-    this.act2ShuffledChoices = shuffleArray(
-      (round.choices || []).map((c, idx) => ({ ...c, _origIdx: idx }))
-    );
-    this.act2Phase = 'choose';
-    this.act2LastChoice = null;
-    this.act2LastPoeComment = '';
-    this.act2RoundNumber += 1;
   }
 
   _saveToStorage() {
     safeStorageSet(this.storageKey, {
-      version: 1,
-      currentAct: this.currentAct,
+      version: 2,
+      id: this.data.id,
+      showIntro: this.showIntro,
       completed: this.completed,
       rewardGranted: this.rewardGranted,
-      act1: {
-        order: this.act1Order,
-        selectedCulprit: this.act1SelectedCulprit,
-        errors: this.act1Errors,
-        solved: this.act1Solved,
-      },
-      act2: {
-        playerScore: this.act2PlayerScore,
-        enemyScore: this.act2EnemyScore,
-        deck: this.act2Deck,
-        roundId: this.act2Round?.id || null,
-        roundNumber: this.act2RoundNumber,
-      },
-      act3: {
-        path: this.grid.serialize(),
-      },
+      duel: this.duel.serialize(),
     });
   }
 
   _loadFromStorage() {
     const saved = safeStorageGet(this.storageKey);
-    if (!saved || saved.version !== 1) return false;
+    if (!saved || saved.version !== 2 || saved.id !== this.data.id) return false;
 
     this.completed = Boolean(saved.completed);
     this.rewardGranted = Boolean(saved.rewardGranted);
-    const savedAct = Number(saved.currentAct);
-    this.currentAct = [1, 2, 3, 4].includes(savedAct) ? savedAct : 1;
-
-    // Acte 1
-    if (saved.act1 && Array.isArray(saved.act1.order)) {
-      const validIds = new Set(this.testimonyById.keys());
-      const okOrder =
-        saved.act1.order.length === validIds.size &&
-        saved.act1.order.every((id) => validIds.has(id)) &&
-        new Set(saved.act1.order).size === validIds.size;
-      if (okOrder) {
-        this.act1Order = saved.act1.order.slice();
-      }
-      this.act1SelectedCulprit = validIds.has(saved.act1.selectedCulprit)
-        ? saved.act1.selectedCulprit
-        : null;
-      this.act1Errors = Math.max(0, Number(saved.act1.errors) || 0);
-      this.act1Solved = Boolean(saved.act1.solved);
-    }
-
-    // Acte 2
-    if (saved.act2 && typeof saved.act2 === 'object') {
-      const pScore = Math.max(0, Number(saved.act2.playerScore) || 0);
-      const eScore = Math.max(0, Number(saved.act2.enemyScore) || 0);
-      const pts = this.data.acte2_duel.pointsToWin || 3;
-      if (pScore < pts && eScore < pts) {
-        this.act2PlayerScore = pScore;
-        this.act2EnemyScore = eScore;
-        const allIds = new Set((this.data.acte2_duel.rounds || []).map((r) => r.id));
-        if (Array.isArray(saved.act2.deck)) {
-          this.act2Deck = saved.act2.deck.filter((id) => allIds.has(id));
-        }
-        const savedRound = (this.data.acte2_duel.rounds || []).find(
-          (r) => r.id === saved.act2.roundId
-        );
-        if (savedRound) {
-          this.act2Round = savedRound;
-          this.act2ShuffledChoices = shuffleArray(
-            savedRound.choices.map((c, idx) => ({ ...c, _origIdx: idx }))
-          );
-          this.act2Phase = 'choose';
-          this.act2RoundNumber = Math.max(1, Number(saved.act2.roundNumber) || 1);
-        }
+    this.showIntro = saved.showIntro !== undefined ? Boolean(saved.showIntro) : false;
+    if (saved.duel) {
+      this.duel.restore(saved.duel);
+      if (this.duel.status === 'won') {
+        this.completed = true;
+        this.showIntro = false;
       }
     }
-
-    // Acte 3
-    if (saved.act3 && Array.isArray(saved.act3.path)) {
-      this.grid.restore(saved.act3.path);
-    }
-
     return true;
   }
 
@@ -319,66 +164,63 @@ export class KlappersteinModal {
     }
   }
 
-  renderFlashBanner(ctx) {
+  renderFlashBanner(ctx, position = 'bottom') {
     if (this.flashBannerTimer <= 0 || !this.flashBannerText) return;
     const alpha =
       this.flashBannerTimer < 0.45
         ? Math.max(0, this.flashBannerTimer / 0.45)
-        : Math.min(1, (this.flashBannerDuration - this.flashBannerTimer) / 0.22);
+        : Math.min(1, (this.flashBannerDuration - this.flashBannerTimer) / 0.2);
 
     ctx.save();
     ctx.globalAlpha = alpha;
-    const bx = 10;
-    const by = VIEW_H - 28;
-    const bw = VIEW_W - 20;
-    const bh = 22;
+    const bx = 8;
+    const bw = VIEW_W - 16;
+    const bh = 21;
+    const by = position === 'top' ? 23 : VIEW_H - 26;
 
-    ctx.fillStyle = 'rgba(11, 13, 28, 0.94)';
+    ctx.fillStyle = 'rgba(10, 12, 26, 0.94)';
     ctx.fillRect(bx, by, bw, bh);
     ctx.strokeStyle = '#ffca28';
     ctx.lineWidth = 1;
     ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
-
     ctx.fillStyle = '#ffca28';
     ctx.fillRect(bx + 2, by + 2, 3, bh - 4);
 
     ctx.fillStyle = '#fff8e1';
-    ctx.font = 'bold 6.5px monospace';
+    ctx.font = 'bold 6.3px monospace';
     ctx.textAlign = 'left';
     const lines = wrapTextLines(ctx, this.flashBannerText, bw - 16, 2);
-    const startY = lines.length === 1 ? by + 13 : by + 9;
+    const startY = lines.length === 1 ? by + 13 : by + 8.5;
     lines.forEach((line, idx) => {
-      ctx.fillText(line, bx + 9, startY + idx * 9);
+      ctx.fillText(line, bx + 9, startY + idx * 8.5);
     });
     ctx.restore();
   }
 
-  /**
-   * Ouvre la modale isolée du Klapperstein.
-   */
   open({
-    act = null,
-    debug = false,
+    forceRestart = false,
     onClose = null,
     onComplete = null,
     flashInfo = null,
     audio = null,
   } = {}) {
     this.active = true;
-    this.debugMode = Boolean(debug);
     this.elapsed = 0;
     this.fadeElapsed = 0;
     this.fadeAlpha = 0;
+    this.weightImpactTimer = 0;
+    this.catPoseTimer = 0;
+    this.catPoseType = 'idle';
     this.onCloseCallback = onClose;
     this.onCompleteCallback = onComplete;
 
-    // Si déjà terminé (écran conclusion ou complété) et rouvert normalement sans saut d'acte :
-    // on propose directement l'écran de reprise/récap ou on repart si explicitement demandé.
-    if (act === 1 || act === 2 || act === 3) {
-      this.jumpToAct(act, false);
-    } else if (this.currentAct === 4 && this.completed) {
-      // Déjà résolu : on réaffiche l'écran de conclusion avec bouton Recommencer en haut
-      this.currentAct = 4;
+    if (forceRestart) {
+      this.restartDuel(null);
+    } else if (this.duel.status === 'won') {
+      this.showIntro = false;
+      this.schnoukiWalkOff = 0;
+    } else if (this.duel.playerScore === 0 && this.duel.enemyScore === 0 && this.duel.roundNumber <= 1) {
+      this.showIntro = true;
     }
 
     const startMsg = this.data.ui?.flashInfoOnStart;
@@ -392,7 +234,6 @@ export class KlappersteinModal {
 
   close(triggerCallback = true) {
     this.active = false;
-    this.act1Drag = null;
     this._saveToStorage();
     const cb = this.onCloseCallback;
     this.onCloseCallback = null;
@@ -401,220 +242,78 @@ export class KlappersteinModal {
     }
   }
 
-  restartAll(audio = null) {
+  restartDuel(audio = null) {
+    const keepReward = this.rewardGranted;
     safeStorageRemove(this.storageKey);
-    this._initFreshState(true);
+    this.duel.reset();
+    this.showIntro = true;
+    this.completed = false;
+    this.rewardGranted = keepReward;
+    this.weightImpactTimer = 0;
+    this.catPoseTimer = 0;
+    this.catPoseType = 'idle';
+    this.schnoukiWalkOff = 0;
     this._saveToStorage();
     audio?.playSwitch?.();
   }
 
-  jumpToAct(actNumber, save = true) {
-    const a = Number(actNumber);
-    if (a === 1) {
-      this.currentAct = 1;
-      this._resetAct1State();
-    } else if (a === 2) {
-      this.currentAct = 2;
-      this.act1Solved = true;
-      this._resetAct2State();
-    } else if (a === 3) {
-      this.currentAct = 3;
-      this.act1Solved = true;
-      this._resetAct3State();
-    }
-    if (save) this._saveToStorage();
-  }
-
-  // ---------------- ACTE 1 : LOGIQUE ----------------
-
-  _moveAct1Item(fromIdx, toIdx, audio = null) {
-    if (this.act1Solved) return;
-    if (
-      fromIdx < 0 ||
-      toIdx < 0 ||
-      fromIdx >= this.act1Order.length ||
-      toIdx >= this.act1Order.length ||
-      fromIdx === toIdx
-    ) {
-      return;
-    }
-    const next = this.act1Order.slice();
-    const [item] = next.splice(fromIdx, 1);
-    next.splice(toIdx, 0, item);
-    this.act1Order = next;
-    this.act1Feedback = '';
+  _beginFromIntro(audio = null) {
+    if (!this.showIntro) return;
+    this.showIntro = false;
     this._saveToStorage();
-    audio?.playSwitch?.();
+    audio?.playGo?.();
   }
 
-  _selectAct1Culprit(id, audio = null) {
-    if (this.act1Solved || !this.testimonyById.has(id)) return;
-    this.act1SelectedCulprit = id;
-    this.act1Feedback = '';
-    this._saveToStorage();
-    audio?.playSwitch?.();
-  }
+  _pickChoice(index, audio = null) {
+    if (this.showIntro || this.duel.phase !== 'choose') return;
+    const res = this.duel.submitChoice(index);
+    if (!res.ok) return;
 
-  _validateAct1(audio = null) {
-    if (this.act1Solved) {
-      this.currentAct = 2;
-      this._resetAct2State();
-      this._saveToStorage();
-      audio?.playGo?.();
-      return;
-    }
-
-    if (!this.act1SelectedCulprit) {
-      this.act1Feedback = 'Désigne aussi qui est le menteur avant de valider !';
-      audio?.playHurt?.();
-      return;
-    }
-
-    const expectedOrder = this.data.acte1_rumeurs.chronologicalOrder || [];
-    const expectedCulprit = this.data.acte1_rumeurs.culpritId;
-    const orderOk =
-      this.act1Order.length === expectedOrder.length &&
-      this.act1Order.every((id, i) => id === expectedOrder[i]);
-    const culpritOk = this.act1SelectedCulprit === expectedCulprit;
-
-    if (orderOk && culpritOk) {
-      this.act1Solved = true;
-      const culpritObj = this.testimonyById.get(expectedCulprit);
-      this.act1Feedback = `Exact ! ${culpritObj ? culpritObj.witness : expectedCulprit} s'est trahi sur les dates.`;
-      this._saveToStorage();
+    if (res.isCorrect) {
+      this.weightImpactTimer = 0.85;
+      this.catPoseType = res.status === 'won' ? 'happy' : 'attack';
+      this.catPoseTimer = 0.9;
       audio?.playCollect?.();
-    } else {
-      this.act1Errors += 1;
-      this.act1Feedback = this.data.acte1_rumeurs.errorHint || '';
-      this._saveToStorage();
-      audio?.playHurt?.();
-    }
-  }
-
-  // ---------------- ACTE 2 : LOGIQUE ----------------
-
-  _pickAct2Choice(choiceIdx, audio = null) {
-    if (this.act2Phase !== 'choose') return;
-    const choice = this.act2ShuffledChoices[choiceIdx];
-    if (!choice) return;
-
-    const ptsToWin = this.data.acte2_duel.pointsToWin || 3;
-    this.act2LastChoice = choice;
-    if (choice.isCorrect) {
-      this.act2PlayerScore += 1;
-      this.act2LastPoeComment = '';
-      audio?.playCollect?.();
-    } else {
-      this.act2EnemyScore += 1;
-      const poeComments = this.data.acte2_duel.poeBadChoiceComments || [];
-      if (poeComments.length > 0) {
-        this.act2LastPoeComment =
-          poeComments[this.act2PoeCommentCursor % poeComments.length];
-        this.act2PoeCommentCursor += 1;
+      if (res.status === 'won') {
+        this.completed = true;
+        this.schnoukiWalkOff = 0;
+        audio?.playGo?.();
       }
+    } else {
+      this.catPoseType = 'hurt';
+      this.catPoseTimer = 0.65;
       audio?.playHurt?.();
     }
 
-    if (this.act2PlayerScore >= ptsToWin) {
-      this.act2Phase = 'won';
-      audio?.playGo?.();
-    } else if (this.act2EnemyScore >= ptsToWin) {
-      this.act2Phase = 'lost';
-    } else {
-      this.act2Phase = 'feedback';
-    }
     this._saveToStorage();
   }
 
-  _advanceAct2(audio = null) {
-    if (this.act2Phase === 'feedback') {
-      this._drawNextAct2Round();
-      this._saveToStorage();
-      audio?.playSwitch?.();
-    } else if (this.act2Phase === 'lost') {
-      this._resetAct2State();
-      this._saveToStorage();
-      audio?.playSwitch?.();
-    } else if (this.act2Phase === 'won') {
-      this.currentAct = 3;
-      this._resetAct3State();
-      this._saveToStorage();
-      audio?.playGo?.();
-    }
-  }
-
-  // ---------------- ACTE 3 : LOGIQUE ----------------
-
-  _handleAct3Move(tx, ty, audio = null) {
-    const res = this.grid.tryMove(tx, ty);
-    if (!res.ok) {
-      this.act3MessageTone = 'warn';
-      switch (res.reason) {
-        case GRID_REJECT_REASONS.BLOCKED:
-          this.act3Message = 'Passage bloqué ! L’âne ne passe pas ici.';
-          break;
-        case GRID_REJECT_REASONS.ALREADY_VISITED:
-          this.act3Message = 'Case déjà visitée ! Utilise « Annuler un pas ».';
-          break;
-        case GRID_REJECT_REASONS.NOT_ORTHOGONAL:
-          this.act3Message = 'Déplacement orthogonal uniquement (pas de diagonale).';
-          break;
-        case GRID_REJECT_REASONS.MAX_STEPS_REACHED:
-          this.act3Message = `Limite de ${this.grid.maxSteps} pas atteinte ! Annule un pas ou recommence.`;
-          break;
-        case GRID_REJECT_REASONS.MISSING_WITNESSES:
-          this.act3Message = `Traverse d’abord les ${this.grid.witnesses.length} témoins avant l’Hôtel de Ville !`;
-          break;
-        default:
-          this.act3Message = 'Déplacement impossible.';
-      }
-      audio?.playHurt?.();
+  _handlePrimaryAction(audio = null) {
+    if (this.showIntro) {
+      this._beginFromIntro(audio);
       return;
     }
 
-    if (res.won) {
-      this.act3MessageTone = 'ok';
-      this.act3Message = 'Tournée réussie devant l’Hôtel de Ville !';
-      this.completed = true;
-      this.currentAct = 4;
-      this._saveToStorage();
-      audio?.playGo?.();
-      return;
-    }
-
-    if (res.witnessFound) {
-      this.act3MessageTone = 'ok';
-      this.act3Message = `Témoin salué : ${res.witnessFound} (${this.grid.visitedWitnesses.size}/${this.grid.witnesses.length}) !`;
-      audio?.playCollect?.();
-    } else if (this.grid.getRemainingSteps() === 0) {
-      this.act3MessageTone = 'warn';
-      this.act3Message = 'L’âne s’arrête : 0 pas restant ! Annule un pas ou recommence.';
-      audio?.playHurt?.();
-    } else {
-      this.act3MessageTone = 'info';
-      this.act3Message = '';
-      audio?.playSwitch?.();
-    }
-    this._saveToStorage();
-  }
-
-  _undoAct3Step(audio = null) {
-    if (this.grid.undoStep()) {
-      this.act3Message = '';
-      this.act3MessageTone = 'info';
+    if (this.duel.phase === 'feedback') {
+      this.duel.advanceAfterFeedback();
+      this.catPoseType = 'idle';
       this._saveToStorage();
       audio?.playSwitch?.();
+    } else if (this.duel.phase === 'lost') {
+      // Rejouer immédiatement le duel (aucune pénalité définitive)
+      this.duel.reset();
+      this.showIntro = false;
+      this.weightImpactTimer = 0;
+      this.catPoseType = 'idle';
+      this._saveToStorage();
+      audio?.playSwitch?.();
+    } else if (this.duel.phase === 'won') {
+      this._finishVictory(audio);
     }
   }
 
-  _restartAct3(audio = null) {
-    this._resetAct3State();
-    this._saveToStorage();
-    audio?.playSwitch?.();
-  }
-
-  _finishConclusion(audio = null) {
-    const shouldGrantReward = !this.rewardGranted;
+  _finishVictory(audio = null) {
+    const applyBonus = !this.rewardGranted;
     this.rewardGranted = true;
     this.completed = true;
     this._saveToStorage();
@@ -627,10 +326,11 @@ export class KlappersteinModal {
     const completeCb = this.onCompleteCallback;
     this.onCompleteCallback = null;
     this.close(true);
+
     if (typeof completeCb === 'function') {
       completeCb({
         reward: this.data.reward,
-        applyBonus: shouldGrantReward,
+        applyBonus,
         flashInfoOnWin: winMsg,
       });
     }
@@ -642,61 +342,47 @@ export class KlappersteinModal {
   update(dt, input, audio = null) {
     this.updateFlashBanner(dt);
     if (!this.active) return false;
+
     this.elapsed += dt;
     this.fadeElapsed += dt;
     this.fadeAlpha = easeOutCubic(this.fadeElapsed / FADE_IN_DURATION);
 
+    if (this.weightImpactTimer > 0) {
+      this.weightImpactTimer = Math.max(0, this.weightImpactTimer - dt);
+    }
+    if (this.catPoseTimer > 0) {
+      this.catPoseTimer = Math.max(0, this.catPoseTimer - dt);
+      if (this.catPoseTimer === 0 && this.duel.status !== 'won') {
+        this.catPoseType = 'idle';
+      }
+    }
+    if (this.duel.phase === 'won' && !this.showIntro) {
+      // Le Schnouki repart lentement vers la droite avec le Klapperstein autour du cou
+      this.schnoukiWalkOff = Math.min(185, this.schnoukiWalkOff + dt * 36);
+    }
+
     if (!input) return true;
 
-    // Échap ferme proprement sans perte
     if (input.justPressed.has('Escape')) {
       audio?.playSwitch?.();
       this.close(true);
       return true;
     }
 
-    // Raccourcis debug discrets Alt+1 / Alt+2 / Alt+3
-    if (input.keys.has('AltLeft') || input.keys.has('AltRight')) {
-      if (input.justPressed.has('Digit1')) this.jumpToAct(1);
-      if (input.justPressed.has('Digit2')) this.jumpToAct(2);
-      if (input.justPressed.has('Digit3')) this.jumpToAct(3);
+    if (this.showIntro) {
+      if (input.justPressed.has('Enter') || input.justPressed.has('Space')) {
+        this._beginFromIntro(audio);
+      }
+      return true;
     }
 
-    if (this.currentAct === 1) {
-      if (input.justPressed.has('Enter') || input.justPressed.has('Space')) {
-        this._validateAct1(audio);
-      }
-    } else if (this.currentAct === 2) {
-      if (this.act2Phase === 'choose') {
-        if (input.justPressed.has('Digit1')) this._pickAct2Choice(0, audio);
-        else if (input.justPressed.has('Digit2')) this._pickAct2Choice(1, audio);
-        else if (input.justPressed.has('Digit3')) this._pickAct2Choice(2, audio);
-        else if (input.justPressed.has('Digit4')) this._pickAct2Choice(3, audio);
-      } else if (
-        input.justPressed.has('Enter') ||
-        input.justPressed.has('Space')
-      ) {
-        this._advanceAct2(audio);
-      }
-    } else if (this.currentAct === 3) {
-      const [cx, cy] = this.grid.getCurrentPos();
-      if (input.justPressed.has('ArrowUp') || input.justPressed.has('KeyW') || input.justPressed.has('KeyZ')) {
-        this._handleAct3Move(cx, cy - 1, audio);
-      } else if (input.justPressed.has('ArrowDown') || input.justPressed.has('KeyS')) {
-        this._handleAct3Move(cx, cy + 1, audio);
-      } else if (input.justPressed.has('ArrowLeft') || input.justPressed.has('KeyA') || input.justPressed.has('KeyQ')) {
-        this._handleAct3Move(cx - 1, cy, audio);
-      } else if (input.justPressed.has('ArrowRight') || input.justPressed.has('KeyD')) {
-        this._handleAct3Move(cx + 1, cy, audio);
-      } else if (input.justPressed.has('Backspace') || input.justPressed.has('KeyU')) {
-        this._undoAct3Step(audio);
-      } else if (input.justPressed.has('KeyR')) {
-        this._restartAct3(audio);
-      }
-    } else if (this.currentAct === 4) {
-      if (input.justPressed.has('Enter') || input.justPressed.has('Space')) {
-        this._finishConclusion(audio);
-      }
+    if (this.duel.phase === 'choose') {
+      if (input.justPressed.has('Digit1')) this._pickChoice(0, audio);
+      else if (input.justPressed.has('Digit2')) this._pickChoice(1, audio);
+      else if (input.justPressed.has('Digit3')) this._pickChoice(2, audio);
+      else if (input.justPressed.has('Digit4')) this._pickChoice(3, audio);
+    } else if (input.justPressed.has('Enter') || input.justPressed.has('Space')) {
+      this._handlePrimaryAction(audio);
     }
 
     return true;
@@ -707,117 +393,35 @@ export class KlappersteinModal {
     this.pointerX = ux;
     this.pointerY = uy;
 
-    // Boutons barre supérieure
     if (hitRect(ux, uy, BTN_QUIT)) {
       audio?.playSwitch?.();
       this.close(true);
       return true;
     }
     if (hitRect(ux, uy, BTN_RESTART)) {
-      this.restartAll(audio);
+      this.restartDuel(audio);
       return true;
     }
-    if (this.debugMode) {
-      for (const b of this.debugActBtns) {
-        if (hitRect(ux, uy, b)) {
-          this.jumpToAct(b.act);
-          audio?.playSwitch?.();
-          return true;
-        }
+
+    if (this.showIntro) {
+      if (hitRect(ux, uy, this.primaryActionBtn)) {
+        this._beginFromIntro(audio);
       }
+      return true;
     }
 
-    if (this.currentAct === 1) {
-      // Bouton Valider / Acte 2
-      if (hitRect(ux, uy, this.act1Zones.validateBtn)) {
-        this._validateAct1(audio);
-        return true;
-      }
-      // Boutons Monter / Descendre / Menteur
-      for (const z of this.act1Zones.upBtns) {
+    if (this.duel.phase === 'choose') {
+      for (const z of this.choiceBtns) {
         if (hitRect(ux, uy, z)) {
-          this._moveAct1Item(z.index, z.index - 1, audio);
+          this._pickChoice(z.index, audio);
           return true;
-        }
-      }
-      for (const z of this.act1Zones.downBtns) {
-        if (hitRect(ux, uy, z)) {
-          this._moveAct1Item(z.index, z.index + 1, audio);
-          return true;
-        }
-      }
-      for (const z of this.act1Zones.culpritBtns) {
-        if (hitRect(ux, uy, z)) {
-          this._selectAct1Culprit(z.id, audio);
-          return true;
-        }
-      }
-      // Début de glisser-déposer sur le corps d'une carte
-      if (!this.act1Solved) {
-        for (const z of this.act1Zones.cards) {
-          if (hitRect(ux, uy, z)) {
-            this.act1Drag = {
-              index: z.index,
-              startY: uy,
-              currentY: uy,
-              targetIndex: z.index,
-              moved: false,
-            };
-            return true;
-          }
         }
       }
       return true;
     }
 
-    if (this.currentAct === 2) {
-      if (this.act2Phase === 'choose') {
-        for (const z of this.act2Zones.choiceBtns) {
-          if (hitRect(ux, uy, z)) {
-            this._pickAct2Choice(z.index, audio);
-            return true;
-          }
-        }
-      } else if (hitRect(ux, uy, this.act2Zones.nextBtn)) {
-        this._advanceAct2(audio);
-        return true;
-      }
-      return true;
-    }
-
-    if (this.currentAct === 3) {
-      if (hitRect(ux, uy, this.act3Zones.undoBtn)) {
-        this._undoAct3Step(audio);
-        return true;
-      }
-      if (hitRect(ux, uy, this.act3Zones.restartActBtn)) {
-        this._restartAct3(audio);
-        return true;
-      }
-      // Clic/tap direct sur la grille 6x5
-      const gx = Math.floor((ux - GRID_ORIGIN.x) / GRID_ORIGIN.cellW);
-      const gy = Math.floor((uy - GRID_ORIGIN.y) / GRID_ORIGIN.cellH);
-      if (
-        ux >= GRID_ORIGIN.x &&
-        uy >= GRID_ORIGIN.y &&
-        gx >= 0 &&
-        gx < this.grid.cols &&
-        gy >= 0 &&
-        gy < this.grid.rows
-      ) {
-        const [cx, cy] = this.grid.getCurrentPos();
-        if (gx === cx && gy === cy) return true;
-        this._handleAct3Move(gx, gy, audio);
-        return true;
-      }
-      return true;
-    }
-
-    if (this.currentAct === 4) {
-      if (hitRect(ux, uy, this.conclusionBtn)) {
-        this._finishConclusion(audio);
-        return true;
-      }
+    if (hitRect(ux, uy, this.primaryActionBtn)) {
+      this._handlePrimaryAction(audio);
       return true;
     }
 
@@ -828,94 +432,17 @@ export class KlappersteinModal {
     if (!this.active) return false;
     this.pointerX = ux;
     this.pointerY = uy;
-    if (this.currentAct === 1 && this.act1Drag) {
-      this.act1Drag.currentY = uy;
-      if (Math.abs(uy - this.act1Drag.startY) > 5) {
-        this.act1Drag.moved = true;
-      }
-      const listTop = 60;
-      const rowStride = 39;
-      const rawIdx = Math.floor((uy - listTop + rowStride * 0.5) / rowStride);
-      this.act1Drag.targetIndex = Math.max(
-        0,
-        Math.min(this.act1Order.length - 1, rawIdx)
-      );
-    }
     return true;
   }
 
-  handlePointerUp(ux, uy, audio = null) {
+  handlePointerUp(ux, uy) {
     if (!this.active) return false;
     this.pointerX = ux;
     this.pointerY = uy;
-    if (this.currentAct === 1 && this.act1Drag) {
-      const drag = this.act1Drag;
-      this.act1Drag = null;
-      if (drag.moved && drag.targetIndex !== drag.index) {
-        this._moveAct1Item(drag.index, drag.targetIndex, audio);
-      }
-    }
     return true;
   }
 
   // ---------------- RENDU 480x270 PIXEL-PERFECT ----------------
-
-  render(ctx, assets = null, activeCatCfg = null) {
-    if (!this.active) return;
-
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.globalAlpha = Math.max(0.15, this.fadeAlpha);
-
-    // Voile crépusculaire sur le parvis de l'Hôtel de Ville
-    ctx.fillStyle = 'rgba(7, 6, 16, 0.78)';
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-
-    // Cadre principal sombre inspiré de la fenêtre RPG 16-bit de Poe
-    ctx.fillStyle = '#0c0f1e';
-    ctx.fillRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h);
-    ctx.strokeStyle = '#ffca28';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(PANEL.x + 1, PANEL.y + 1, PANEL.w - 2, PANEL.h - 2);
-    ctx.strokeStyle = '#26a69a';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(PANEL.x + 3.5, PANEL.y + 3.5, PANEL.w - 7, PANEL.h - 7);
-
-    // En-tête
-    this._renderHeader(ctx);
-
-    // Contenu par acte
-    if (this.currentAct === 1) {
-      this._renderAct1(ctx, assets);
-    } else if (this.currentAct === 2) {
-      this._renderAct2(ctx, assets, activeCatCfg);
-    } else if (this.currentAct === 3) {
-      this._renderAct3(ctx);
-    } else {
-      this._renderConclusion(ctx, assets);
-    }
-
-    ctx.restore();
-
-    // Bandeau FLASH INFO éphémère au-dessus de la modale
-    this.renderFlashBanner(ctx);
-  }
-
-  _drawMiniKlapperstein(ctx, x, y, size = 12) {
-    const cx = Math.floor(x + size / 2);
-    const cy = Math.floor(y + size / 2);
-    ctx.fillStyle = '#8d6e63';
-    ctx.fillRect(cx - 5, cy - 5, 10, 10);
-    ctx.fillStyle = '#bcaaa4';
-    ctx.fillRect(cx - 4, cy - 4, 8, 8);
-    // Yeux
-    ctx.fillStyle = '#1b140d';
-    ctx.fillRect(cx - 3, cy - 2, 2, 2);
-    ctx.fillRect(cx + 1, cy - 2, 2, 2);
-    // Langue tirée rouge
-    ctx.fillStyle = '#e53935';
-    ctx.fillRect(cx - 1, cy + 1, 2, 4);
-  }
 
   _drawButton(ctx, rect, label, opts = {}) {
     const hovered = !opts.disabled && hitRect(this.pointerX, this.pointerY, rect);
@@ -923,7 +450,7 @@ export class KlappersteinModal {
       ? '#1a1e2e'
       : hovered && opts.hoverBg
       ? opts.hoverBg
-      : opts.bg || '#1e2942';
+      : opts.bg || '#1c2842';
     const border = opts.disabled
       ? '#37474f'
       : hovered
@@ -940,965 +467,598 @@ export class KlappersteinModal {
     ctx.fillStyle = fg;
     ctx.font = opts.font || 'bold 7px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(label, Math.floor(rect.x + rect.w / 2), Math.floor(rect.y + rect.h / 2 + 2.5));
+    ctx.fillText(
+      label,
+      Math.floor(rect.x + rect.w / 2),
+      Math.floor(rect.y + rect.h / 2 + 2.5)
+    );
   }
 
-  _renderHeader(ctx) {
-    // Bandeau titre
-    ctx.fillStyle = '#141931';
-    ctx.fillRect(PANEL.x + 4, PANEL.y + 4, PANEL.w - 8, 19);
-    ctx.fillStyle = '#26324d';
-    ctx.fillRect(PANEL.x + 4, PANEL.y + 23, PANEL.w - 8, 1);
+  _drawKlappersteinStone(ctx, cx, cy, scale = 1, withChain = false) {
+    const x = Math.floor(cx);
+    const y = Math.floor(cy);
+    const s = scale;
 
-    this._drawMiniKlapperstein(ctx, 14, 11, 12);
-
-    ctx.textAlign = 'left';
-    ctx.font = 'bold 8px monospace';
-    ctx.fillStyle = '#ffca28';
-    ctx.fillText((this.data.title || 'La Pierre des Bavards').toUpperCase(), 30, 20);
-
-    // Pastille d'acte
-    const actLabels = {
-      1: 'ACTE 1/3 • CARNET',
-      2: 'ACTE 2/3 • DUEL',
-      3: 'ACTE 3/3 • TOURNÉE',
-      4: 'AFFAIRE CLASSÉE !',
-    };
-    const pillX = 166;
-    ctx.fillStyle = this.currentAct === 4 ? '#1b5e20' : '#1b263b';
-    ctx.fillRect(pillX, 11, 102, 13);
-    ctx.strokeStyle = this.currentAct === 4 ? '#69f0ae' : '#4db6ac';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(pillX + 0.5, 11.5, 101, 12);
-    ctx.fillStyle = this.currentAct === 4 ? '#b9f6ca' : '#80deea';
-    ctx.font = 'bold 6.5px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(actLabels[this.currentAct] || 'ACTE', pillX + 51, 20);
-
-    // Boutons debug discrets (uniquement en mode debug)
-    if (this.debugMode) {
-      for (const b of this.debugActBtns) {
-        this._drawButton(ctx, b, b.label, {
-          bg: this.currentAct === b.act ? '#2e7d32' : '#263238',
-          border: this.currentAct === b.act ? '#ffca28' : '#78909c',
-          font: 'bold 6.5px monospace',
-        });
-      }
+    if (withChain) {
+      // Chaîne en fer forgé passant autour du cou
+      ctx.strokeStyle = '#cfd8dc';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x - Math.round(5 * s), y - Math.round(8 * s));
+      ctx.lineTo(x, y - Math.round(4 * s));
+      ctx.lineTo(x + Math.round(5 * s), y - Math.round(8 * s));
+      ctx.stroke();
     }
 
-    // Boutons Recommencer & Quitter
+    // Contour sombre pierre sculptée
+    const w = Math.round(10 * s);
+    const h = Math.round(11 * s);
+    ctx.fillStyle = '#1d1624';
+    ctx.fillRect(x - Math.floor(w / 2) - 1, y - Math.floor(h / 2) - 1, w + 2, h + 2);
+    // Grès gris-beige
+    ctx.fillStyle = '#a8b3bc';
+    ctx.fillRect(x - Math.floor(w / 2), y - Math.floor(h / 2), w, h);
+    ctx.fillStyle = '#d7dee3';
+    ctx.fillRect(x - Math.floor(w / 2) + 1, y - Math.floor(h / 2) + 1, w - 3, Math.max(2, Math.round(3 * s)));
+    // Yeux écarquillés
+    ctx.fillStyle = '#1b140d';
+    const eye = Math.max(1, Math.round(2 * s));
+    ctx.fillRect(x - Math.round(3 * s), y - Math.round(2 * s), eye, eye);
+    ctx.fillRect(x + Math.round(1 * s), y - Math.round(2 * s), eye, eye);
+    // Langue rouge tirée
+    ctx.fillStyle = '#e53935';
+    ctx.fillRect(x - Math.max(1, Math.round(1 * s)), y + Math.round(1 * s), Math.max(2, Math.round(2.5 * s)), Math.max(3, Math.round(4 * s)));
+  }
+
+  _drawScoreDots(ctx, x, y, score, total, fillColor) {
+    for (let i = 0; i < total; i++) {
+      const dx = x + i * 9;
+      ctx.fillStyle = i < score ? fillColor : '#1c243a';
+      ctx.fillRect(dx, y, 7, 7);
+      ctx.strokeStyle = i < score ? '#fff59d' : '#546e7a';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(dx + 0.5, y + 0.5, 6, 6);
+    }
+  }
+
+  _renderHeader(ctx, activeCatCfg) {
+    ctx.fillStyle = 'rgba(10, 13, 28, 0.94)';
+    ctx.fillRect(0, 0, VIEW_W, 22);
+    ctx.fillStyle = '#ffca28';
+    ctx.fillRect(0, 21, VIEW_W, 1);
+
+    this._drawKlappersteinStone(ctx, 13, 11, 0.9, false);
+
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 7.5px monospace';
+    ctx.fillStyle = '#ffca28';
+    ctx.fillText('LA PIERRE DES BAVARDS', 24, 14);
+
+    // Score compact (Chat vs Schnouki)
+    const pts = this.duel.pointsToWin;
+    const catName = (activeCatCfg?.name || 'Skunk').toUpperCase();
+    const catColor = activeCatCfg?.accent || '#ffca28';
+
+    ctx.font = 'bold 6.8px monospace';
+    ctx.fillStyle = catColor;
+    ctx.textAlign = 'right';
+    ctx.fillText(catName, 174, 14);
+    this._drawScoreDots(ctx, 178, 8, this.duel.playerScore, pts, '#69f0ae');
+
+    ctx.fillStyle = '#90a4ae';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 6.5px monospace';
+    ctx.fillText('VS', 214, 14);
+
+    this._drawScoreDots(ctx, 224, 8, this.duel.enemyScore, pts, '#ff5252');
+    ctx.fillStyle = '#ff8a80';
+    ctx.textAlign = 'left';
+    ctx.fillText('SCHNOUKI', 253, 14);
+
+    // Boutons Recommencer & Quitter (bien dégagés des outils en haut à droite)
     this._drawButton(ctx, BTN_RESTART, 'RECOMMENCER', {
-      bg: '#1e2c45',
-      hoverBg: '#2b3f63',
+      bg: '#1c2b45',
+      hoverBg: '#294066',
       border: '#80deea',
-      font: 'bold 6.5px monospace',
+      font: 'bold 6.3px monospace',
     });
     this._drawButton(ctx, BTN_QUIT, 'QUITTER', {
       bg: '#6d1f2b',
       hoverBg: '#8e2737',
       border: '#ffab91',
-      font: 'bold 6.5px monospace',
+      font: 'bold 6.3px monospace',
     });
   }
 
-  _drawPoeAvatar(ctx, assets, x, y, size) {
-    ctx.fillStyle = '#141a2b';
-    ctx.fillRect(x, y, size, size);
-    ctx.strokeStyle = '#ffca28';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
+  _renderStageScene(ctx, assets, activeCatCfg) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(STAGE.x, STAGE.y, STAGE.w, STAGE.h);
+    ctx.clip();
 
-    const img = assets?.get?.('poe_modal_portrait') || assets?.get?.('poe_portrait');
-    if (img && img.naturalWidth > 0) {
-      ctx.drawImage(img, x + 1, y + 1, size - 2, size - 2);
+    // 1. Décor contemporain crépusculaire Place de la Réunion (Hôtel de Ville, terrasses, Poe sur le lampadaire)
+    const bg = assets?.get?.('klapperstein_duel_bg');
+    if (bg && bg.naturalWidth > 0) {
+      // Décalage vertical de -82 px pour cadrer la façade rose, le Klapperstein, Poe, les terrasses et les pavés
+      ctx.drawImage(bg, 0, -82, VIEW_W, VIEW_H);
     } else {
-      // Fallback pixel corbeau sobre
-      ctx.fillStyle = '#1c1d2b';
-      ctx.fillRect(x + 4, y + 4, size - 8, size - 8);
-      ctx.fillStyle = '#ffca28';
-      ctx.fillRect(x + size - 7, y + Math.floor(size / 2) - 1, 4, 2);
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(x + Math.floor(size / 2) + 1, y + Math.floor(size / 2) - 3, 2, 2);
+      const grad = ctx.createLinearGradient(0, STAGE.y, 0, STAGE.y + STAGE.h);
+      grad.addColorStop(0, '#231942');
+      grad.addColorStop(1, '#121629');
+      ctx.fillStyle = grad;
+      ctx.fillRect(STAGE.x, STAGE.y, STAGE.w, STAGE.h);
     }
-  }
 
-  // ---------------- RENDU ACTE 1 ----------------
+    // Légère vignette bas de scène pour détacher les sprites sur les pavés
+    const floorGrad = ctx.createLinearGradient(0, STAGE.floorY - 24, 0, STAGE.y + STAGE.h);
+    floorGrad.addColorStop(0, 'rgba(10, 10, 22, 0)');
+    floorGrad.addColorStop(1, 'rgba(10, 10, 22, 0.55)');
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, STAGE.floorY - 24, VIEW_W, 34);
 
-  _renderAct1(ctx, assets) {
-    const cfg = this.data.acte1_rumeurs;
-    const highlightDays = this.act1Errors >= (cfg.highlightDaysAfterErrors ?? 2);
+    // 2. Chat actif sur les pavés à gauche-centre (vrai sprite animé)
+    const catX = 186;
+    const catBob =
+      this.catPoseType === 'happy'
+        ? Math.round(Math.abs(Math.sin(this.elapsed * 9)) * -4)
+        : Math.round(Math.sin(this.elapsed * 4) * 1);
+    const catGroundY = STAGE.floorY;
 
-    // Encart intro de Poe
-    this._drawPoeAvatar(ctx, assets, 15, 33, 22);
-    ctx.textAlign = 'left';
-    ctx.font = 'bold 6.5px monospace';
-    ctx.fillStyle = '#a5d6a7';
-    const introLines = wrapTextLines(ctx, cfg.introPoe, 420, 2);
-    introLines.forEach((line, idx) => {
-      ctx.fillText(line, 42, 42 + idx * 9);
-    });
+    // Ombre de contact sous le chat
+    ctx.fillStyle = 'rgba(8, 6, 18, 0.52)';
+    ctx.beginPath();
+    ctx.ellipse(catX, catGroundY + 1, 18, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Zones cliquables Acte 1
-    this.act1Zones = {
-      cards: [],
-      upBtns: [],
-      downBtns: [],
-      culpritBtns: [],
-      validateBtn: { x: 356, y: 223, w: 108, h: 28 },
-    };
+    const spriteMap = activeCatCfg?.sprites || {};
+    const catSpriteKey =
+      this.catPoseType === 'attack'
+        ? spriteMap.attack || spriteMap.idle || 'skunk_idle'
+        : this.catPoseType === 'hurt'
+        ? spriteMap.hurt || spriteMap.idle || 'skunk_idle'
+        : this.catPoseType === 'happy'
+        ? spriteMap.fat || spriteMap.idle || 'skunk_idle'
+        : spriteMap.idle || 'skunk_idle';
+    const catImg = assets?.get?.(catSpriteKey) || assets?.get?.('skunk_idle');
+    if (catImg && catImg.naturalWidth > 0) {
+      const drawW = Math.min(54, Math.max(36, catImg.naturalWidth * 0.92));
+      const drawH = (catImg.naturalHeight / catImg.naturalWidth) * drawW;
+      ctx.drawImage(
+        catImg,
+        Math.floor(catX - drawW / 2),
+        Math.floor(catGroundY - drawH + catBob),
+        Math.floor(drawW),
+        Math.floor(drawH)
+      );
+    }
 
-    const listTop = 60;
-    const cardH = 36;
-    const rowStride = 39;
+    // 3. Schnouki Commère sur les pavés à droite + effet visuel de poids du Klapperstein au cou
+    const playerPts = this.duel.playerScore;
+    const walkingOff = this.duel.phase === 'won' && !this.showIntro;
+    const walkStep = walkingOff ? Math.round(Math.sin(this.elapsed * 10) * 1.5) : 0;
+    const impactShakeX =
+      this.weightImpactTimer > 0.35
+        ? Math.round(Math.sin(this.elapsed * 55) * 2.5)
+        : 0;
+    const impactDropY =
+      this.weightImpactTimer > 0
+        ? Math.round(Math.sin(Math.min(1, this.weightImpactTimer / 0.85) * Math.PI) * 5)
+        : 0;
+    // Plus le chat marque de points, plus la pierre pèse lourd et tire le Schnouki vers le bas
+    const neckSagY = playerPts * 2.5 + impactDropY + walkStep;
+    const schnoukiX = Math.floor(332 + this.schnoukiWalkOff + impactShakeX);
+    const schnoukiGroundY = STAGE.floorY;
 
-    const drawCard = (id, index, drawY, isGhost = false) => {
-      const t = this.testimonyById.get(id);
-      if (!t) return;
-      const isCulprit = this.act1SelectedCulprit === id;
+    if (schnoukiX < VIEW_W + 40) {
+      // Ombre sous le Schnouki
+      ctx.fillStyle = 'rgba(8, 6, 18, 0.54)';
+      ctx.beginPath();
+      ctx.ellipse(schnoukiX, schnoukiGroundY + 1, 17, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
 
-      ctx.save();
-      if (isGhost) {
-        ctx.globalAlpha = 0.94;
+      const enemyImg =
+        assets?.get?.('schnouki_soldat') || assets?.get?.('schnouki_technicien');
+      if (enemyImg && enemyImg.naturalWidth > 0) {
+        const ew = 42;
+        const eh = Math.max(30, Math.round(44 - playerPts * 1.8));
+        ctx.save();
+        ctx.translate(schnoukiX, Math.floor(schnoukiGroundY + Math.round(neckSagY * 0.4)));
+        // Face au chat pendant le duel, puis tourne le dos pour repartir humilié à la victoire
+        ctx.scale(walkingOff ? 1 : -1, 1);
+        ctx.drawImage(enemyImg, -Math.floor(ew / 2), -eh, ew, eh);
+        ctx.restore();
       }
 
-      // Fond carte
-      ctx.fillStyle = isCulprit ? '#2b1628' : '#141a30';
-      ctx.fillRect(15, drawY, 449, cardH);
-      ctx.strokeStyle = isGhost
-        ? '#ffca28'
-        : isCulprit
-        ? '#ff7043'
-        : '#37475e';
-      ctx.lineWidth = isGhost ? 1.5 : 1;
-      ctx.strokeRect(15.5, drawY + 0.5, 448, cardH - 1);
+      // Effet visuel du Klapperstein qui lui tire sur le cou dès le 1er point marqué !
+      if (playerPts > 0) {
+        const stoneScale = 0.85 + playerPts * 0.18;
+        const stoneDropAnim =
+          this.weightImpactTimer > 0.55
+            ? -Math.round(((this.weightImpactTimer - 0.55) / 0.3) * 24)
+            : 0;
+        const stoneX = schnoukiX + (walkingOff ? 4 : -4);
+        const stoneY = Math.floor(schnoukiGroundY - 19 + neckSagY + stoneDropAnim);
 
-      // Badge rang (#1..#4)
-      ctx.fillStyle = '#1e2942';
-      ctx.fillRect(17, drawY + 2, 16, cardH - 4);
-      ctx.fillStyle = '#ffca28';
-      ctx.font = 'bold 8px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(`${index + 1}`, 25, drawY + 21);
+        this._drawKlappersteinStone(ctx, stoneX, stoneY, stoneScale, true);
 
-      // Boutons ▲ et ▼ (compatibilité tactile)
-      const upRect = { x: 35, y: drawY + 3, w: 16, h: 13 };
-      const downRect = { x: 35, y: drawY + 20, w: 16, h: 13 };
-      if (!isGhost) {
-        this.act1Zones.upBtns.push({ ...upRect, index });
-        this.act1Zones.downBtns.push({ ...downRect, index });
-        this.act1Zones.cards.push({ x: 53, y: drawY, w: 342, h: cardH, index, id });
-      }
-      this._drawButton(ctx, upRect, '▲', {
-        disabled: this.act1Solved || index === 0,
-        bg: '#1c2b45',
-        border: '#4db6ac',
-        font: 'bold 7px monospace',
-      });
-      this._drawButton(ctx, downRect, '▼', {
-        disabled: this.act1Solved || index === this.act1Order.length - 1,
-        bg: '#1c2b45',
-        border: '#4db6ac',
-        font: 'bold 7px monospace',
-      });
-
-      // En-tête témoin : Nom (Lieu) • Source
-      ctx.textAlign = 'left';
-      ctx.font = 'bold 7px monospace';
-      ctx.fillStyle = '#fff59d';
-      ctx.fillText(`${t.witness}`, 56, drawY + 11);
-      const nameW = ctx.measureText(`${t.witness}`).width;
-
-      ctx.font = '6.5px monospace';
-      ctx.fillStyle = '#90a4ae';
-      ctx.fillText(`(${t.place})`, 56 + nameW + 4, drawY + 11);
-      const placeW = ctx.measureText(`(${t.place})`).width;
-
-      ctx.fillStyle = '#80deea';
-      ctx.fillText(`• Source: ${t.source}`, 56 + nameW + placeW + 8, drawY + 11);
-
-      // Pastille Jour (surlignée dès 2 erreurs)
-      ctx.font = 'bold 6.5px monospace';
-      const dayText = t.day || '';
-      const dayW = Math.min(92, Math.max(46, Math.ceil(ctx.measureText(dayText).width) + 10));
-      const dayX = 394 - dayW;
-      const dayY = drawY + 3;
-      if (highlightDays) {
-        const pulse = 0.78 + 0.22 * Math.sin(this.elapsed * 6);
-        ctx.fillStyle = `rgba(255, 202, 40, ${pulse.toFixed(2)})`;
-        ctx.fillRect(dayX, dayY, dayW, 11);
-        ctx.strokeStyle = '#ffffff';
-        ctx.strokeRect(dayX + 0.5, dayY + 0.5, dayW - 1, 10);
-        ctx.fillStyle = '#140d00';
-      } else {
-        ctx.fillStyle = '#1f2a40';
-        ctx.fillRect(dayX, dayY, dayW, 11);
-        ctx.strokeStyle = '#455a64';
-        ctx.strokeRect(dayX + 0.5, dayY + 0.5, dayW - 1, 10);
-        ctx.fillStyle = '#cfd8dc';
-      }
-      ctx.textAlign = 'center';
-      ctx.fillText(dayText, Math.floor(dayX + dayW / 2), dayY + 8);
-
-      // Citation (2 lignes max)
-      ctx.textAlign = 'left';
-      ctx.font = '6.5px monospace';
-      ctx.fillStyle = '#eceff1';
-      const quoteLines = wrapTextLines(ctx, `« ${t.quote} »`, 336, 2);
-      quoteLines.forEach((line, lIdx) => {
-        ctx.fillText(line, 56, drawY + 21 + lIdx * 9);
-      });
-
-      // Bouton désigner le menteur
-      const culpritRect = { x: 398, y: drawY + 5, w: 62, h: 26 };
-      if (!isGhost) {
-        this.act1Zones.culpritBtns.push({ ...culpritRect, id });
-      }
-      this._drawButton(
-        ctx,
-        culpritRect,
-        isCulprit ? '★ MENTEUR' : 'MENTEUR ?',
-        {
-          disabled: this.act1Solved && !isCulprit,
-          bg: isCulprit ? '#b71c1c' : '#1b1d33',
-          hoverBg: isCulprit ? '#c62828' : '#31234a',
-          border: isCulprit ? '#ffca28' : '#607d8b',
-          fg: isCulprit ? '#fff59d' : '#cfd8dc',
-          font: 'bold 6.5px monospace',
+        // Traits de lourdeur / gouttes de sueur + impact « CLANG ! »
+        if (this.weightImpactTimer > 0.15) {
+          ctx.fillStyle = '#ffca28';
+          ctx.font = 'bold 7px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(
+            playerPts >= this.duel.pointsToWin ? 'KLAPPERSTEIN !' : '+POIDS !',
+            schnoukiX,
+            schnoukiGroundY - 46
+          );
+          // Flèches vers le bas montrant le poids qui tire sur le cou
+          ctx.fillStyle = '#ffab40';
+          ctx.fillRect(stoneX - 10, stoneY - 2, 2, 7);
+          ctx.fillRect(stoneX + 9, stoneY - 2, 2, 7);
         }
-      );
 
-      ctx.restore();
-    };
-
-    // Rendu des 4 cartes
-    this.act1Order.forEach((id, idx) => {
-      const y = listTop + idx * rowStride;
-      const isDragged = this.act1Drag && this.act1Drag.moved && this.act1Drag.index === idx;
-      if (isDragged) {
-        ctx.fillStyle = 'rgba(255, 202, 40, 0.08)';
-        ctx.fillRect(15, y, 449, cardH);
-        ctx.strokeStyle = '#ffca28';
-        ctx.setLineDash([3, 3]);
-        ctx.strokeRect(15.5, y + 0.5, 448, cardH - 1);
-        ctx.setLineDash([]);
-      } else {
-        drawCard(id, idx, y, false);
+        // Gouttes de sueur bleues quand le Schnouki souffre sous la pierre (2-3 pts)
+        if (playerPts >= 2) {
+          const dropY = Math.floor((this.elapsed * 22) % 10);
+          ctx.fillStyle = '#80deea';
+          ctx.fillRect(schnoukiX + 12, schnoukiGroundY - 38 + dropY, 2, 3);
+          ctx.fillRect(schnoukiX - 14, schnoukiGroundY - 34 + ((dropY + 5) % 10), 2, 3);
+        }
       }
-    });
-
-    // Indicateur de dépôt & carte fantôme pendant le glisser-déposer
-    if (this.act1Drag && this.act1Drag.moved) {
-      const dropY = listTop + this.act1Drag.targetIndex * rowStride - 2;
-      ctx.fillStyle = '#ffca28';
-      ctx.fillRect(15, dropY, 449, 2);
-      const ghostY = Math.max(
-        listTop - 4,
-        Math.min(listTop + 3 * rowStride + 4, Math.floor(this.act1Drag.currentY - cardH / 2))
-      );
-      drawCard(this.act1Order[this.act1Drag.index], this.act1Drag.targetIndex, ghostY, true);
     }
 
-    // Zone feedback / indice en bas à gauche
-    const fbX = 15;
-    const fbY = 219;
-    const fbW = 335;
-    const fbH = 36;
-    ctx.fillStyle = this.act1Solved
-      ? '#123022'
-      : this.act1Feedback
-      ? '#2b1b14'
-      : '#13172b';
-    ctx.fillRect(fbX, fbY, fbW, fbH);
-    ctx.strokeStyle = this.act1Solved
-      ? '#69f0ae'
-      : this.act1Feedback
-      ? '#ffab40'
-      : '#2c3852';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(fbX + 0.5, fbY + 0.5, fbW - 1, fbH - 1);
+    // Petites bulles amusées venant des terrasses à gauche quand le chat réussit une vanne ou gagne
+    if (
+      (this.duel.phase === 'feedback' && this.duel.lastResult?.isCorrect) ||
+      this.duel.phase === 'won'
+    ) {
+      const laughY = 104 + Math.round(Math.sin(this.elapsed * 6) * 2);
+      ctx.fillStyle = 'rgba(14, 18, 36, 0.88)';
+      ctx.fillRect(58, laughY, 54, 13);
+      ctx.strokeStyle = '#ffca28';
+      ctx.strokeRect(58.5, laughY + 0.5, 53, 12);
+      ctx.fillStyle = '#fff59d';
+      ctx.font = 'bold 6.5px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(this.duel.phase === 'won' ? 'BRAVO !!' : 'HAHAHA !', 85, laughY + 9);
+    }
+
+    // 4. Bulles de dialogue dans la scène haute
+    this._renderStageBubbles(ctx, assets);
+
+    ctx.restore();
+  }
+
+  _drawSpeechBubble(ctx, rect, { border = '#ffca28', speaker = '', speakerColor = '#ffca28', text = '', tailX = null, textColor = '#ffffff' }) {
+    ctx.fillStyle = 'rgba(10, 13, 28, 0.93)';
+    ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(rect.x + 0.5, rect.y + 0.5, rect.w - 1, rect.h - 1);
+
+    if (tailX !== null) {
+      const tx = Math.max(rect.x + 10, Math.min(rect.x + rect.w - 10, Math.floor(tailX)));
+      ctx.fillStyle = 'rgba(10, 13, 28, 0.93)';
+      ctx.fillRect(tx - 4, rect.y + rect.h - 1, 8, 5);
+      ctx.fillStyle = border;
+      ctx.fillRect(tx - 4, rect.y + rect.h, 1, 4);
+      ctx.fillRect(tx + 3, rect.y + rect.h, 1, 4);
+      ctx.fillRect(tx - 3, rect.y + rect.h + 4, 6, 1);
+    }
 
     ctx.textAlign = 'left';
-    ctx.font = '6.5px monospace';
-    ctx.fillStyle = this.act1Solved
-      ? '#b9f6ca'
-      : this.act1Feedback
-      ? '#ffe082'
-      : '#90a4ae';
-    const fbMsg =
-      this.act1Feedback ||
-      'Classe du 1er au dernier (glisser ou ▲/▼), puis désigne le menteur.';
-    const fbLines = wrapTextLines(ctx, fbMsg, fbW - 12, 3);
-    fbLines.forEach((line, idx) => {
-      ctx.fillText(line, fbX + 6, fbY + 11 + idx * 9);
+    let textY = rect.y + 12;
+    if (speaker) {
+      ctx.font = 'bold 6.5px monospace';
+      ctx.fillStyle = speakerColor;
+      ctx.fillText(speaker, rect.x + 8, rect.y + 10);
+      textY = rect.y + 20;
+    }
+
+    ctx.font = 'bold 7px monospace';
+    ctx.fillStyle = textColor;
+    const maxLines = speaker ? Math.max(1, Math.floor((rect.h - 16) / 9.5)) : 3;
+    const lines = wrapTextLines(ctx, text, rect.w - 16, maxLines);
+    lines.forEach((line, idx) => {
+      ctx.fillText(line, rect.x + 8, textY + idx * 9.5);
     });
+  }
 
-    // Bouton Valider / Passer à l'Acte 2
-    this._drawButton(
-      ctx,
-      this.act1Zones.validateBtn,
-      this.act1Solved ? 'ACTE 2 →' : 'VALIDER',
-      {
-        bg: this.act1Solved ? '#2e7d32' : '#00695c',
-        hoverBg: this.act1Solved ? '#388e3c' : '#00897b',
+  _renderStageBubbles(ctx, assets) {
+    const oppName = (this.data.duel.opponent || 'Schnouki Commère').toUpperCase();
+
+    if (this.showIntro) {
+      // Bulle de Poe venant du lampadaire à gauche
+      const bub = { x: 42, y: 28, w: 382, h: 48 };
+      this._drawSpeechBubble(ctx, bub, {
         border: '#ffca28',
-        fg: '#ffffff',
-        font: 'bold 8px monospace',
+        speaker: 'POE (PERCHÉ SUR LE LAMPADAIRE) :',
+        speakerColor: '#ffca28',
+        text: this.data.duel.introPoe,
+        tailX: 54,
+        textColor: '#fffde7',
+      });
+      return;
+    }
+
+    if (this.duel.phase === 'choose' && this.duel.currentRound) {
+      const bub = { x: 112, y: 28, w: 356, h: 48 };
+      this._drawSpeechBubble(ctx, bub, {
+        border: '#ff7043',
+        speaker: `${oppName} — MANCHE ${this.duel.roundNumber}`,
+        speakerColor: '#ff8a80',
+        text: `« ${this.duel.currentRound.attack} »`,
+        tailX: 332,
+        textColor: '#ffffff',
+      });
+      return;
+    }
+
+    if (this.duel.lastResult) {
+      const res = this.duel.lastResult;
+      const bub = { x: 136, y: 26, w: 334, h: 46 };
+      this._drawSpeechBubble(ctx, bub, {
+        border: res.isCorrect ? '#69f0ae' : '#ff5252',
+        speaker:
+          this.duel.phase === 'won'
+            ? `${oppName} — HUMILIÉ EN PUBLIC !`
+            : res.isCorrect
+            ? `${oppName} VEXÉ ! (+1 POUR TOI)`
+            : `${oppName} MOQUEUR ! (+1 POUR LUI)`,
+        speakerColor: res.isCorrect ? '#69f0ae' : '#ff8a80',
+        text: `« ${res.reaction} »`,
+        tailX: Math.min(440, 332 + this.schnoukiWalkOff),
+        textColor: '#ffffff',
+      });
+
+      // Commentaire de Poe en cas de mauvaise réponse (bulle depuis le lampadaire gauche)
+      if (!res.isCorrect && res.poeComment) {
+        const poeBub = { x: 10, y: 76, w: 238, h: 36 };
+        this._drawSpeechBubble(ctx, poeBub, {
+          border: '#ffca28',
+          speaker: 'POE :',
+          speakerColor: '#ffca28',
+          text: res.poeComment,
+          tailX: 34,
+          textColor: '#e8f5e9',
+        });
       }
-    );
-  }
+      return;
+    }
 
-  // ---------------- RENDU ACTE 2 ----------------
-
-  _drawScorePips(ctx, x, y, score, total, color) {
-    for (let i = 0; i < total; i++) {
-      const px = x + i * 11;
-      ctx.fillStyle = i < score ? color : '#1e263d';
-      ctx.fillRect(px, y, 8, 8);
-      ctx.strokeStyle = i < score ? '#fff59d' : '#455a64';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(px + 0.5, y + 0.5, 7, 7);
+    if (this.duel.phase === 'won') {
+      const bub = { x: 86, y: 28, w: 308, h: 34 };
+      this._drawSpeechBubble(ctx, bub, {
+        border: '#69f0ae',
+        speaker: 'PLACE DE LA RÉUNION — VICTOIRE !',
+        speakerColor: '#69f0ae',
+        text: 'Le Schnouki Commère file tête basse avec le Klapperstein au cou !',
+        textColor: '#fffde7',
+      });
     }
   }
 
-  _drawSchnoukiCommere(ctx, assets, x, y, size) {
-    ctx.fillStyle = '#24142b';
-    ctx.fillRect(x, y, size, size);
-    ctx.strokeStyle = '#ff8a80';
+  _renderBottomPanel(ctx, assets, activeCatCfg) {
+    const p = BOTTOM_PANEL;
+    ctx.fillStyle = '#0b0e1d';
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    ctx.strokeStyle = '#ffca28';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(p.x + 0.5, p.y + 0.5, p.w - 1, p.h - 1);
+    ctx.strokeStyle = '#26a69a';
     ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
+    ctx.strokeRect(p.x + 3.5, p.y + 3.5, p.w - 7, p.h - 7);
 
-    const sprite = assets?.get?.('schnouki_soldat') || assets?.get?.('schnouki_technicien');
-    if (sprite && sprite.naturalWidth > 0) {
-      ctx.save();
-      ctx.translate(x + size, y);
-      ctx.scale(-1, 1);
-      ctx.drawImage(sprite, 4, 4, size - 8, size - 8);
-      ctx.restore();
-    } else {
-      ctx.fillStyle = '#80cbc4';
-      ctx.fillRect(x + 10, y + 8, size - 20, size - 16);
-      ctx.fillStyle = '#e53935';
-      ctx.fillRect(x + 14, y + 16, 4, 4);
-      ctx.fillRect(x + 24, y + 16, 4, 4);
-    }
-    // Bulle commère miniature
-    ctx.fillStyle = '#ffca28';
-    ctx.fillRect(x + 2, y + 2, 10, 7);
-    ctx.fillStyle = '#1b140d';
-    ctx.font = 'bold 6px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('?!', x + 7, y + 7.5);
-  }
+    this.choiceBtns = [];
+    this.primaryActionBtn = null;
 
-  _renderAct2(ctx, assets, activeCatCfg) {
-    const cfg = this.data.acte2_duel;
-    const ptsToWin = cfg.pointsToWin || 3;
     const catName = (activeCatCfg?.name || 'Skunk').toUpperCase();
     const catColor = activeCatCfg?.accent || '#ffca28';
-    const portraitKey = activeCatCfg?.sprites?.portrait || 'portrait_skunk';
 
-    // Bandeau scores
-    ctx.fillStyle = '#12182d';
-    ctx.fillRect(15, 32, 449, 22);
-    ctx.strokeStyle = '#303f5e';
-    ctx.strokeRect(15.5, 32.5, 448, 21);
+    // --- INTRO ---
+    if (this.showIntro) {
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 8.5px monospace';
+      ctx.fillStyle = '#ffca28';
+      ctx.fillText(
+        (this.data.title || 'La Pierre des Bavards').toUpperCase(),
+        VIEW_W / 2,
+        p.y + 20
+      );
+      ctx.font = '6.8px monospace';
+      ctx.fillStyle = '#cfd8dc';
+      ctx.fillText(
+        `Premier à ${this.duel.pointsToWin} bonnes répliques • Aucun chrono • Souris, tactile ou touches 1–4`,
+        VIEW_W / 2,
+        p.y + 35
+      );
+      ctx.fillStyle = '#80deea';
+      ctx.fillText(
+        this.data.location || "Parvis de l'Hôtel de Ville — Place de la Réunion",
+        VIEW_W / 2,
+        p.y + 47
+      );
 
-    ctx.textAlign = 'left';
-    ctx.font = 'bold 7.5px monospace';
-    ctx.fillStyle = catColor;
-    ctx.fillText(catName, 22, 46);
-    this._drawScorePips(ctx, 72, 39, this.act2PlayerScore, ptsToWin, '#69f0ae');
-
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 7px monospace';
-    ctx.fillStyle = '#fff59d';
-    ctx.fillText(`DUEL • 1ER À ${ptsToWin} PTS`, VIEW_W / 2, 46);
-
-    ctx.textAlign = 'right';
-    ctx.font = 'bold 7px monospace';
-    ctx.fillStyle = '#ff8a80';
-    ctx.fillText((cfg.opponent || 'Schnouki Commère').toUpperCase(), 412, 46);
-    this._drawScorePips(ctx, 420, 39, this.act2EnemyScore, ptsToWin, '#ff5252');
-
-    // Arène de joute verbale
-    ctx.fillStyle = '#151228';
-    ctx.fillRect(15, 58, 449, 76);
-    ctx.strokeStyle = '#455a64';
-    ctx.strokeRect(15.5, 58.5, 448, 75);
-
-    // Portrait chat actif à gauche
-    ctx.fillStyle = '#101b2e';
-    ctx.fillRect(21, 66, 44, 44);
-    ctx.strokeStyle = catColor;
-    ctx.strokeRect(21.5, 66.5, 43, 43);
-    const catImg = assets?.get?.(portraitKey) || assets?.get?.(activeCatCfg?.sprites?.idle);
-    if (catImg && catImg.naturalWidth > 0) {
-      ctx.drawImage(catImg, 23, 68, 40, 40);
+      this.primaryActionBtn = { x: 146, y: p.y + 56, w: 188, h: 25 };
+      this._drawButton(ctx, this.primaryActionBtn, 'LANCER LE DUEL !', {
+        bg: '#00695c',
+        hoverBg: '#00897b',
+        border: '#ffca28',
+        font: 'bold 8.5px monospace',
+      });
+      return;
     }
 
-    // Portrait Schnouki Commère à droite
-    this._drawSchnoukiCommere(ctx, assets, 415, 66, 44);
-
-    // Bulle centrale
-    const bub = { x: 71, y: 61, w: 338, h: 70 };
-    ctx.fillStyle = '#0e1324';
-    ctx.fillRect(bub.x, bub.y, bub.w, bub.h);
-    ctx.strokeStyle =
-      this.act2Phase === 'won'
-        ? '#69f0ae'
-        : this.act2Phase === 'lost'
-        ? '#ff5252'
-        : '#ffca28';
-    ctx.strokeRect(bub.x + 0.5, bub.y + 0.5, bub.w - 1, bub.h - 1);
-
-    this.act2Zones = { choiceBtns: [], nextBtn: null };
-
-    if (this.act2Phase === 'choose') {
-      ctx.textAlign = 'left';
-      ctx.font = 'bold 6.5px monospace';
-      ctx.fillStyle = '#ff8a80';
-      ctx.fillText(
-        `${(cfg.opponent || 'Schnouki Commère').toUpperCase()} — TOUR ${this.act2RoundNumber}`,
-        bub.x + 8,
-        bub.y + 11
-      );
-
-      ctx.font = 'bold 7.2px monospace';
-      ctx.fillStyle = '#ffffff';
-      const atkLines = wrapTextLines(
-        ctx,
-        `« ${this.act2Round?.attack || ''} »`,
-        bub.w - 16,
-        3
-      );
-      atkLines.forEach((line, idx) => {
-        ctx.fillText(line, bub.x + 8, bub.y + 22 + idx * 9.5);
-      });
-
-      // Consigne Poe complète sur 2 lignes propres en pied de bulle
-      ctx.font = '5.8px monospace';
-      ctx.fillStyle = '#80deea';
-      const tipLines = wrapTextLines(ctx, cfg.introPoe, bub.w - 16, 2);
-      const tipStartY = tipLines.length > 1 ? bub.y + bub.h - 12 : bub.y + bub.h - 5;
-      tipLines.forEach((line, idx) => {
-        ctx.fillText(line, bub.x + 8, tipStartY + idx * 7.5);
-      });
-
-      // 4 choix mélangés
-      const startY = 139;
-      const btnH = 27;
-      const gap = 3;
-      this.act2ShuffledChoices.forEach((choice, idx) => {
-        const rect = { x: 15, y: startY + idx * (btnH + gap), w: 449, h: btnH };
-        this.act2Zones.choiceBtns.push({ ...rect, index: idx });
+    // --- CHOIX DES 4 RÉPLIQUES ---
+    if (this.duel.phase === 'choose') {
+      const startY = p.y + 6;
+      const btnH = 23;
+      const gap = 2;
+      this.duel.shuffledChoices.forEach((choice, idx) => {
+        const rect = { x: p.x + 6, y: startY + idx * (btnH + gap), w: p.w - 12, h: btnH };
+        this.choiceBtns.push({ ...rect, index: idx });
         const hovered = hitRect(this.pointerX, this.pointerY, rect);
 
-        ctx.fillStyle = hovered ? '#243554' : '#141c33';
+        ctx.fillStyle = hovered ? '#213554' : '#131a31';
         ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
-        ctx.strokeStyle = hovered ? '#ffca28' : '#3a4e70';
+        ctx.strokeStyle = hovered ? '#ffca28' : '#364a6e';
+        ctx.lineWidth = 1;
         ctx.strokeRect(rect.x + 0.5, rect.y + 0.5, rect.w - 1, rect.h - 1);
 
-        // Badge [1..4]
+        // Badge numéro 1..4
         ctx.fillStyle = hovered ? '#ffca28' : '#1e2c45';
-        ctx.fillRect(rect.x + 4, rect.y + 5, 16, 17);
+        ctx.fillRect(rect.x + 4, rect.y + 4, 15, 15);
         ctx.fillStyle = hovered ? '#140d00' : '#80deea';
         ctx.font = 'bold 7.5px monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(`${idx + 1}`, rect.x + 12, rect.y + 16);
+        ctx.fillText(`${idx + 1}`, rect.x + 11.5, rect.y + 14);
 
         ctx.textAlign = 'left';
-        ctx.font = '6.8px monospace';
-        ctx.fillStyle = hovered ? '#fff8e1' : '#e2e8f0';
-        const lines = wrapTextLines(ctx, choice.text, rect.w - 30, 2);
-        const ty = lines.length === 1 ? rect.y + 16 : rect.y + 11;
+        ctx.font = '6.6px monospace';
+        ctx.fillStyle = hovered ? '#fff8e1' : '#eceff1';
+        const lines = wrapTextLines(ctx, choice.text, rect.w - 28, 2);
+        const ty = lines.length === 1 ? rect.y + 14 : rect.y + 9.5;
         lines.forEach((line, lIdx) => {
-          ctx.fillText(line, rect.x + 25, ty + lIdx * 9.5);
+          ctx.fillText(line, rect.x + 24, ty + lIdx * 9);
         });
       });
-    } else {
-      // Phase 'feedback' | 'won' | 'lost'
-      const isRight = Boolean(this.act2LastChoice?.isCorrect);
-      ctx.textAlign = 'left';
-      ctx.font = 'bold 7.5px monospace';
-      if (this.act2Phase === 'won') {
-        ctx.fillStyle = '#69f0ae';
-        ctx.fillText(`VICTOIRE ${this.act2PlayerScore}–${this.act2EnemyScore} ! SCHNOUKI CLOUÉ SUR PLACE !`, bub.x + 8, bub.y + 13);
-      } else if (this.act2Phase === 'lost') {
-        ctx.fillStyle = '#ff5252';
-        ctx.fillText(`DÉFAITE ${this.act2PlayerScore}–${this.act2EnemyScore} ! LE SCHNOUKI FANFARONNE !`, bub.x + 8, bub.y + 13);
-      } else {
-        ctx.fillStyle = isRight ? '#69f0ae' : '#ffab40';
-        ctx.fillText(
-          isRight ? 'BIEN ENVOYÉ ! (+1 POINT)' : 'OUPS ! LE SCHNOUKI MARQUE (+1)',
-          bub.x + 8,
-          bub.y + 13
-        );
-      }
+      return;
+    }
 
-      // Réaction du Schnouki Commère
+    // --- RÉACTION APRÈS RÉPLIQUE ---
+    if (this.duel.phase === 'feedback' && this.duel.lastResult) {
+      const res = this.duel.lastResult;
+      const box = { x: p.x + 8, y: p.y + 9, w: p.w - 16, h: 48 };
+      ctx.fillStyle = res.isCorrect ? '#102b20' : '#2d151b';
+      ctx.fillRect(box.x, box.y, box.w, box.h);
+      ctx.strokeStyle = res.isCorrect ? '#69f0ae' : '#ff7043';
+      ctx.strokeRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1);
+
+      ctx.textAlign = 'left';
+      ctx.font = 'bold 7px monospace';
+      ctx.fillStyle = catColor;
+      ctx.fillText(`${catName} A RÉPLIQUÉ :`, box.x + 8, box.y + 13);
+
       ctx.font = '7px monospace';
-      ctx.fillStyle = '#ffffff';
-      const reactLines = wrapTextLines(
-        ctx,
-        `${cfg.opponent} : « ${this.act2LastChoice?.reaction || ''} »`,
-        bub.w - 16,
-        3
-      );
-      reactLines.forEach((line, idx) => {
-        ctx.fillText(line, bub.x + 8, bub.y + 27 + idx * 10);
+      ctx.fillStyle = res.isCorrect ? '#b9f6ca' : '#ffccbc';
+      const lines = wrapTextLines(ctx, `« ${res.choiceText} »`, box.w - 16, 2);
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, box.x + 8, box.y + 26 + idx * 10);
       });
 
-      // Réplique jouée rappelée en bas
-      ctx.fillStyle = isRight ? '#112c20' : '#2e161b';
-      ctx.fillRect(15, 140, 449, 32);
-      ctx.strokeStyle = isRight ? '#69f0ae' : '#ff7043';
-      ctx.strokeRect(15.5, 140.5, 448, 31);
-      ctx.textAlign = 'left';
-      ctx.font = '6.8px monospace';
-      ctx.fillStyle = isRight ? '#b9f6ca' : '#ffccbc';
-      const chosenLines = wrapTextLines(
-        ctx,
-        `${catName} : « ${this.act2LastChoice?.text || ''} »`,
-        436,
-        2
-      );
-      chosenLines.forEach((line, idx) => {
-        ctx.fillText(line, 22, 153 + idx * 10);
-      });
-
-      // Commentaire de Poe en cas de mauvaise réponse
-      if (!isRight && this.act2LastPoeComment) {
-        ctx.fillStyle = '#141c2e';
-        ctx.fillRect(15, 178, 449, 34);
-        ctx.strokeStyle = '#ffca28';
-        ctx.strokeRect(15.5, 178.5, 448, 33);
-        this._drawPoeAvatar(ctx, assets, 20, 183, 24);
-        ctx.textAlign = 'left';
-        ctx.font = 'bold 6.5px monospace';
-        ctx.fillStyle = '#ffca28';
-        ctx.fillText('POE :', 50, 191);
-        ctx.font = '6.8px monospace';
-        ctx.fillStyle = '#e8f5e9';
-        const poeLines = wrapTextLines(ctx, this.act2LastPoeComment, 405, 2);
-        poeLines.forEach((line, idx) => {
-          ctx.fillText(line, 50, 201 + idx * 9);
-        });
-      }
-
-      // Bouton d'action
-      const nextRect = { x: 148, y: 222, w: 184, h: 28 };
-      this.act2Zones.nextBtn = nextRect;
-      const btnLabel =
-        this.act2Phase === 'won'
-          ? 'VERS L’ACTE 3 →'
-          : this.act2Phase === 'lost'
-          ? 'REJOUER L’ACTE 2'
-          : 'TOUR SUIVANT →';
-      this._drawButton(ctx, nextRect, btnLabel, {
-        bg:
-          this.act2Phase === 'won'
-            ? '#2e7d32'
-            : this.act2Phase === 'lost'
-            ? '#ad1457'
-            : '#00695c',
-        hoverBg:
-          this.act2Phase === 'won'
-            ? '#388e3c'
-            : this.act2Phase === 'lost'
-            ? '#c2185b'
-            : '#00897b',
+      this.primaryActionBtn = { x: 146, y: p.y + 68, w: 188, h: 28 };
+      this._drawButton(ctx, this.primaryActionBtn, 'MANCHE SUIVANTE →', {
+        bg: '#00695c',
+        hoverBg: '#00897b',
         border: '#ffca28',
         font: 'bold 8px monospace',
       });
-    }
-  }
-
-  // ---------------- RENDU ACTE 3 ----------------
-
-  _drawDonkeyOnTile(ctx, cx, cy) {
-    const bob = Math.round(Math.sin(this.elapsed * 5) * 1);
-    const x = Math.floor(cx);
-    const y = Math.floor(cy + bob);
-    // Corps de l'âne
-    ctx.fillStyle = '#78909c';
-    ctx.fillRect(x - 9, y - 3, 15, 8);
-    // Pattes
-    ctx.fillStyle = '#455a64';
-    ctx.fillRect(x - 8, y + 5, 3, 5);
-    ctx.fillRect(x + 2, y + 5, 3, 5);
-    // Tête + grandes oreilles
-    ctx.fillStyle = '#90a4ae';
-    ctx.fillRect(x + 4, y - 8, 7, 7);
-    ctx.fillRect(x + 4, y - 13, 2, 5);
-    ctx.fillRect(x + 7, y - 13, 2, 5);
-    // Œil
-    ctx.fillStyle = '#111';
-    ctx.fillRect(x + 8, y - 6, 1, 2);
-    // Mini Klapperstein attaché au cou/dos
-    ctx.fillStyle = '#d7ccc8';
-    ctx.fillRect(x - 4, y - 8, 6, 6);
-    ctx.fillStyle = '#e53935';
-    ctx.fillRect(x - 2, y - 4, 2, 2);
-  }
-
-  _drawGoalHdvIcon(ctx, cx, cy, unlocked) {
-    const x = Math.floor(cx);
-    const y = Math.floor(cy);
-    ctx.fillStyle = unlocked ? '#f48fb1' : '#7b5563';
-    ctx.fillRect(x - 11, y - 6, 22, 13);
-    // Toit Renaissance
-    ctx.fillStyle = unlocked ? '#c62828' : '#5d3238';
-    ctx.fillRect(x - 13, y - 10, 26, 4);
-    ctx.fillRect(x - 8, y - 13, 16, 3);
-    // Fenêtres / escalier
-    ctx.fillStyle = unlocked ? '#fff59d' : '#cfd8dc';
-    ctx.fillRect(x - 7, y - 3, 3, 4);
-    ctx.fillRect(x - 1, y - 3, 3, 4);
-    ctx.fillRect(x + 5, y - 3, 3, 4);
-  }
-
-  _renderAct3(ctx) {
-    const { x: gx0, y: gy0, cellW, cellH } = GRID_ORIGIN;
-    const validNeighbors = new Set(
-      this.grid.getValidNeighbors().map(([nx, ny]) => `${nx},${ny}`)
-    );
-    const [curX, curY] = this.grid.getCurrentPos();
-    const allWitnesses = this.grid.hasAllWitnesses();
-
-    // Sous-titre consigne grille
-    ctx.textAlign = 'left';
-    ctx.font = 'bold 6.5px monospace';
-    ctx.fillStyle = '#b0bec5';
-    ctx.fillText(
-      'Clique une case adjacente (ou flèches) • Traverse les 4 témoins puis l’Hôtel de Ville',
-      gx0,
-      37
-    );
-
-    // Rendu de la grille 6x5
-    for (let y = 0; y < this.grid.rows; y++) {
-      for (let x = 0; x < this.grid.cols; x++) {
-        const px = gx0 + x * cellW;
-        const py = gy0 + y * cellH;
-        const blocked = this.grid.isBlocked(x, y);
-        const visited = this.grid.isVisited(x, y);
-        const isCurrent = x === curX && y === curY;
-        const isGoal = this.grid.isGoal(x, y);
-        const isStart = this.grid.isStart(x, y);
-        const witness = this.grid.getWitnessAt(x, y);
-        const isValidNext = validNeighbors.has(`${x},${y}`);
-        const isHover = hitRect(this.pointerX, this.pointerY, {
-          x: px,
-          y: py,
-          w: cellW,
-          h: cellH,
-        });
-
-        // Fond de case
-        if (blocked) {
-          ctx.fillStyle = '#241620';
-        } else if (isCurrent) {
-          ctx.fillStyle = '#332b16';
-        } else if (visited) {
-          ctx.fillStyle = '#222833';
-        } else if (isValidNext && isHover) {
-          ctx.fillStyle = '#204542';
-        } else if (isValidNext) {
-          ctx.fillStyle = '#182f3a';
-        } else {
-          ctx.fillStyle = (x + y) % 2 === 0 ? '#161c30' : '#192138';
-        }
-        ctx.fillRect(px, py, cellW - 1, cellH - 1);
-
-        // Bordure
-        ctx.strokeStyle = isCurrent
-          ? '#ffca28'
-          : isValidNext
-          ? '#4db6ac'
-          : blocked
-          ? '#5d3744'
-          : '#2b3650';
-        ctx.lineWidth = isCurrent || (isValidNext && isHover) ? 1.5 : 1;
-        ctx.strokeRect(px + 0.5, py + 0.5, cellW - 2, cellH - 2);
-
-        if (blocked) {
-          // Barricade pixel art
-          ctx.fillStyle = '#6d4c41';
-          ctx.fillRect(px + 6, py + 11, cellW - 13, 5);
-          ctx.fillRect(px + 6, py + 22, cellW - 13, 5);
-          ctx.fillStyle = '#a1887f';
-          ctx.fillRect(px + 10, py + 7, 4, cellH - 15);
-          ctx.fillRect(px + cellW - 15, py + 7, 4, cellH - 15);
-          continue;
-        }
-
-        // Marque case jouable
-        if (isValidNext) {
-          const pulse = 0.5 + 0.5 * Math.sin(this.elapsed * 5);
-          ctx.fillStyle = `rgba(128, 222, 234, ${(0.35 + pulse * 0.45).toFixed(2)})`;
-          ctx.fillRect(px + cellW / 2 - 2, py + cellH / 2 - 2, 4, 4);
-        }
-
-        if (isStart) {
-          ctx.fillStyle = '#80deea';
-          ctx.font = 'bold 5.5px monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText('DÉPART', px + cellW / 2, py + 9);
-        }
-
-        if (isGoal) {
-          this._drawGoalHdvIcon(ctx, px + cellW / 2, py + cellH / 2 - 1, allWitnesses);
-          ctx.fillStyle = allWitnesses ? '#ffca28' : '#b0bec5';
-          ctx.font = 'bold 5.5px monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText('H. DE VILLE', px + cellW / 2, py + cellH - 4);
-        }
-
-        if (witness) {
-          const wDone = this.grid.isWitnessVisited(witness.id);
-          ctx.fillStyle = wDone ? '#1b5e20' : '#31234a';
-          ctx.fillRect(px + 3, py + 3, cellW - 7, 13);
-          ctx.strokeStyle = wDone ? '#69f0ae' : '#ffca28';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(px + 3.5, py + 3.5, cellW - 8, 12);
-          ctx.fillStyle = wDone ? '#b9f6ca' : '#fff59d';
-          ctx.font = 'bold 6px monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText(
-            wDone ? `✓${witness.name}` : witness.name,
-            px + cellW / 2,
-            py + 12
-          );
-        }
-      }
+      return;
     }
 
-    // Tracé continu du chemin parcouru
-    if (this.grid.path.length > 1) {
-      ctx.save();
-      ctx.strokeStyle = '#ffca28';
-      ctx.lineWidth = 3;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      this.grid.path.forEach(([x, y], idx) => {
-        const cx = gx0 + x * cellW + cellW / 2;
-        const cy = gy0 + y * cellH + cellH / 2 + 2;
-        if (idx === 0) ctx.moveTo(cx, cy);
-        else ctx.lineTo(cx, cy);
-      });
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Âne + Klapperstein sur la case courante
-    this._drawDonkeyOnTile(
-      ctx,
-      gx0 + curX * cellW + cellW / 2,
-      gy0 + curY * cellH + cellH / 2 + 4
-    );
-
-    // --- Panneau droit : Jauge de patience, Témoins & Boutons ---
-    const rx = 268;
-    const rw = 196;
-
-    // 1. Jauge de patience de l'âne
-    const steps = this.grid.getSteps();
-    const maxSteps = this.grid.maxSteps;
-    const remaining = this.grid.getRemainingSteps();
-    const ratio = remaining / Math.max(1, maxSteps);
-    const barColor =
-      ratio > 0.45 ? '#69f0ae' : ratio > 0.2 ? '#ffca28' : '#ff5252';
-    const mood =
-      remaining === 0 ? 'À bout !' : ratio > 0.45 ? 'Calme' : 'Impatient';
-
-    ctx.fillStyle = '#13192e';
-    ctx.fillRect(rx, 42, rw, 46);
-    ctx.strokeStyle = '#37475e';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(rx + 0.5, 42.5, rw - 1, 45);
-
-    ctx.textAlign = 'left';
-    ctx.font = 'bold 7px monospace';
-    ctx.fillStyle = '#ffca28';
-    ctx.fillText('PATIENCE DE L’ÂNE', rx + 7, 54);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = barColor;
-    ctx.fillText(`${mood}`, rx + rw - 7, 54);
-
-    // Barre de jauge
-    ctx.fillStyle = '#0a0e1a';
-    ctx.fillRect(rx + 7, 60, rw - 14, 11);
-    ctx.fillStyle = barColor;
-    ctx.fillRect(rx + 8, 61, Math.round((rw - 16) * ratio), 9);
-    ctx.strokeStyle = '#455a64';
-    ctx.strokeRect(rx + 7.5, 60.5, rw - 15, 10);
-
-    ctx.textAlign = 'left';
-    ctx.font = '6.5px monospace';
-    ctx.fillStyle = '#cfd8dc';
-    ctx.fillText(`Pas : ${steps} / ${maxSteps}`, rx + 7, 82);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#fff59d';
-    ctx.fillText(`Reste : ${remaining}`, rx + rw - 7, 82);
-
-    // 2. Liste des 4 témoins
-    ctx.fillStyle = '#13192e';
-    ctx.fillRect(rx, 94, rw, 74);
-    ctx.strokeStyle = '#37475e';
-    ctx.strokeRect(rx + 0.5, 94.5, rw - 1, 73);
-
-    ctx.textAlign = 'left';
-    ctx.font = 'bold 7px monospace';
-    ctx.fillStyle = allWitnesses ? '#69f0ae' : '#80deea';
-    ctx.fillText(
-      `TÉMOINS TRAVERSÉS (${this.grid.visitedWitnesses.size}/${this.grid.witnesses.length})`,
-      rx + 7,
-      106
-    );
-
-    this.grid.witnesses.forEach((w, idx) => {
-      const done = this.grid.isWitnessVisited(w.id);
-      const wy = 120 + idx * 12;
-      ctx.font = 'bold 6.8px monospace';
-      ctx.fillStyle = done ? '#69f0ae' : '#cfd8dc';
+    // --- DÉFAITE (REJOUER IMMÉDIATEMENT) ---
+    if (this.duel.phase === 'lost') {
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 9px monospace';
+      ctx.fillStyle = '#ff8a80';
       ctx.fillText(
-        `${done ? '[✓]' : '[ ]'} ${w.name}`,
-        rx + 9,
-        wy
+        `LE SCHNOUKI COMMÈRE L’EMPORTE (${this.duel.playerScore}–${this.duel.enemyScore}) !`,
+        VIEW_W / 2,
+        p.y + 25
       );
-      ctx.textAlign = 'right';
-      ctx.font = '6px monospace';
-      ctx.fillStyle = '#78909c';
-      ctx.fillText(`(${w.pos[0]},${w.pos[1]})`, rx + rw - 8, wy);
-      ctx.textAlign = 'left';
-    });
+      ctx.font = '7px monospace';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(
+        'Aucune pénalité ! Relève le défi et retourne ses piques contre lui.',
+        VIEW_W / 2,
+        p.y + 45
+      );
 
-    // 3. Boutons Annuler un pas & Recommencer (toujours accessibles)
-    const undoRect = { x: rx, y: 174, w: rw, h: 25 };
-    const restartRect = { x: rx, y: 204, w: rw, h: 25 };
-    this.act3Zones = { undoBtn: undoRect, restartActBtn: restartRect };
+      this.primaryActionBtn = { x: 146, y: p.y + 64, w: 188, h: 28 };
+      this._drawButton(ctx, this.primaryActionBtn, 'REJOUER LE DUEL', {
+        bg: '#ad1457',
+        hoverBg: '#c2185b',
+        border: '#ffca28',
+        font: 'bold 8.5px monospace',
+      });
+      return;
+    }
 
-    this._drawButton(ctx, undoRect, '↶ ANNULER UN PAS', {
-      disabled: steps === 0,
-      bg: '#1c2b45',
-      hoverBg: '#273c61',
-      border: '#80deea',
-      font: 'bold 7.5px monospace',
-    });
-    this._drawButton(ctx, restartRect, '↺ RECOMMENCER LA GRILLE', {
-      bg: '#2b1e38',
-      hoverBg: '#3e2b52',
-      border: '#ffab91',
-      font: 'bold 7px monospace',
-    });
+    // --- VICTOIRE & CONCLUSION ---
+    if (this.duel.phase === 'won') {
+      const reward = this.data.reward || {};
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 9.5px monospace';
+      ctx.fillStyle = '#69f0ae';
+      ctx.fillText(
+        `VICTOIRE ${this.duel.playerScore}–${this.duel.enemyScore} ! LE KLAPPERSTEIN AU COU !`,
+        VIEW_W / 2,
+        p.y + 22
+      );
+      ctx.font = '7px monospace';
+      ctx.fillStyle = '#fff59d';
+      ctx.fillText(
+        'Le Schnouki Commère repart humilié devant toute la Place de la Réunion !',
+        VIEW_W / 2,
+        p.y + 37
+      );
 
-    // Barre de message bas (rejets ou progression)
-    ctx.fillStyle =
-      this.act3MessageTone === 'warn'
-        ? '#2e161b'
-        : this.act3MessageTone === 'ok'
-        ? '#123022'
-        : '#12182d';
-    ctx.fillRect(15, 236, 449, 20);
-    ctx.strokeStyle =
-      this.act3MessageTone === 'warn'
-        ? '#ff7043'
-        : this.act3MessageTone === 'ok'
-        ? '#69f0ae'
-        : '#2c3852';
-    ctx.strokeRect(15.5, 236.5, 448, 19);
+      // Bandeau récompense
+      ctx.fillStyle = '#142c22';
+      ctx.fillRect(62, p.y + 45, 356, 18);
+      ctx.strokeStyle = '#69f0ae';
+      ctx.strokeRect(62.5, p.y + 45.5, 355, 17);
+      ctx.font = 'bold 6.8px monospace';
+      ctx.fillStyle = '#b9f6ca';
+      ctx.fillText(
+        `CARNET DÉBLOQUÉ : LE KLAPPERSTEIN  •  BONUS : +${reward.healAmount || 0} PV & +${reward.superGaugeBonus || 0}% STATIQUE`,
+        VIEW_W / 2,
+        p.y + 56.5
+      );
 
-    ctx.textAlign = 'left';
-    ctx.font = 'bold 6.5px monospace';
-    ctx.fillStyle =
-      this.act3MessageTone === 'warn'
-        ? '#ffccbc'
-        : this.act3MessageTone === 'ok'
-        ? '#b9f6ca'
-        : '#90a4ae';
-    const bottomMsg =
-      this.act3Message ||
-      (allWitnesses
-        ? 'Tous les témoins sont prévenus ! File vers l’Hôtel de Ville (5,4) !'
-        : `Départ (${this.grid.start[0]},${this.grid.start[1]}) → 4 témoins → Hôtel de Ville (${this.grid.goal[0]},${this.grid.goal[1]}) en ${maxSteps} pas max.`);
-    ctx.fillText(bottomMsg, 22, 249);
+      this.primaryActionBtn = { x: 146, y: p.y + 70, w: 188, h: 28 };
+      this._drawButton(ctx, this.primaryActionBtn, 'REPRENDRE MULHOUSE', {
+        bg: '#2e7d32',
+        hoverBg: '#388e3c',
+        border: '#ffca28',
+        font: 'bold 8.5px monospace',
+      });
+    }
   }
 
-  // ---------------- RENDU CONCLUSION ----------------
+  render(ctx, assets = null, activeCatCfg = null) {
+    if (!this.active) return;
 
-  _renderConclusion(ctx, assets) {
-    const reward = this.data.reward || {};
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = Math.max(0.15, this.fadeAlpha);
 
-    ctx.fillStyle = '#121b2d';
-    ctx.fillRect(24, 42, 432, 160);
-    ctx.strokeStyle = '#ffca28';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(24.5, 42.5, 431, 159);
+    // Fond global sombre sous la modale
+    ctx.fillStyle = '#090b18';
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
-    this._drawPoeAvatar(ctx, assets, 42, 60, 48);
-    this._drawMiniKlapperstein(ctx, 412, 66, 28);
+    // 1. Scène vivante Place de la Réunion (Hôtel de Ville, terrasses, Chat vs Schnouki Commère)
+    this._renderStageScene(ctx, assets, activeCatCfg);
 
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 12px monospace';
-    ctx.fillStyle = '#69f0ae';
-    ctx.fillText('AFFAIRE CLASSÉE !', VIEW_W / 2, 68);
+    // 2. Barre supérieure (titre, score, Recommencer, Quitter)
+    this._renderHeader(ctx, activeCatCfg);
 
-    ctx.font = 'bold 7.5px monospace';
-    ctx.fillStyle = '#fff59d';
-    ctx.fillText('Le Klapperstein a fait son œuvre sur la Place de la Réunion !', VIEW_W / 2, 86);
+    // 3. Panneau inférieur RPG 16-bit (intro, 4 répliques mélangées, réactions ou conclusion)
+    this._renderBottomPanel(ctx, assets, activeCatCfg);
 
-    ctx.font = '7px monospace';
-    ctx.fillStyle = '#e2e8f0';
-    const summary =
-      'Rumeur démontée, Schnouki Commère cloué sur place et tournée de l’âne bouclée devant l’Hôtel de Ville. Les bretzels mulhousiens sont saufs !';
-    const lines = wrapTextLines(ctx, summary, 290, 4);
-    lines.forEach((line, idx) => {
-      ctx.fillText(line, VIEW_W / 2, 108 + idx * 11);
-    });
+    ctx.restore();
 
-    // Encart récompenses
-    ctx.fillStyle = '#192a22';
-    ctx.fillRect(88, 156, 304, 34);
-    ctx.strokeStyle = '#69f0ae';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(88.5, 156.5, 303, 33);
-
-    ctx.font = 'bold 7px monospace';
-    ctx.fillStyle = '#b9f6ca';
-    ctx.fillText('FICHE CARNET DÉBLOQUÉE : LE KLAPPERSTEIN', VIEW_W / 2, 170);
-    ctx.fillStyle = '#ffca28';
-    ctx.fillText(
-      `BONUS : +${reward.healAmount || 0} PV • +${reward.superGaugeBonus || 0}% STATIQUE`,
-      VIEW_W / 2,
-      183
-    );
-
-    this._drawButton(ctx, this.conclusionBtn, 'REPRENDRE MULHOUSE', {
-      bg: '#2e7d32',
-      hoverBg: '#388e3c',
-      border: '#ffca28',
-      font: 'bold 8.5px monospace',
-    });
+    // 4. Bandeau FLASH INFO éphémère (placé en bas sur l'intro, ou juste sous le header en jeu pour ne jamais masquer les 4 choix)
+    this.renderFlashBanner(ctx, this.showIntro ? 'bottom' : 'top');
   }
 
   getSnapshot() {
     return {
       active: this.active,
-      currentAct: this.currentAct,
+      showIntro: this.showIntro,
       completed: this.completed,
       rewardGranted: this.rewardGranted,
-      act1Order: this.act1Order.slice(),
-      act1SelectedCulprit: this.act1SelectedCulprit,
-      act1Errors: this.act1Errors,
-      act1Solved: this.act1Solved,
-      act2PlayerScore: this.act2PlayerScore,
-      act2EnemyScore: this.act2EnemyScore,
-      act2Phase: this.act2Phase,
-      act3Steps: this.grid.getSteps(),
-      act3Remaining: this.grid.getRemainingSteps(),
-      act3Witnesses: [...this.grid.visitedWitnesses],
-      act3Won: this.grid.won,
+      duel: this.duel.getSnapshot(),
     };
   }
 }

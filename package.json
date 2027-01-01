@@ -19,7 +19,7 @@
     "test:arche": "node scripts/test_sainte_odile_mastermind.mjs",
     "test:source": "node scripts/test_sainte_odile_pipedream.mjs",
     "test:sainte-odile": "node scripts/test_sainte_odile_level.mjs",
-    "test:klapperstein": "node tests/klapperstein-acte3.test.js",
+    "test:klapperstein": "node tests/klapperstein-duel.test.js",
     "test": "npm run test:combat && npm run test:crouch && npm run test:mobile-crouch && npm run test:powers && npm run test:arsenal && npm run test:temple && npm run test:poe && npm run test:meio && npm run test:arche && npm run test:source && npm run test:sainte-odile && npm run test:klapperstein"
   },
   "devDependencies": {

@@ -568,10 +568,10 @@ class MulhouseGame {
     return this.poeModal.getSnapshot();
   }
 
-  openKlappersteinModal({ act = null, debug = false } = {}) {
+  openKlappersteinModal({ forceRestart = false } = {}) {
     if (this.mode === KLAPPERSTEIN_MODAL && this.klappersteinModal.isOpen()) {
-      if (act === 1 || act === 2 || act === 3) {
-        this.klappersteinModal.jumpToAct(act);
+      if (forceRestart) {
+        this.klappersteinModal.restartDuel(this.audio);
       }
       return true;
     }
@@ -589,8 +589,7 @@ class MulhouseGame {
     this.input.clearTouch();
 
     this.klappersteinModal.open({
-      act,
-      debug,
+      forceRestart,
       flashInfo: this.flashInfo,
       audio: this.audio,
       onClose: () => {
@@ -627,7 +626,7 @@ class MulhouseGame {
     return true;
   }
 
-  _enterKlappersteinDebug(act = null) {
+  _enterKlappersteinDebug(forceRestart = false) {
     if (this.mode !== 'playing' && this.mode !== KLAPPERSTEIN_MODAL) {
       this.startMission(this.player.activeIndex || 0, false);
     }
@@ -639,7 +638,7 @@ class MulhouseGame {
     this.activeArena = null;
     this.player.x = 4496;
     this.player.y = this.level.groundY - this.player.h;
-    this.openKlappersteinModal({ act, debug: true });
+    this.openKlappersteinModal({ forceRestart: Boolean(forceRestart) });
     return this.klappersteinModal.getSnapshot();
   }
 
@@ -650,26 +649,13 @@ class MulhouseGame {
     this.syncCanvasViewport();
     this.loop.start();
 
-    // Raccourcis debug URL : ?debug=poe | hdv | temple | bob | boss | dropoff | grandrue | meio | lore | modal-hdv | modal-cathedrale | modal-bibliotheque | klapperstein(-1|-2|-3)
+    // Raccourcis debug URL : ?debug=poe | hdv | temple | bob | boss | dropoff | grandrue | meio | lore | modal-hdv | modal-cathedrale | modal-bibliotheque | klapperstein
     const params = new URLSearchParams(window.location.search);
     const dbg = params.get('debug');
-    if (
-      dbg === 'klapperstein' ||
-      dbg === 'klapperstein-1' ||
-      dbg === 'klapperstein-2' ||
-      dbg === 'klapperstein-3'
-    ) {
-      const actParam =
-        dbg === 'klapperstein-1'
-          ? 1
-          : dbg === 'klapperstein-2'
-          ? 2
-          : dbg === 'klapperstein-3'
-          ? 3
-          : null;
+    if (dbg === 'klapperstein') {
       this.startMission(0, false);
       this.fleeingCrowd.clear();
-      this._enterKlappersteinDebug(actParam);
+      this._enterKlappersteinDebug(params.get('reset') === '1');
     } else if (
       dbg === 'modal-hdv' ||
       dbg === 'modal-cathedrale' ||

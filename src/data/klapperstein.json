@@ -1,258 +1,185 @@
 {
-  "id": "klapperstein-hotel-de-ville",
-  "title": "La Pierre des Bavards",
-  "location": "Parvis de l'Hôtel de Ville — Place de la Réunion",
+  "id": "klapperstein-duel-schnoukis",
+  "title": "La Pierre des Bavards — Duel de Mauvaises Langues",
+  "era": "present-day",
+  "location": "Parvis de l'Hôtel de Ville — Place de la Réunion (Mulhouse)",
   "storageKey": "elsass_attack_klapperstein_v1",
   "ui": {
     "noTimer": true,
-    "allowUndoStep": true,
     "allowRestart": true,
-    "flashInfoOnStart": "FLASH INFO — Un Schnouki répand des ragots devant l'Hôtel de Ville. Le Klapperstein frémit sur son crochet.",
-    "flashInfoOnWin": "FLASH INFO — Affaire classée : la mauvaise langue repart avec la pierre au cou. Les bretzels sont saufs."
+    "flashInfoOnStart": "FLASH INFO — Un Schnouki balance des vacheries sur les chats devant l'Hôtel de Ville. Les terrasses sortent les téléphones.",
+    "flashInfoOnWin": "FLASH INFO — Le Schnouki est humilié en public et repart avec le Klapperstein autour du cou. Les chats retournent faire la sieste."
   },
-  "acte1_rumeurs": {
-    "introPoe": "Quatre versions qui se contredisent sur la farine de Hans. Remets les témoignages dans l'ordre chronologique et désigne le menteur.",
-    "highlightDaysAfterErrors": 2,
-    "errorHint": "Regarde bien qui a parlé en premier : on ne peut pas répéter le mercredi une rumeur qu'on lançait déjà le lundi.",
-    "culpritId": "matthis",
-    "chronologicalOrder": ["matthis", "ursel", "claus", "barbel"],
-    "testimonies": [
-      {
-        "id": "barbel",
-        "witness": "Barbel",
-        "role": "Lavandière",
-        "place": "Lavoir",
-        "requiredItem": "battoir",
-        "day": "Mardi après-midi",
-        "source": "Claus",
-        "quote": "Claus me l’a dit mardi après-midi : de la farine au plâtre !"
-      },
-      {
-        "id": "claus",
-        "witness": "Claus",
-        "role": "Tonnelier",
-        "place": "Tonnellerie",
-        "requiredItem": "cruche_pleine",
-        "day": "Mardi matin",
-        "source": "Ursel",
-        "quote": "Je le tiens d’Ursel, mardi matin : il y met de la craie."
-      },
-      {
-        "id": "ursel",
-        "witness": "Ursel",
-        "role": "Marchande",
-        "place": "Marché",
-        "requiredItem": "bretzel",
-        "day": "Lundi soir",
-        "source": "Matthis",
-        "quote": "Matthis me l’a soufflé lundi soir : une farine mêlée de cendre."
-      },
-      {
-        "id": "matthis",
-        "witness": "Matthis",
-        "role": "Prêteur sur gages",
-        "place": "Place de la Réunion",
-        "requiredItem": null,
-        "day": "Mercredi",
-        "source": "Barbel",
-        "quote": "C’est Barbel qui me l’a appris mercredi. Moi, j’ai juste dit qu’elle était un peu grise."
-      }
-    ]
-  },
-  "acte2_duel": {
+  "duel": {
     "mode": "monkey-island-klapperstein",
+    "protagonists": ["skunk", "coco", "poppy"],
     "opponent": "Schnouki Commère",
     "pointsToWin": 3,
     "noRepeatAttacks": true,
     "instantRetryOnLoss": true,
-    "introPoe": "Il nie en bloc et te provoque en duel de mauvaises langues ! Choisis la réplique qui le cloue sur place.",
+    "introPoe": "Il essaie de te ridiculiser sur tes habitudes de chat devant toute la place ! Retourne ses piques contre lui pour lui coller le Klapperstein au cou.",
     "rounds": [
       {
-        "id": "d1",
-        "attack": "J’ai dit à toute la Place de la Réunion que tu ne savais même pas miauler en rythme !",
+        "id": "c1",
+        "attack": "Tout Mulhouse sait que tu dors 18 heures par jour, gros fainéant !",
         "choices": [
           {
-            "text": "Et moi j’ai dit à tout le monde que ton casque était juste un bocal à cornichons.",
+            "text": "Et pourtant je suis quand même plus réveillé que toi en plein envahissement.",
             "isCorrect": true,
-            "reaction": "Quoi ?! C’est du verre blindé galactique ! Arrêtez de rire !"
+            "reaction": "Hein ?! Mais… je suis super alerte ! Arrêtez de rire à la terrasse !"
+          },
+          {
+            "text": "C’est faux, je dors 19 heures !",
+            "isCorrect": false,
+            "reaction": "Merci de confirmer devant toute la Place de la Réunion !"
+          },
+          {
+            "text": "C’est de la méditation féline, tu ne peux pas comprendre.",
+            "isCorrect": false,
+            "reaction": "De la méditation en ronflant ? Zéro crédibilité !"
+          },
+          {
+            "text": "Zzz… pardon, tu disais quoi ?",
+            "isCorrect": false,
+            "reaction": "Il s’endort en plein duel ! Filez-lui la pierre !"
+          }
+        ]
+      },
+      {
+        "id": "c2",
+        "attack": "Aucune dignité ! Tu te lèches les endroits intimes en plein milieu du salon devant les invités !",
+        "choices": [
+          {
+            "text": "Dis juste que t’es jaloux de ma souplesse, espèce de piquet vert.",
+            "isCorrect": true,
+            "reaction": "Je… je suis très souple ! Regarde ! *CRAC* … Aïe, mon dos !"
+          },
+          {
+            "text": "Les invités n’avaient qu’à regarder ailleurs !",
+            "isCorrect": false,
+            "reaction": "L’excuse de mauvaise foi ! Tout le monde te juge !"
+          },
+          {
+            "text": "C’est une question d’hygiène !",
+            "isCorrect": false,
+            "reaction": "Trop sérieux ! Le public est mort de rire !"
+          },
+          {
+            "text": "Attends, j’ai justement un petit truc à nettoyer là…",
+            "isCorrect": false,
+            "reaction": "Beurk ! Pas devant l’Hôtel de Ville !"
+          }
+        ]
+      },
+      {
+        "id": "c3",
+        "attack": "Tu passes ta vie à faire tomber les verres de la table en regardant les gens dans les yeux !",
+        "choices": [
+          {
+            "text": "Je teste la gravité. Toi, tu testes la patience de toute la galaxie.",
+            "isCorrect": true,
+            "reaction": "Quoi ?! Je suis un envahisseur très agréable à vivre !"
+          },
+          {
+            "text": "Le verre m’avait regardé de travers !",
+            "isCorrect": false,
+            "reaction": "Un verre ne regarde personne, boule de poils !"
+          },
+          {
+            "text": "C’était un accident ! (Quatorze fois de suite.)",
+            "isCorrect": false,
+            "reaction": "Aveu complet ! La pierre est pour toi !"
           },
           {
             "text": "C’est celui qui dit qui y est !",
             "isCorrect": false,
-            "reaction": "Niveau cour de récré… Mon pistolet à bulles est plus percutant."
-          },
-          {
-            "text": "Attends, j’avais une super vanne mais j’ai vu un pigeon.",
-            "isCorrect": false,
-            "reaction": "Haha ! Même les pigeons de la place ont plus de répondant !"
-          },
-          {
-            "text": "Je chante très bien sous la douche, d’abord.",
-            "isCorrect": false,
-            "reaction": "Un chat sous la douche ? Encore un mensonge !"
+            "reaction": "Niveau cour de récré… Tu fais peine à voir !"
           }
         ]
       },
       {
-        "id": "d2",
-        "attack": "On raconte que tu fais tes griffes sur les dossiers du Maire !",
+        "id": "c4",
+        "attack": "On m’a dit que tu perdais tous tes moyens dès qu’il y a un carton vide par terre !",
         "choices": [
           {
-            "text": "Faux, c’était déjà illisible avant que j’arrive.",
+            "text": "Au moins moi je rentre dedans par choix. Toi tu vis coincé dans un bocal à cornichons.",
             "isCorrect": true,
-            "reaction": "Hein ? Attends… pourquoi toute la place applaudit ?!"
+            "reaction": "C’est un casque pressurisé haute technologie ! Arrêtez de taper dessus !"
           },
           {
-            "text": "Miroir magique ! (Si si, ça compte encore en 2027.)",
+            "text": "C’est pas un carton, c’est un appartement T2 !",
             "isCorrect": false,
-            "reaction": "Pathétique ! Tu vas finir avec la pierre autour du cou !"
+            "reaction": "Un T2 chez Amazon ? Pathétique !"
           },
           {
-            "text": "Ce n’est pas moi, c’est le vent !",
+            "text": "Où ça un carton ?! Il est grand ?",
             "isCorrect": false,
-            "reaction": "Le vent a des coussinets maintenant ?"
+            "reaction": "Haha ! Il a déjà oublié le duel !"
           },
           {
-            "text": "Je ne réponds pas aux gens qui n’ont pas de moustaches.",
+            "text": "Je préfère les sacs en papier, d’abord.",
             "isCorrect": false,
-            "reaction": "Belle tentative de fuite, boule de poils !"
+            "reaction": "C’est encore pire !"
           }
         ]
       },
       {
-        "id": "d3",
-        "attack": "Tout Mulhouse sait que tu as peur des aspirateurs !",
+        "id": "c5",
+        "attack": "Tout le quartier te déteste parce que tu pètes un câble et tu cours partout à 3 heures du matin !",
         "choices": [
           {
-            "text": "Toi, tu as peur d’un caillou avec une langue qui tire la tronche.",
+            "text": "Je chasse les fantômes invisibles. Vu ta tronche, j’aurais dû commencer par toi.",
             "isCorrect": true,
-            "reaction": "Grrr… Ne me rappelle pas cette pierre horrible !"
+            "reaction": "Ma tronche ?! Je suis considéré comme un canon de beauté sur ma planète !"
           },
           {
-            "text": "Ah oui ? Eh bien… ton vaisseau est garé sur une place handicapé !",
+            "text": "C’est mon cardio du matin !",
             "isCorrect": false,
-            "reaction": "Hors sujet ! Et j’ai mis mon disque bleu !"
+            "reaction": "À 3h du mat dans le couloir ? Tes voisins t’adorent !"
           },
           {
-            "text": "C’est faux, je fais juste une retraite stratégique sous le canapé.",
+            "text": "J’avais vu une poussière bouger !",
             "isCorrect": false,
-            "reaction": "Une retraite de quatre heures ? Bravo le héros !"
+            "reaction": "Une poussière… Bravo le grand prédateur !"
           },
           {
-            "text": "Miaou ? (J’ai oublié ma réplique.)",
+            "text": "Miroir magique !",
             "isCorrect": false,
-            "reaction": "Tu vois ! Zéro répartie !"
+            "reaction": "Zéro répartie ! Tu perds le point !"
           }
         ]
       },
       {
-        "id": "d4",
-        "attack": "J’ai lancé la rumeur que tu mangeais des croquettes premier prix !",
+        "id": "c6",
+        "attack": "Quelle classe… tu vomis des boules de poils sur le tapis tout neuf juste à côté du carrelage !",
         "choices": [
           {
-            "text": "Venant d’un gars qui a la même couleur qu’une knack périmée, j’encaisse.",
+            "text": "C’est de l’art moderne. Toujours plus digeste que tes discours de conquête.",
             "isCorrect": true,
-            "reaction": "Une… une knack ?! Mon teint est tendance sur ma planète !"
+            "reaction": "Nooon ! Même les passants applaudissent ! Je me rends !"
           },
           {
-            "text": "Elles étaient en promo au marché !",
+            "text": "Le tapis amortit mieux !",
             "isCorrect": false,
-            "reaction": "Aveu complet ! La place entière a entendu !"
+            "reaction": "Merci pour ce détail dégoûtant ! Toute la place grimace !"
           },
           {
-            "text": "Attends, je demande à Poe, il a un meilleur vocabulaire.",
+            "text": "C’était pour faire un cadeau !",
             "isCorrect": false,
-            "reaction": "Pas d’appel à un corbeau ! Débrouille-toi !"
+            "reaction": "Un cadeau qui fait « bleuargh » ? Non merci !"
           },
           {
-            "text": "Toi-même, face de bretzel !",
+            "text": "Attends, je demande à Poe de répondre à ma place.",
             "isCorrect": false,
-            "reaction": "C’est tiède… Très tiède."
-          }
-        ]
-      },
-      {
-        "id": "d5",
-        "attack": "Personne ne te respecte, tu passes ta vie à te lécher le coude !",
-        "choices": [
-          {
-            "text": "Au moins, moi, je nettoie ce que je touche. Toi, tu laisses des traces sur le grès rose.",
-            "isCorrect": true,
-            "reaction": "C’est de la bave cosmique biodégradable ! Argh !"
-          },
-          {
-            "text": "C’est du yoga félin, tu ne peux pas comprendre.",
-            "isCorrect": false,
-            "reaction": "Du yoga… On dirait surtout une panne de batterie !"
-          },
-          {
-            "text": "Jaloux, parce que tu n’arrives pas à toucher le tien !",
-            "isCorrect": false,
-            "reaction": "J’ai des bras télescopiques, raté !"
-          },
-          {
-            "text": "Je… euh… regarde là-bas, une soucoupe !",
-            "isCorrect": false,
-            "reaction": "On me la fait pas deux fois !"
-          }
-        ]
-      },
-      {
-        "id": "d6",
-        "attack": "Ma langue est plus acérée qu’un sabre laser !",
-        "choices": [
-          {
-            "text": "Super, tu vas pouvoir couper le munster, parce que niveau vannes c’est mou.",
-            "isCorrect": true,
-            "reaction": "Nooon ! Ma réputation de terreur galactique est ruinée !"
-          },
-          {
-            "text": "Et mes griffes sont plus pointues que tes oreilles !",
-            "isCorrect": false,
-            "reaction": "Bof… On dirait une rime de carte postale."
-          },
-          {
-            "text": "Fais gaffe à ne pas te mordre avec.",
-            "isCorrect": false,
-            "reaction": "C’est tout ce que tu as en stock ?"
-          },
-          {
-            "text": "Parle à ma patte, mon museau n’écoute plus.",
-            "isCorrect": false,
-            "reaction": "Trop vieux, même pour le XVIIIe siècle !"
+            "reaction": "Pas d’appel au corbeau ! Assumes tes boules de poils !"
           }
         ]
       }
     ],
     "poeBadChoiceComments": [
-      "Aïe… À ce rythme-là, c’est toi qui vas finir avec le Klapperstein autour du cou.",
-      "Ouh là, même les pavés de la place ont grincé des dents.",
-      "Essaie de retourner sa vacherie contre lui, ça pique beaucoup plus."
-    ]
-  },
-  "acte3_tournee": {
-    "cols": 6,
-    "rows": 5,
-    "maxSteps": 19,
-    "start": [0, 0],
-    "goal": [5, 4],
-    "blocked": [
-      [1, 1],
-      [3, 1],
-      [4, 1],
-      [1, 3],
-      [4, 3]
-    ],
-    "witnesses": [
-      { "id": "barbel", "name": "Barbel", "pos": [0, 2] },
-      { "id": "claus", "name": "Claus", "pos": [2, 2] },
-      { "id": "ursel", "name": "Ursel", "pos": [3, 0] },
-      { "id": "hans", "name": "Hans", "pos": [3, 4] }
-    ],
-    "controlSolution": [
-      [0, 0], [0, 1], [0, 2], [1, 2], [2, 2], [2, 1],
-      [2, 0], [3, 0], [4, 0], [5, 0], [5, 1], [5, 2],
-      [4, 2], [3, 2], [3, 3], [3, 4], [4, 4], [5, 4]
+      "Aïe… Tu viens de lui donner raison devant toute la place.",
+      "Ouh là, même le Klapperstein a fait la grimace.",
+      "Ne te justifie pas ! Retourne sa vacherie contre lui."
     ]
   },
   "reward": {
