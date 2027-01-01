@@ -57,9 +57,93 @@ export class PoePatrimoineModal {
     this.pageElapsed = 0;
     this.closingFade = null;
     this.lastActiveCatCfg = null;
+    this.lastAudio = null;
     this.onCloseCallback = null;
     this.fastBtnZone = { ...FAST_BTN };
     this.boxZone = { ...BOX };
+    this._domRoot = null;
+    this._domBound = false;
+    this._lastDomKey = '';
+  }
+
+  _ensureDom() {
+    if (typeof document === 'undefined') return false;
+    if (!this._domRoot) {
+      this._domRoot = document.getElementById('hd-poe-modal');
+    }
+    if (this._domRoot && !this._domBound) {
+      this._domBound = true;
+      this._domRoot.addEventListener('click', (e) => {
+        if (!this.active) return;
+        const fastBtn = e.target.closest('[data-poe-action="fast"]');
+        if (fastBtn) {
+          e.stopPropagation();
+          this.fastForward(this.lastAudio);
+          return;
+        }
+        const box = e.target.closest('[data-poe-action="advance"]');
+        if (box) {
+          e.stopPropagation();
+          this.advance(this.lastAudio);
+        }
+      });
+    }
+    return Boolean(this._domRoot);
+  }
+
+  _hideDom() {
+    if (!this._ensureDom()) return;
+    if (!this._domRoot.classList.contains('hidden')) {
+      this._domRoot.classList.add('hidden');
+      this._domRoot.innerHTML = '';
+      this._lastDomKey = '';
+    }
+  }
+
+  _syncDomFrame(state) {
+    if (!this._ensureDom()) return false;
+    const { entry, pageIndex, revealedChars, alpha, boxSlideY, pageAlpha, isClosing } = state;
+    if (!entry || alpha <= 0.01) {
+      this._hideDom();
+      return true;
+    }
+
+    const fullText = entry.pages[pageIndex] || '';
+    const visibleCount = Math.min(fullText.length, Math.floor(revealedChars));
+    const sliceText = fullText.slice(0, visibleCount);
+    const pageReady = revealedChars >= fullText.length;
+    const totalPages = entry.pages.length;
+    const fastLabel = pageReady ? '[S/TAB] Passer »»' : '[S/TAB] Aller plus vite »';
+    const domKey = `${entry.title}|${pageIndex}|${visibleCount}|${pageReady}|${isClosing}`;
+
+    if (domKey !== this._lastDomKey) {
+      this._lastDomKey = domKey;
+      const esc = (s) =>
+        String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      this._domRoot.innerHTML = `
+        <div class="poe-hd-wrap" style="transform:translateY(${Math.round(boxSlideY)}px)">
+          <div class="poe-hd-box" data-poe-action="advance">
+            <div class="poe-hd-head">
+              <div class="poe-hd-title">${esc(entry.title)}</div>
+              <div class="poe-hd-page">[Page ${pageIndex + 1}/${totalPages}]</div>
+            </div>
+            <div class="poe-hd-body" style="opacity:${Math.min(1, pageAlpha).toFixed(2)}">${esc(sliceText)}</div>
+            ${!isClosing ? `<span class="poe-hd-chevron ${pageReady ? '' : 'typing'}">▼</span>` : ''}
+          </div>
+          <button type="button" class="poe-hd-fast-btn" data-poe-action="fast">${esc(fastLabel)}</button>
+        </div>
+      `;
+    } else {
+      const wrap = this._domRoot.querySelector('.poe-hd-wrap');
+      if (wrap) wrap.style.transform = `translateY(${Math.round(boxSlideY)}px)`;
+    }
+
+    this._domRoot.classList.remove('hidden');
+    this._domRoot.style.opacity = Math.max(0.02, alpha).toFixed(2);
+    return true;
   }
 
   resetSession() {
@@ -104,6 +188,7 @@ export class PoePatrimoineModal {
     this.pageElapsed = 0;
     this.closingFade = null;
     this.onCloseCallback = onClose;
+    this._lastDomKey = '';
     return true;
   }
 
@@ -121,6 +206,7 @@ export class PoePatrimoineModal {
       };
     } else {
       this.closingFade = null;
+      this._hideDom();
     }
     this.active = false;
     this.monumentId = null;
@@ -141,6 +227,7 @@ export class PoePatrimoineModal {
     this.closingFade.elapsed += dt;
     if (this.closingFade.elapsed >= this.closingFade.duration) {
       this.closingFade = null;
+      this._hideDom();
       return false;
     }
     return true;
@@ -211,6 +298,7 @@ export class PoePatrimoineModal {
    */
   update(dt, input, audio = null) {
     if (!this.active || !this.entry) return false;
+    this.lastAudio = audio || this.lastAudio;
     this.elapsed += dt;
     this.fadeElapsed += dt;
     this.pageElapsed += dt;
@@ -441,7 +529,12 @@ export class PoePatrimoineModal {
    */
   _renderFrame(ctx, assets, activeCatCfg, state) {
     const { entry, pageIndex, revealedChars, alpha, boxSlideY, portraitSlideY, pageAlpha, isClosing } = state;
-    if (!entry || alpha <= 0.01) return;
+    if (!entry || alpha <= 0.01) {
+      this._hideDom();
+      return;
+    }
+
+    const useHdText = this._syncDomFrame(state);
 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
@@ -450,67 +543,65 @@ export class PoePatrimoineModal {
     ctx.fillStyle = `rgba(8, 6, 16, ${(0.34 * alpha).toFixed(3)})`;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
-    // 2. Grande boîte de texte RPG 16-bit en haut de l'écran (fondu + léger glissement vertical pixel-perfect)
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    const { x, w, h } = this.boxZone;
-    const y = this.boxZone.y + boxSlideY;
-    this._drawOrnateBox(ctx, x, y, w, h);
-
-    // Titre du monument (doré) + compteur de page [Page 1/4]
-    const totalPages = entry.pages.length;
-    const pageLabel = `[Page ${pageIndex + 1}/${totalPages}]`;
-    ctx.font = 'bold 9px monospace';
-    ctx.fillStyle = '#ffd54f';
-    ctx.textAlign = 'left';
-    ctx.fillText(entry.title, x + 14, y + 22);
-    ctx.textAlign = 'right';
-    ctx.fillText(pageLabel, x + w - 14, y + 22);
-
-    // Ligne de séparation dorée ultra-fine sous le titre
-    ctx.fillStyle = 'rgba(255, 202, 40, 0.28)';
-    ctx.fillRect(x + 14, y + 26, w - 28, 1);
-
-    // Texte informatif avec effet machine à écrire + micro-fondu de page
     const fullText = entry.pages[pageIndex] || '';
-    ctx.save();
-    ctx.globalAlpha = alpha * pageAlpha;
-    ctx.textAlign = 'left';
-    ctx.font = 'bold 8px monospace';
-    const wrapped = wrapTextLines(ctx, fullText, w - 42);
-    let remaining = Math.floor(revealedChars);
-    ctx.fillStyle = '#ffffff';
-    for (let i = 0; i < wrapped.length && i < 5; i++) {
-      if (remaining <= 0) break;
-      const lineStr = wrapped[i];
-      const slice = remaining >= lineStr.length ? lineStr : lineStr.slice(0, remaining);
-      ctx.fillText(slice, x + 14, y + 41 + i * 14);
-      remaining -= lineStr.length + 1;
-    }
-    ctx.restore();
-
-    // Flèche clignotante ▼ en bas à droite de la boîte
     const pageReady = revealedChars >= fullText.length;
-    if (!isClosing) {
-      this._drawBlinkingChevron(ctx, x + w - 20, y + h - 22, pageReady);
-    }
 
-    // 3. Bouton cliquable « [S/TAB] Aller plus vite » juste sous le coin inférieur droit
-    const fb = this.fastBtnZone;
-    const fby = fb.y + boxSlideY;
-    ctx.fillStyle = 'rgba(9, 9, 11, 0.88)';
-    ctx.fillRect(fb.x, fby, fb.w, fb.h);
-    ctx.strokeStyle = '#ffca28';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(fb.x + 0.5, fby + 0.5, fb.w - 1, fb.h - 1);
-    ctx.fillStyle = '#09090b';
-    ctx.font = 'bold 8px monospace';
-    ctx.textAlign = 'center';
-    const fastLabel = pageReady ? '[S/TAB] Passer »»' : '[S/TAB] Aller plus vite »';
-    ctx.fillText(fastLabel, fb.x + fb.w / 2 + 1, fby + 12);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(fastLabel, fb.x + fb.w / 2, fby + 11);
-    ctx.restore();
+    // 2. Fallback Canvas 480x270 de la boîte texte (uniquement si #hd-poe-modal est absent)
+    if (!useHdText) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const { x, w, h } = this.boxZone;
+      const y = this.boxZone.y + boxSlideY;
+      this._drawOrnateBox(ctx, x, y, w, h);
+
+      const totalPages = entry.pages.length;
+      const pageLabel = `[Page ${pageIndex + 1}/${totalPages}]`;
+      ctx.font = 'bold 9px monospace';
+      ctx.fillStyle = '#ffd54f';
+      ctx.textAlign = 'left';
+      ctx.fillText(entry.title, x + 14, y + 22);
+      ctx.textAlign = 'right';
+      ctx.fillText(pageLabel, x + w - 14, y + 22);
+
+      ctx.fillStyle = 'rgba(255, 202, 40, 0.28)';
+      ctx.fillRect(x + 14, y + 26, w - 28, 1);
+
+      ctx.save();
+      ctx.globalAlpha = alpha * pageAlpha;
+      ctx.textAlign = 'left';
+      ctx.font = 'bold 8px monospace';
+      const wrapped = wrapTextLines(ctx, fullText, w - 42);
+      let remaining = Math.floor(revealedChars);
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < wrapped.length && i < 5; i++) {
+        if (remaining <= 0) break;
+        const lineStr = wrapped[i];
+        const slice = remaining >= lineStr.length ? lineStr : lineStr.slice(0, remaining);
+        ctx.fillText(slice, x + 14, y + 41 + i * 14);
+        remaining -= lineStr.length + 1;
+      }
+      ctx.restore();
+
+      if (!isClosing) {
+        this._drawBlinkingChevron(ctx, x + w - 20, y + h - 22, pageReady);
+      }
+
+      const fb = this.fastBtnZone;
+      const fby = fb.y + boxSlideY;
+      ctx.fillStyle = 'rgba(9, 9, 11, 0.88)';
+      ctx.fillRect(fb.x, fby, fb.w, fb.h);
+      ctx.strokeStyle = '#ffca28';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(fb.x + 0.5, fby + 0.5, fb.w - 1, fb.h - 1);
+      ctx.fillStyle = '#09090b';
+      ctx.font = 'bold 8px monospace';
+      ctx.textAlign = 'center';
+      const fastLabel = pageReady ? '[S/TAB] Passer »»' : '[S/TAB] Aller plus vite »';
+      ctx.fillText(fastLabel, fb.x + fb.w / 2 + 1, fby + 12);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(fastLabel, fb.x + fb.w / 2, fby + 11);
+      ctx.restore();
+    }
 
     // 4. Portraits en bas de l'écran : Chat actif à gauche + Poe à droite (fondu + montée douce)
     ctx.save();

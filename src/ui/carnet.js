@@ -1,6 +1,15 @@
-// Carnet de Mulhouse (overlay 480x270) : fiches historiques + rapports absurdes des Schnoukis
+// Carnet de Mulhouse : fiches historiques + mot de Poe + rapports absurdes des Schnoukis
+// Rendu en texte HD net via #hd-carnet (zéro framework) dans le navigateur, avec fallback Canvas 480x270.
 import { VIEW_W, VIEW_H } from '../core/camera2d.js';
 import patrimoineData from '../data/patrimoine.json';
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 function wrapText(ctx, text, x, y, maxW, lineH) {
   const words = text.split(' ');
@@ -24,9 +33,138 @@ export class CarnetUI {
     this.entries = patrimoineData;
     this.unlocked = new Set(['roue_mulhouse']); // Première fiche offerte dès le départ
     this.selectedIdx = 0;
-    this.open = false;
+    this._open = false;
     this.itemZones = [];
     this.closeZone = { x: VIEW_W - 64, y: 14, w: 46, h: 16 };
+    this._domRoot = null;
+    this._domBound = false;
+    this._lastDomKey = '';
+  }
+
+  get open() {
+    return this._open;
+  }
+
+  set open(val) {
+    this._open = Boolean(val);
+    if (!this._open) {
+      this._hideDom();
+    } else {
+      this._syncDom();
+    }
+  }
+
+  _ensureDom() {
+    if (typeof document === 'undefined') return false;
+    if (!this._domRoot) {
+      this._domRoot = document.getElementById('hd-carnet');
+    }
+    if (this._domRoot && !this._domBound) {
+      this._domBound = true;
+      this._domRoot.addEventListener('click', (e) => {
+        if (!this._open) return;
+        const closeBtn = e.target.closest('[data-carnet-action="close"]');
+        if (closeBtn) {
+          e.stopPropagation();
+          this.open = false;
+          return;
+        }
+        const itemBtn = e.target.closest('[data-carnet-index]');
+        if (itemBtn) {
+          e.stopPropagation();
+          const idx = Number(itemBtn.dataset.carnetIndex);
+          if (Number.isInteger(idx) && idx >= 0 && idx < this.entries.length) {
+            this.selectedIdx = idx;
+            this._syncDom();
+          }
+        }
+      });
+    }
+    return Boolean(this._domRoot);
+  }
+
+  _hideDom() {
+    if (!this._ensureDom()) return;
+    if (!this._domRoot.classList.contains('hidden')) {
+      this._domRoot.classList.add('hidden');
+      this._domRoot.innerHTML = '';
+      this._lastDomKey = '';
+    }
+  }
+
+  _syncDom() {
+    if (!this._ensureDom()) return false;
+    if (!this._open) {
+      this._hideDom();
+      return true;
+    }
+
+    const unlockedSig = [...this.unlocked].sort().join(',');
+    const key = `${this.selectedIdx}|${unlockedSig}`;
+    if (key !== this._lastDomKey) {
+      this._lastDomKey = key;
+
+      const listHtml = this.entries
+        .map((entry, idx) => {
+          const isUnlocked = this.unlocked.has(entry.id);
+          const isSelected = idx === this.selectedIdx;
+          return `
+            <button type="button" class="carnet-hd-item ${isUnlocked ? 'unlocked' : ''} ${isSelected ? 'selected' : ''}" data-carnet-index="${idx}">
+              <div class="carnet-hd-item-title">${isUnlocked ? escapeHtml(entry.title) : '??? Verrouillé'}</div>
+              <div class="carnet-hd-item-sub">${isUnlocked ? `Mission ${entry.mission} • Poe` : 'Éclate une bulle-otage'}</div>
+            </button>
+          `;
+        })
+        .join('');
+
+      const current = this.entries[this.selectedIdx] || this.entries[0];
+      const currentUnlocked = current && this.unlocked.has(current.id);
+      const detailHtml = currentUnlocked
+        ? `
+            <div>
+              <div class="carnet-hd-entry-title">${escapeHtml(current.title)}</div>
+              <div class="carnet-hd-entry-sub">${escapeHtml(current.subtitle)}</div>
+            </div>
+            <div class="carnet-hd-poe">
+              <img src="./assets/sprites/poe_portrait.png" alt="Poe" />
+              <div>
+                <div class="carnet-hd-box-label">Poe (Narrateur)</div>
+                <p>${escapeHtml(current.poeLine || current.subtitle)}</p>
+              </div>
+            </div>
+            <div class="carnet-hd-schnouki">
+              <div class="carnet-hd-box-label">Archives des Schnoukis</div>
+              <p>${escapeHtml(current.schnoukiNote)}</p>
+            </div>
+            <div class="carnet-hd-history">
+              <div class="carnet-hd-box-label">Histoire de Mulhouse</div>
+              <p>${escapeHtml(current.history)}</p>
+            </div>
+          `
+        : `
+            <div class="carnet-hd-locked">
+              <div class="carnet-hd-entry-title">Fiche verrouillée</div>
+              <p>Libère les bulles-otages ou résous les défis de Mulhouse pour découvrir cette fiche patrimoine !</p>
+            </div>
+          `;
+
+      this._domRoot.innerHTML = `
+        <div class="carnet-hd-frame">
+          <div class="carnet-hd-header">
+            <div class="carnet-hd-title">Carnet de Mulhouse (${this.unlocked.size}/${this.entries.length})</div>
+            <button type="button" class="hd-btn hd-btn-danger" data-carnet-action="close">Fermer</button>
+          </div>
+          <div class="carnet-hd-main">
+            <div class="carnet-hd-list">${listHtml}</div>
+            <div class="carnet-hd-detail">${detailHtml}</div>
+          </div>
+          <div class="carnet-hd-footer">Touches ↑ / ↓ pour feuilleter • P / Échap ou bouton 📖 pour reprendre la partie</div>
+        </div>
+      `;
+    }
+
+    this._domRoot.classList.remove('hidden');
+    return true;
   }
 
   unlock(id) {
@@ -34,6 +172,7 @@ export class CarnetUI {
     this.unlocked.add(id);
     const idx = this.entries.findIndex((e) => e.id === id);
     if (idx >= 0) this.selectedIdx = idx;
+    if (this._open) this._syncDom();
     return true;
   }
 
@@ -42,8 +181,8 @@ export class CarnetUI {
   }
 
   toggle() {
-    this.open = !this.open;
-    return this.open;
+    this.open = !this._open;
+    return this._open;
   }
 
   getUnlockedCount() {
@@ -51,7 +190,7 @@ export class CarnetUI {
   }
 
   handleClick(x, y) {
-    if (!this.open) return false;
+    if (!this._open) return false;
     const c = this.closeZone;
     if (x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h) {
       this.open = false;
@@ -63,33 +202,42 @@ export class CarnetUI {
         return true;
       }
     }
-    return true; // Absorbe les clics quand le Carnet est ouvert
+    return true;
   }
 
   update(input) {
-    if (!this.open) return;
+    if (!this._open) return;
     if (input.justPressed.has('ArrowUp') || input.justPressed.has('KeyW')) {
       this.selectedIdx = (this.selectedIdx + this.entries.length - 1) % this.entries.length;
+      this._syncDom();
     } else if (input.justPressed.has('ArrowDown') || input.justPressed.has('KeyS')) {
       this.selectedIdx = (this.selectedIdx + 1) % this.entries.length;
+      this._syncDom();
     }
   }
 
   render(ctx, assets = null) {
-    if (!this.open) return;
+    if (!this._open) {
+      this._hideDom();
+      return;
+    }
 
+    // Dans le navigateur, le texte HD net est rendu via #hd-carnet
+    if (this._syncDom()) {
+      return;
+    }
+
+    // Fallback Canvas 480x270 (environnements sans DOM)
     ctx.save();
     ctx.fillStyle = 'rgba(10, 8, 22, 0.88)';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
-    // Cadre principal parchemin / arcade
     ctx.fillStyle = '#1e1936';
     ctx.fillRect(14, 10, VIEW_W - 28, VIEW_H - 20);
     ctx.strokeStyle = '#ffca28';
     ctx.lineWidth = 2;
     ctx.strokeRect(15, 11, VIEW_W - 30, VIEW_H - 22);
 
-    // Titre
     ctx.fillStyle = '#ffca28';
     ctx.font = 'bold 11px monospace';
     ctx.textAlign = 'left';
@@ -99,7 +247,6 @@ export class CarnetUI {
       27
     );
 
-    // Bouton Fermer
     const c = this.closeZone;
     ctx.fillStyle = '#c62828';
     ctx.fillRect(c.x, c.y, c.w, c.h);
@@ -111,11 +258,9 @@ export class CarnetUI {
     ctx.textAlign = 'center';
     ctx.fillText('FERMER', c.x + c.w / 2, c.y + 11);
 
-    // Ligne séparatrice
     ctx.fillStyle = '#455a64';
     ctx.fillRect(24, 34, VIEW_W - 48, 1);
 
-    // Liste à gauche (compactée dynamiquement pour 6 ou 7+ fiches sans débordement)
     this.itemZones = [];
     const listX = 24;
     const listW = 152;
@@ -147,7 +292,6 @@ export class CarnetUI {
       );
     }
 
-    // Fiche détaillée à droite
     const detailX = 188;
     const detailW = VIEW_W - detailX - 24;
     const current = this.entries[this.selectedIdx];
@@ -167,7 +311,6 @@ export class CarnetUI {
       ctx.font = 'bold 7px monospace';
       ctx.fillText(current.subtitle, detailX + 10, 67);
 
-      // Bloc narrateur Poe (corniche + réplique courte)
       const poeImg = assets?.get?.('poe_portrait');
       ctx.fillStyle = '#ede7f6';
       ctx.fillRect(detailX + 8, 72, detailW - 16, 36);
@@ -186,7 +329,6 @@ export class CarnetUI {
       ctx.font = '6px monospace';
       wrapText(ctx, current.poeLine || current.subtitle, noteTextX, 91, noteMaxW, 8);
 
-      // Bloc rapport absurde Schnouki
       ctx.fillStyle = '#e0f2f1';
       ctx.fillRect(detailX + 8, 113, detailW - 16, 52);
       ctx.strokeStyle = '#00897b';
@@ -198,7 +340,6 @@ export class CarnetUI {
       ctx.font = '6px monospace';
       wrapText(ctx, current.schnoukiNote, detailX + 13, 134, detailW - 26, 9);
 
-      // Bloc vraie histoire
       ctx.fillStyle = '#3e2723';
       ctx.font = 'bold 7px monospace';
       ctx.fillText('HISTOIRE DE MULHOUSE :', detailX + 10, 178);
@@ -219,7 +360,6 @@ export class CarnetUI {
       ctx.textAlign = 'left';
     }
 
-    // Indication bas
     ctx.fillStyle = '#b0bec5';
     ctx.font = '7px monospace';
     ctx.textAlign = 'center';

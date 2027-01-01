@@ -106,6 +106,62 @@ export function renderKlappersteinParvisMarker(
   ctx.restore();
 }
 
+/**
+ * Mini-scène de transition devant l'Hôtel de Ville : le Schnouki Commère arrive devant le Klapperstein
+ * avec une bulle de provocation avant le fondu crépusculaire vers le duel.
+ */
+export function renderKlappersteinIntroCutscene(ctx, assets, transition, groundY = 236) {
+  if (!transition || transition.tauntDuration <= 0) return;
+
+  const t = Math.min(1, transition.elapsed / 0.55);
+  const ease = 1 - Math.pow(1 - t, 3);
+  const sx = Math.floor(transition.startX + (transition.targetX - transition.startX) * ease);
+  const sy = Math.floor(groundY);
+  const bob = Math.round(Math.sin(transition.elapsed * 12) * (t < 1 ? 2 : 0.8));
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  // Ombre au sol
+  ctx.fillStyle = 'rgba(8, 6, 18, 0.52)';
+  ctx.beginPath();
+  ctx.ellipse(sx, sy - 1, 14, 3.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Sprite Schnouki Commère tourné vers le chat
+  const sprite = assets?.get?.('schnouki_soldat') || assets?.get?.('schnouki_technicien');
+  if (sprite && sprite.naturalWidth > 0) {
+    ctx.save();
+    ctx.translate(sx, sy + bob);
+    ctx.scale(-1, 1);
+    ctx.drawImage(sprite, -18, -36, 36, 36);
+    ctx.restore();
+  }
+
+  // Bulle de provocation au-dessus du Schnouki Commère dès son arrivée
+  if (transition.elapsed > 0.25) {
+    const alpha = Math.min(1, (transition.elapsed - 0.25) / 0.22);
+    ctx.globalAlpha = alpha;
+    const bw = 186;
+    const bh = 24;
+    const bx = Math.floor(sx - bw / 2 - 14);
+    const by = Math.floor(sy - 68);
+    ctx.fillStyle = 'rgba(10, 13, 28, 0.94)';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = '#ffca28';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+    ctx.fillStyle = '#ff8a80';
+    ctx.font = 'bold 6.5px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('SCHNOUKI COMMÈRE :', bx + bw / 2, by + 9);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('« Hé ! On règle ça devant la pierre ! »', bx + bw / 2, by + 19);
+  }
+
+  ctx.restore();
+}
+
 export function createLevel1Reunion() {
   return createMission1();
 }

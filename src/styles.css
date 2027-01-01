@@ -358,6 +358,732 @@ body {
   display: none !important;
 }
 
+/* ============================================================================
+   OVERLAY TEXTE HD LÉGER (Zéro framework) — Textes vectoriels ultra-lisibles
+   superposés proprement sur le Canvas 480x270 pixel-perfect
+   ============================================================================ */
+#hd-ui-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  pointer-events: none;
+  font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color: #f8fafc;
+}
+
+.hd-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* --- Bandeau FLASH INFO éphémère HD --- */
+.hd-flash-banner {
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  bottom: 2.2%;
+  z-index: 40;
+  pointer-events: none;
+  background: rgba(10, 12, 28, 0.94);
+  border: 2px solid #ffca28;
+  border-left: 6px solid #ffca28;
+  border-radius: 6px;
+  padding: clamp(5px, 0.9vh, 9px) clamp(10px, 1.5vw, 16px);
+  color: #fff8e1;
+  font-size: clamp(11px, 1.45vw, 15px);
+  font-weight: 700;
+  line-height: 1.3;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+  transition: opacity 0.25s ease;
+}
+
+.hd-flash-banner.hd-flash-top {
+  bottom: auto;
+  top: 10.5%;
+}
+
+/* --- 1. MODALE DUEL KLAPPERSTEIN (Place de la Réunion) --- */
+#hd-klapperstein {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: opacity 0.35s ease;
+}
+
+.klap-header {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(6px, 1vw, 14px);
+  padding: clamp(4px, 0.7vh, 7px) clamp(134px, 13vw, 158px) clamp(4px, 0.7vh, 7px) clamp(10px, 1.4vw, 16px);
+  background: rgba(9, 12, 26, 0.94);
+  border-bottom: 2px solid #ffca28;
+  min-height: 36px;
+}
+
+.klap-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.klap-stone-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  background: #9aa8b2;
+  border: 1.5px solid #ffca28;
+  color: #c62828;
+  font-size: 13px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.klap-title {
+  font-size: clamp(12px, 1.55vw, 17px);
+  font-weight: 800;
+  color: #ffca28;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.klap-scorebar {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 0.9vw, 12px);
+  background: rgba(20, 26, 48, 0.9);
+  border: 1px solid rgba(128, 222, 234, 0.45);
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-size: clamp(11px, 1.3vw, 14px);
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.klap-pips {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.klap-pip {
+  width: clamp(9px, 1.1vw, 13px);
+  height: clamp(9px, 1.1vw, 13px);
+  border-radius: 3px;
+  border: 1.5px solid #546e7a;
+  background: #172036;
+}
+
+.klap-pip.cat-on {
+  background: #69f0ae;
+  border-color: #fff59d;
+  box-shadow: 0 0 6px rgba(105, 240, 174, 0.7);
+}
+
+.klap-pip.enemy-on {
+  background: #ff5252;
+  border-color: #ffcdd2;
+  box-shadow: 0 0 6px rgba(255, 82, 82, 0.7);
+}
+
+.klap-header-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.hd-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: 6px;
+  border: 1.5px solid #80deea;
+  background: #1a2944;
+  color: #ffffff;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: clamp(10px, 1.2vw, 13px);
+  padding: clamp(4px, 0.6vh, 6px) clamp(8px, 1.1vw, 12px);
+  transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.hd-btn:hover {
+  background: #274066;
+  border-color: #fff59d;
+}
+
+.hd-btn:active {
+  transform: scale(0.96);
+}
+
+.hd-btn-danger {
+  background: #6d1f2b;
+  border-color: #ffab91;
+}
+
+.hd-btn-danger:hover {
+  background: #922738;
+  border-color: #fff59d;
+}
+
+.hd-btn-primary {
+  background: #00796b;
+  border: 2px solid #ffca28;
+  font-size: clamp(13px, 1.55vw, 16px);
+  padding: clamp(7px, 1.1vh, 11px) clamp(18px, 2.4vw, 28px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.hd-btn-primary:hover {
+  background: #009688;
+}
+
+.hd-btn-win {
+  background: #2e7d32;
+}
+
+.hd-btn-win:hover {
+  background: #388e3c;
+}
+
+.hd-btn-retry {
+  background: #ad1457;
+}
+
+.hd-btn-retry:hover {
+  background: #c2185b;
+}
+
+/* Zone transparente au-dessus du décor Place de la Réunion (laisse voir les 3 chats, Poe et le Schnouki) */
+.klap-stage-overlay {
+  position: relative;
+  flex: 1 1 auto;
+  pointer-events: none;
+}
+
+.klap-bubble {
+  position: absolute;
+  background: rgba(10, 13, 28, 0.93);
+  border: 2px solid #ffca28;
+  border-radius: 10px;
+  padding: clamp(6px, 1vh, 10px) clamp(10px, 1.4vw, 16px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  max-width: 72%;
+}
+
+.klap-bubble-speaker {
+  font-size: clamp(10px, 1.15vw, 13px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+
+.klap-bubble-text {
+  font-size: clamp(13px, 1.7vw, 18px);
+  font-weight: 700;
+  line-height: 1.32;
+  color: #ffffff;
+}
+
+.klap-bubble-enemy {
+  top: 4%;
+  right: 2.5%;
+  width: min(68%, 620px);
+  border-color: #ff7043;
+}
+
+.klap-bubble-enemy.vexed {
+  border-color: #69f0ae;
+}
+
+.klap-bubble-enemy.mocking {
+  border-color: #ff5252;
+}
+
+.klap-bubble-poe-intro {
+  top: 5%;
+  left: 7%;
+  width: min(76%, 680px);
+  border-color: #ffca28;
+}
+
+.klap-bubble-poe-tip {
+  bottom: 4%;
+  left: 2%;
+  max-width: 46%;
+  border-color: #ffca28;
+  padding: clamp(5px, 0.8vh, 8px) clamp(9px, 1.2vw, 13px);
+}
+
+.klap-bubble-poe-tip .klap-bubble-text {
+  font-size: clamp(11px, 1.35vw, 15px);
+  color: #e8f5e9;
+}
+
+.klap-bubble-trio {
+  bottom: 34%;
+  left: 22%;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 2px solid #ffca28;
+  background: rgba(12, 16, 34, 0.92);
+  color: #fff59d;
+  font-size: clamp(11px, 1.35vw, 15px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+}
+
+/* Panneau inférieur RPG 16-bit (intro, grille 2x2 de choix, réaction, conclusion) */
+.klap-bottom-panel {
+  pointer-events: auto;
+  height: 41%;
+  min-height: 150px;
+  margin: 0 clamp(6px, 1vw, 14px) clamp(6px, 1vh, 10px);
+  padding: clamp(8px, 1.2vh, 14px) clamp(10px, 1.5vw, 18px);
+  background: rgba(11, 14, 29, 0.96);
+  border: 2px solid #ffca28;
+  box-shadow: inset 0 0 0 2px #26a69a, 0 -4px 18px rgba(0, 0, 0, 0.55);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(6px, 1vh, 10px);
+}
+
+.klap-choices-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: clamp(6px, 1vw, 10px);
+  height: 100%;
+}
+
+.klap-choice-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1vw, 12px);
+  text-align: left;
+  padding: clamp(6px, 1vh, 10px) clamp(10px, 1.3vw, 14px);
+  background: #141d38;
+  border: 1.5px solid #3c537d;
+  border-radius: 8px;
+  color: #f1f5f9;
+  font-family: inherit;
+  font-size: clamp(12px, 1.48vw, 16px);
+  font-weight: 600;
+  line-height: 1.28;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+}
+
+.klap-choice-btn:hover {
+  background: #22355c;
+  border-color: #ffca28;
+  color: #fffde7;
+}
+
+.klap-choice-btn:active {
+  transform: scale(0.985);
+}
+
+.klap-choice-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(22px, 2.4vw, 28px);
+  height: clamp(22px, 2.4vw, 28px);
+  border-radius: 6px;
+  background: #1f3154;
+  border: 1.5px solid #80deea;
+  color: #80deea;
+  font-weight: 900;
+  font-size: clamp(12px, 1.35vw, 15px);
+  flex-shrink: 0;
+}
+
+.klap-choice-btn:hover .klap-choice-num {
+  background: #ffca28;
+  border-color: #fff59d;
+  color: #140e00;
+}
+
+.klap-center-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: clamp(6px, 1vh, 10px);
+}
+
+.klap-headline {
+  font-size: clamp(14px, 1.85vw, 20px);
+  font-weight: 900;
+  color: #ffca28;
+}
+
+.klap-subline {
+  font-size: clamp(12px, 1.45vw, 15px);
+  color: #dbeafe;
+  line-height: 1.35;
+}
+
+.klap-reward-pill {
+  background: #122c20;
+  border: 1.5px solid #69f0ae;
+  border-radius: 999px;
+  padding: 4px 16px;
+  color: #b9f6ca;
+  font-size: clamp(11px, 1.35vw, 14px);
+  font-weight: 800;
+}
+
+.klap-reply-recap {
+  width: 100%;
+  border-radius: 8px;
+  padding: clamp(7px, 1vh, 11px) clamp(12px, 1.5vw, 16px);
+  border: 1.5px solid #69f0ae;
+  background: #0f291f;
+  text-align: left;
+}
+
+.klap-reply-recap.wrong {
+  border-color: #ff7043;
+  background: #2c151b;
+}
+
+.klap-reply-recap-label {
+  font-size: clamp(10px, 1.2vw, 13px);
+  font-weight: 800;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+
+.klap-reply-recap-text {
+  font-size: clamp(13px, 1.55vw, 16px);
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+/* --- 2. FENÊTRE PATRIMONIALE RPG 16-BIT DE POE (Texte HD) --- */
+#hd-poe-modal {
+  pointer-events: none;
+}
+
+.poe-hd-wrap {
+  position: absolute;
+  top: 2.2%;
+  left: 1.5%;
+  right: 1.5%;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.poe-hd-box {
+  width: 100%;
+  min-height: clamp(118px, 38vh, 210px);
+  background: rgba(9, 10, 18, 0.96);
+  border: 3px solid #f5c332;
+  box-shadow: inset 0 0 0 2px #2e7d32, 0 8px 26px rgba(0, 0, 0, 0.65);
+  border-radius: 8px;
+  padding: clamp(10px, 1.6vh, 16px) clamp(14px, 2vw, 24px);
+  cursor: pointer;
+  position: relative;
+}
+
+.poe-hd-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  border-bottom: 1px solid rgba(255, 202, 40, 0.32);
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  padding-right: 118px;
+}
+
+.poe-hd-title {
+  font-size: clamp(14px, 1.85vw, 21px);
+  font-weight: 800;
+  color: #ffe082;
+}
+
+.poe-hd-page {
+  font-size: clamp(11px, 1.3vw, 15px);
+  font-weight: 700;
+  color: #90a4ae;
+  flex-shrink: 0;
+}
+
+.poe-hd-body {
+  font-size: clamp(14px, 1.9vw, 21px);
+  font-weight: 600;
+  line-height: 1.44;
+  color: #ffffff;
+  padding-right: 26px;
+}
+
+.poe-hd-chevron {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  font-size: clamp(14px, 1.6vw, 18px);
+  color: #ffca28;
+  animation: hdBlink 0.7s infinite alternate;
+}
+
+.poe-hd-chevron.typing {
+  opacity: 0.35;
+  animation: none;
+}
+
+@keyframes hdBlink {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0.25; transform: translateY(3px); }
+}
+
+.poe-hd-fast-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  background: rgba(9, 11, 22, 0.94);
+  border: 2px solid #ffca28;
+  border-radius: 6px;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: clamp(11px, 1.35vw, 15px);
+  font-weight: 800;
+  padding: 5px 14px;
+}
+
+.poe-hd-fast-btn:hover {
+  background: #242b47;
+  color: #fff59d;
+}
+
+/* --- 3. CARNET DE MULHOUSE (Texte HD) --- */
+#hd-carnet {
+  pointer-events: auto;
+  background: rgba(8, 6, 18, 0.84);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(10px, 2vh, 22px) clamp(12px, 2.5vw, 28px);
+}
+
+.carnet-hd-frame {
+  width: 100%;
+  max-width: 1040px;
+  height: 100%;
+  max-height: 620px;
+  background: #1b1733;
+  border: 3px solid #ffca28;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7);
+}
+
+.carnet-hd-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(8px, 1.2vh, 12px) clamp(134px, 13vw, 156px) clamp(8px, 1.2vh, 12px) clamp(14px, 1.8vw, 22px);
+  background: #141028;
+  border-bottom: 1.5px solid #455a64;
+}
+
+.carnet-hd-title {
+  font-size: clamp(15px, 1.9vw, 22px);
+  font-weight: 900;
+  color: #ffca28;
+  letter-spacing: 0.03em;
+}
+
+.carnet-hd-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(190px, 33%) 1fr;
+  gap: clamp(10px, 1.5vw, 18px);
+  padding: clamp(10px, 1.4vh, 16px);
+}
+
+.carnet-hd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.carnet-hd-item {
+  pointer-events: auto;
+  cursor: pointer;
+  text-align: left;
+  padding: clamp(6px, 0.9vh, 9px) 10px;
+  background: #131026;
+  border: 1.5px solid #37474f;
+  border-radius: 6px;
+  color: #90a4ae;
+  font-family: inherit;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.carnet-hd-item.unlocked {
+  color: #fff59d;
+}
+
+.carnet-hd-item.selected {
+  background: #2f2659;
+  border-color: #ffca28;
+}
+
+.carnet-hd-item-title {
+  font-size: clamp(12px, 1.35vw, 15px);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.carnet-hd-item-sub {
+  font-size: clamp(10px, 1.1vw, 12px);
+  color: #80deea;
+  margin-top: 2px;
+}
+
+.carnet-hd-item:not(.unlocked) .carnet-hd-item-sub {
+  color: #607d8b;
+}
+
+.carnet-hd-detail {
+  background: #f6efde;
+  border: 2px solid #8d6e63;
+  border-radius: 8px;
+  padding: clamp(12px, 1.8vh, 20px) clamp(14px, 2vw, 24px);
+  color: #3e2723;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.2vh, 14px);
+}
+
+.carnet-hd-entry-title {
+  font-size: clamp(17px, 2.2vw, 25px);
+  font-weight: 900;
+  color: #3e2723;
+  line-height: 1.15;
+}
+
+.carnet-hd-entry-sub {
+  font-size: clamp(12px, 1.45vw, 16px);
+  font-weight: 700;
+  color: #6d4c41;
+  margin-top: 2px;
+}
+
+.carnet-hd-poe {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #ede7f6;
+  border: 2px solid #6a1b9a;
+  border-radius: 8px;
+  padding: clamp(8px, 1.1vh, 12px) 14px;
+}
+
+.carnet-hd-poe img {
+  width: clamp(42px, 5vw, 56px);
+  height: clamp(42px, 5vw, 56px);
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+.carnet-hd-box-label {
+  font-size: clamp(11px, 1.2vw, 13px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+
+.carnet-hd-poe .carnet-hd-box-label { color: #5e178a; }
+.carnet-hd-poe p {
+  font-size: clamp(12px, 1.45vw, 16px);
+  font-weight: 600;
+  color: #2e1842;
+  line-height: 1.36;
+}
+
+.carnet-hd-schnouki {
+  background: #e0f2f1;
+  border: 2px solid #00695c;
+  border-radius: 8px;
+  padding: clamp(8px, 1.1vh, 12px) 14px;
+}
+
+.carnet-hd-schnouki .carnet-hd-box-label { color: #005b4f; }
+.carnet-hd-schnouki p {
+  font-size: clamp(12px, 1.45vw, 16px);
+  font-weight: 600;
+  color: #004d40;
+  line-height: 1.36;
+}
+
+.carnet-hd-history .carnet-hd-box-label { color: #4e342e; }
+.carnet-hd-history p {
+  font-size: clamp(13px, 1.55vw, 17px);
+  font-weight: 500;
+  color: #2d1b14;
+  line-height: 1.45;
+}
+
+.carnet-hd-locked {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  color: #6d4c41;
+}
+
+.carnet-hd-footer {
+  text-align: center;
+  font-size: clamp(11px, 1.25vw, 13px);
+  color: #b0bec5;
+  padding: 6px 12px;
+  background: #141028;
+  border-top: 1px solid #37474f;
+}
+
+@media (max-width: 720px) {
+  .klap-choices-grid {
+    grid-template-columns: 1fr;
+  }
+  .klap-bottom-panel {
+    height: 46%;
+  }
+  .carnet-hd-main {
+    grid-template-columns: 38% 1fr;
+  }
+}
+
+
 
 
 

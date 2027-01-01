@@ -1,51 +1,32 @@
 // Modale isolée « La Pierre des Bavards — Duel de Mauvaises Langues » (Option A)
-// Résolution logique 480x270 pixel-perfect, ambiance crépusculaire contemporaine Place de la Réunion,
-// 100 % français, aucun chrono d'échec, souris + tactile + clavier.
+// Scène pixel-perfect 480x270 (Place de la Réunion sans humains, 3 chats, Poe, Schnouki Commère & Klapperstein)
+// + overlay texte HD léger (#hd-klapperstein & #hd-flash-banner) pour une lisibilité maximale.
 // Unique source de vérité : src/data/klapperstein.json (+ moteur pur src/systems/klappersteinDuel.js).
 
 import { VIEW_W, VIEW_H } from '../core/camera2d.js';
+import { CATS_CONFIG } from '../player/catsConfig.js';
 import klappersteinData from '../data/klapperstein.json' with { type: 'json' };
 import { KlappersteinDuelEngine } from '../systems/klappersteinDuel.js';
 
 export const KLAPPERSTEIN_MODAL = 'KLAPPERSTEIN_MODAL';
 
-const FADE_IN_DURATION = 0.25;
+const FADE_IN_DURATION = 0.45;
+const FADE_OUT_DURATION = 0.35;
 const FLASH_BANNER_DURATION = 4.2;
 
-// Boutons barre supérieure (dégagés des 4 icônes outils en haut à droite)
-const BTN_RESTART = { x: 294, y: 4, w: 66, h: 14 };
-const BTN_QUIT = { x: 364, y: 4, w: 48, h: 14 };
-
-// Zone de scène haute (Place de la Réunion) & panneau bas (répliques / actions)
-const STAGE = { x: 0, y: 22, w: VIEW_W, h: 134, floorY: 148 };
-const BOTTOM_PANEL = { x: 6, y: 158, w: VIEW_W - 12, h: 108 };
+const STAGE = { x: 0, y: 20, w: VIEW_W, h: 142, floorY: 150 };
 
 function easeOutCubic(t) {
   const c = Math.max(0, Math.min(1, t));
   return 1 - Math.pow(1 - c, 3);
 }
 
-function hitRect(x, y, r) {
-  return Boolean(r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
-}
-
-function wrapTextLines(ctx, text, maxW, maxLines = 6) {
-  if (!text) return [];
-  const words = String(text).split(/\s+/);
-  const lines = [];
-  let line = '';
-  for (const w of words) {
-    const test = line ? `${line} ${w}` : w;
-    if (ctx.measureText(test).width > maxW && line) {
-      lines.push(line);
-      line = w;
-      if (lines.length >= maxLines) break;
-    } else {
-      line = test;
-    }
-  }
-  if (line && lines.length < maxLines) lines.push(line);
-  return lines;
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 function safeStorageGet(key) {
@@ -63,7 +44,7 @@ function safeStorageSet(key, value) {
     if (typeof window === 'undefined' || !window.localStorage) return;
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Stockage indisponible (tests headless / mode privé)
+    // Stockage indisponible (tests headless / navigation privée)
   }
 }
 
@@ -84,14 +65,15 @@ export class KlappersteinModal {
     this.elapsed = 0;
     this.fadeElapsed = 0;
     this.fadeAlpha = 0;
-    this.pointerX = -100;
-    this.pointerY = -100;
+    this.closingFade = null;
 
-    // Callbacks
+    // Callbacks & audio courant (pour clics DOM)
     this.onCloseCallback = null;
     this.onCompleteCallback = null;
+    this.lastAudio = null;
+    this.lastActiveCatCfg = CATS_CONFIG[0];
 
-    // Bandeau FLASH INFO éphémère
+    // Bandeau FLASH INFO éphémère (rendu en texte HD)
     this.flashBannerText = '';
     this.flashBannerTimer = 0;
     this.flashBannerDuration = FLASH_BANNER_DURATION;
@@ -102,17 +84,279 @@ export class KlappersteinModal {
     this.completed = false;
     this.rewardGranted = false;
 
-    // Animations de scène (poids du Klapperstein au cou + départ humilié)
+    // Animations de scène (trio de chats, poids du Klapperstein au cou + départ humilié)
     this.weightImpactTimer = 0;
     this.catPoseTimer = 0;
     this.catPoseType = 'idle'; // 'idle' | 'attack' | 'hurt' | 'happy'
     this.schnoukiWalkOff = 0;
 
-    // Hitboxes interactives recalculées à chaque rendu
-    this.choiceBtns = [];
-    this.primaryActionBtn = null;
+    // Éléments DOM HD (initialisés paresseusement dans le navigateur uniquement)
+    this._domRoot = null;
+    this._domFlash = null;
+    this._domBound = false;
+    this._lastDomKey = '';
+    this._lastFlashKey = '';
 
     this._loadFromStorage();
+  }
+
+  _ensureDom() {
+    if (typeof document === 'undefined') return false;
+    if (!this._domRoot) {
+      this._domRoot = document.getElementById('hd-klapperstein');
+      this._domFlash = document.getElementById('hd-flash-banner');
+    }
+    if (this._domRoot && !this._domBound) {
+      this._domBound = true;
+      this._domRoot.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-klap-action]');
+        if (!btn || !this.active) return;
+        e.stopPropagation();
+        const action = btn.dataset.klapAction;
+        if (action === 'quit') {
+          this.lastAudio?.playSwitch?.();
+          this.close(true);
+        } else if (action === 'restart') {
+          this.restartDuel(this.lastAudio);
+        } else if (action === 'primary') {
+          this._handlePrimaryAction(this.lastAudio);
+        } else if (action === 'choice') {
+          const idx = Number(btn.dataset.choiceIndex);
+          if (Number.isInteger(idx)) {
+            this._pickChoice(idx, this.lastAudio);
+          }
+        }
+      });
+    }
+    return Boolean(this._domRoot);
+  }
+
+  _hideDom() {
+    if (!this._ensureDom()) return;
+    if (!this._domRoot.classList.contains('hidden')) {
+      this._domRoot.classList.add('hidden');
+      this._domRoot.innerHTML = '';
+      this._lastDomKey = '';
+    }
+  }
+
+  _syncFlashDom(position = 'bottom') {
+    if (typeof document === 'undefined') return;
+    if (!this._domFlash) {
+      this._domFlash = document.getElementById('hd-flash-banner');
+    }
+    if (!this._domFlash) return;
+
+    if (this.flashBannerTimer <= 0 || !this.flashBannerText) {
+      if (!this._domFlash.classList.contains('hidden')) {
+        this._domFlash.classList.add('hidden');
+        this._lastFlashKey = '';
+      }
+      return;
+    }
+
+    const alpha =
+      this.flashBannerTimer < 0.45
+        ? Math.max(0, this.flashBannerTimer / 0.45)
+        : Math.min(1, (this.flashBannerDuration - this.flashBannerTimer) / 0.22);
+
+    const key = `${this.flashBannerText}|${position}`;
+    if (key !== this._lastFlashKey) {
+      this._lastFlashKey = key;
+      this._domFlash.textContent = this.flashBannerText;
+      this._domFlash.classList.toggle('hd-flash-top', position === 'top');
+    }
+    this._domFlash.classList.remove('hidden');
+    this._domFlash.style.opacity = alpha.toFixed(2);
+  }
+
+  _syncModalDom(activeCatCfg) {
+    if (!this._ensureDom()) return;
+    if (!this.active) {
+      this._hideDom();
+      return;
+    }
+
+    const cat = activeCatCfg || this.lastActiveCatCfg || CATS_CONFIG[0];
+    const catName = (cat?.name || 'Skunk').toUpperCase();
+    const catColor = cat?.accent || '#ffca28';
+    const oppName = (this.data.duel.opponent || 'Schnouki Commère').toUpperCase();
+    const pts = this.duel.pointsToWin;
+
+    const choiceSig = this.duel.shuffledChoices.map((c) => c._origIdx).join(',');
+    const domKey = [
+      catName,
+      this.showIntro ? 'intro' : this.duel.phase,
+      this.duel.roundNumber,
+      this.duel.currentRound?.id || '',
+      choiceSig,
+      this.duel.playerScore,
+      this.duel.enemyScore,
+      this.duel.lastResult?.choiceIndex ?? '',
+      this.duel.lastResult?.isCorrect ?? '',
+    ].join('|');
+
+    if (domKey !== this._lastDomKey) {
+      this._lastDomKey = domKey;
+
+      const catPips = Array.from({ length: pts }, (_, i) =>
+        `<span class="klap-pip ${i < this.duel.playerScore ? 'cat-on' : ''}"></span>`
+      ).join('');
+      const enemyPips = Array.from({ length: pts }, (_, i) =>
+        `<span class="klap-pip ${i < this.duel.enemyScore ? 'enemy-on' : ''}"></span>`
+      ).join('');
+
+      // --- Bulles de scène HD ---
+      let stageHtml = '';
+      if (this.showIntro) {
+        stageHtml += `
+          <div class="klap-bubble klap-bubble-poe-intro">
+            <div class="klap-bubble-speaker" style="color:#ffca28;">Poe (perché sur le lampadaire)</div>
+            <div class="klap-bubble-text">${escapeHtml(this.data.duel.introPoe)}</div>
+          </div>
+        `;
+      } else if (this.duel.phase === 'choose' && this.duel.currentRound) {
+        stageHtml += `
+          <div class="klap-bubble klap-bubble-enemy">
+            <div class="klap-bubble-speaker" style="color:#ff8a80;">${escapeHtml(oppName)} — Manche ${this.duel.roundNumber}</div>
+            <div class="klap-bubble-text">« ${escapeHtml(this.duel.currentRound.attack)} »</div>
+          </div>
+        `;
+      } else if (this.duel.lastResult) {
+        const res = this.duel.lastResult;
+        const moodCls = res.isCorrect ? 'vexed' : 'mocking';
+        const speakerLabel =
+          this.duel.phase === 'won'
+            ? `${oppName} — Humilié en public !`
+            : res.isCorrect
+            ? `${oppName} vexé ! (+1 pour ${catName})`
+            : `${oppName} moqueur ! (+1 pour lui)`;
+        const speakerColor = res.isCorrect ? '#69f0ae' : '#ff8a80';
+        stageHtml += `
+          <div class="klap-bubble klap-bubble-enemy ${moodCls}">
+            <div class="klap-bubble-speaker" style="color:${speakerColor};">${escapeHtml(speakerLabel)}</div>
+            <div class="klap-bubble-text">« ${escapeHtml(res.reaction)} »</div>
+          </div>
+        `;
+
+        if (!res.isCorrect && res.poeComment) {
+          stageHtml += `
+            <div class="klap-bubble klap-bubble-poe-tip">
+              <div class="klap-bubble-speaker" style="color:#ffca28;">Poe</div>
+              <div class="klap-bubble-text">${escapeHtml(res.poeComment)}</div>
+            </div>
+          `;
+        }
+
+        if (res.isCorrect) {
+          const cheer = this.duel.phase === 'won' ? 'BRAVO !!' : 'BIEN DIT !';
+          stageHtml += `<div class="klap-bubble-trio">${cheer}</div>`;
+        }
+      } else if (this.duel.phase === 'won') {
+        stageHtml += `
+          <div class="klap-bubble klap-bubble-enemy vexed">
+            <div class="klap-bubble-speaker" style="color:#69f0ae;">Place de la Réunion — Victoire !</div>
+            <div class="klap-bubble-text">Le Schnouki Commère repart tête basse avec le Klapperstein autour du cou !</div>
+          </div>
+          <div class="klap-bubble-trio">BRAVO !!</div>
+        `;
+      }
+
+      // --- Panneau inférieur HD ---
+      let bottomHtml = '';
+      if (this.showIntro) {
+        bottomHtml = `
+          <div class="klap-center-box">
+            <div class="klap-headline">${escapeHtml(this.data.title || 'La Pierre des Bavards')}</div>
+            <div class="klap-subline">
+              Premier à ${pts} bonnes répliques • Aucun chrono • Souris, tactile ou touches 1 à 4
+            </div>
+            <button type="button" class="hd-btn hd-btn-primary" data-klap-action="primary">
+              Lancer le duel !
+            </button>
+          </div>
+        `;
+      } else if (this.duel.phase === 'choose') {
+        const cards = this.duel.shuffledChoices
+          .map(
+            (choice, idx) => `
+              <button type="button" class="klap-choice-btn" data-klap-action="choice" data-choice-index="${idx}">
+                <span class="klap-choice-num">${idx + 1}</span>
+                <span>${escapeHtml(choice.text)}</span>
+              </button>
+            `
+          )
+          .join('');
+        bottomHtml = `<div class="klap-choices-grid">${cards}</div>`;
+      } else if (this.duel.phase === 'feedback' && this.duel.lastResult) {
+        const res = this.duel.lastResult;
+        bottomHtml = `
+          <div class="klap-center-box">
+            <div class="klap-reply-recap ${res.isCorrect ? '' : 'wrong'}">
+              <div class="klap-reply-recap-label" style="color:${catColor};">${escapeHtml(catName)} a répliqué :</div>
+              <div class="klap-reply-recap-text">« ${escapeHtml(res.choiceText)} »</div>
+            </div>
+            <button type="button" class="hd-btn hd-btn-primary" data-klap-action="primary">
+              Manche suivante →
+            </button>
+          </div>
+        `;
+      } else if (this.duel.phase === 'lost') {
+        bottomHtml = `
+          <div class="klap-center-box">
+            <div class="klap-headline" style="color:#ff8a80;">
+              Le Schnouki Commère l'emporte (${this.duel.playerScore}–${this.duel.enemyScore}) !
+            </div>
+            <div class="klap-subline">
+              Aucune pénalité ! Relève le défi et retourne ses piques contre lui.
+            </div>
+            <button type="button" class="hd-btn hd-btn-primary hd-btn-retry" data-klap-action="primary">
+              Rejouer le duel
+            </button>
+          </div>
+        `;
+      } else if (this.duel.phase === 'won') {
+        const reward = this.data.reward || {};
+        bottomHtml = `
+          <div class="klap-center-box">
+            <div class="klap-headline" style="color:#69f0ae;">
+              Victoire ${this.duel.playerScore}–${this.duel.enemyScore} ! Le Klapperstein au cou !
+            </div>
+            <div class="klap-reward-pill">
+              Carnet débloqué : Le Klapperstein • Bonus +${reward.healAmount || 0} PV &amp; +${reward.superGaugeBonus || 0}% Statique
+            </div>
+            <button type="button" class="hd-btn hd-btn-primary hd-btn-win" data-klap-action="primary">
+              Reprendre Mulhouse
+            </button>
+          </div>
+        `;
+      }
+
+      this._domRoot.innerHTML = `
+        <div class="klap-header">
+          <div class="klap-title-group">
+            <span class="klap-stone-badge" aria-hidden="true">👅</span>
+            <span class="klap-title">La Pierre des Bavards</span>
+          </div>
+          <div class="klap-scorebar">
+            <span style="color:${catColor};">${escapeHtml(catName)}</span>
+            <span class="klap-pips">${catPips}</span>
+            <span style="color:#90a4ae;">vs</span>
+            <span class="klap-pips">${enemyPips}</span>
+            <span style="color:#ff8a80;">SCHNOUKI</span>
+          </div>
+          <div class="klap-header-actions">
+            <button type="button" class="hd-btn" data-klap-action="restart">Recommencer</button>
+            <button type="button" class="hd-btn hd-btn-danger" data-klap-action="quit">Quitter</button>
+          </div>
+        </div>
+        <div class="klap-stage-overlay">${stageHtml}</div>
+        <div class="klap-bottom-panel">${bottomHtml}</div>
+      `;
+    }
+
+    this._domRoot.classList.remove('hidden');
+    this._domRoot.style.opacity = Math.max(0.05, this.fadeAlpha).toFixed(2);
   }
 
   _saveToStorage() {
@@ -147,6 +391,10 @@ export class KlappersteinModal {
     return this.active;
   }
 
+  isFadingOut() {
+    return Boolean(this.closingFade);
+  }
+
   isCompleted() {
     return this.completed;
   }
@@ -156,45 +404,39 @@ export class KlappersteinModal {
     this.flashBannerText = String(text);
     this.flashBannerDuration = duration;
     this.flashBannerTimer = duration;
+    this._syncFlashDom(this.active && !this.showIntro ? 'top' : 'bottom');
   }
 
   updateFlashBanner(dt) {
     if (this.flashBannerTimer > 0) {
       this.flashBannerTimer = Math.max(0, this.flashBannerTimer - dt);
     }
+    this._syncFlashDom(this.active && !this.showIntro ? 'top' : 'bottom');
   }
 
-  renderFlashBanner(ctx, position = 'bottom') {
-    if (this.flashBannerTimer <= 0 || !this.flashBannerText) return;
-    const alpha =
-      this.flashBannerTimer < 0.45
-        ? Math.max(0, this.flashBannerTimer / 0.45)
-        : Math.min(1, (this.flashBannerDuration - this.flashBannerTimer) / 0.2);
+  updateClosingFade(dt) {
+    if (!this.closingFade) return false;
+    this.closingFade.elapsed += dt;
+    if (this.closingFade.elapsed >= this.closingFade.duration) {
+      this.closingFade = null;
+      return false;
+    }
+    return true;
+  }
 
+  renderClosingFade(ctx) {
+    if (!this.closingFade) return;
+    const t = Math.min(1, this.closingFade.elapsed / this.closingFade.duration);
+    const alpha = (1 - t) * 0.65;
     ctx.save();
-    ctx.globalAlpha = alpha;
-    const bx = 8;
-    const bw = VIEW_W - 16;
-    const bh = 21;
-    const by = position === 'top' ? 23 : VIEW_H - 26;
-
-    ctx.fillStyle = 'rgba(10, 12, 26, 0.94)';
-    ctx.fillRect(bx, by, bw, bh);
-    ctx.strokeStyle = '#ffca28';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
-    ctx.fillStyle = '#ffca28';
-    ctx.fillRect(bx + 2, by + 2, 3, bh - 4);
-
-    ctx.fillStyle = '#fff8e1';
-    ctx.font = 'bold 6.3px monospace';
-    ctx.textAlign = 'left';
-    const lines = wrapTextLines(ctx, this.flashBannerText, bw - 16, 2);
-    const startY = lines.length === 1 ? by + 13 : by + 8.5;
-    lines.forEach((line, idx) => {
-      ctx.fillText(line, bx + 9, startY + idx * 8.5);
-    });
+    ctx.fillStyle = `rgba(9, 7, 20, ${alpha.toFixed(3)})`;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     ctx.restore();
+  }
+
+  renderFlashBanner(_ctx) {
+    // Rendu pris en charge en texte HD net via #hd-flash-banner
+    this._syncFlashDom(this.active && !this.showIntro ? 'top' : 'bottom');
   }
 
   open({
@@ -205,6 +447,7 @@ export class KlappersteinModal {
     audio = null,
   } = {}) {
     this.active = true;
+    this.closingFade = null;
     this.elapsed = 0;
     this.fadeElapsed = 0;
     this.fadeAlpha = 0;
@@ -213,6 +456,7 @@ export class KlappersteinModal {
     this.catPoseType = 'idle';
     this.onCloseCallback = onClose;
     this.onCompleteCallback = onComplete;
+    this.lastAudio = audio || this.lastAudio;
 
     if (forceRestart) {
       this.restartDuel(null);
@@ -228,12 +472,17 @@ export class KlappersteinModal {
       flashInfo?.setUrgentMessage?.(startMsg);
       this.showFlashBanner(startMsg, 3.8);
     }
+    this._lastDomKey = '';
     audio?.playGo?.();
     return true;
   }
 
   close(triggerCallback = true) {
+    if (this.active) {
+      this.closingFade = { elapsed: 0, duration: FADE_OUT_DURATION };
+    }
     this.active = false;
+    this._hideDom();
     this._saveToStorage();
     const cb = this.onCloseCallback;
     this.onCloseCallback = null;
@@ -253,6 +502,7 @@ export class KlappersteinModal {
     this.catPoseTimer = 0;
     this.catPoseType = 'idle';
     this.schnoukiWalkOff = 0;
+    this._lastDomKey = '';
     this._saveToStorage();
     audio?.playSwitch?.();
   }
@@ -300,7 +550,6 @@ export class KlappersteinModal {
       this._saveToStorage();
       audio?.playSwitch?.();
     } else if (this.duel.phase === 'lost') {
-      // Rejouer immédiatement le duel (aucune pénalité définitive)
       this.duel.reset();
       this.showIntro = false;
       this.weightImpactTimer = 0;
@@ -340,6 +589,7 @@ export class KlappersteinModal {
   // ---------------- ENTRÉES CLAVIER & POINTEUR ----------------
 
   update(dt, input, audio = null) {
+    this.lastAudio = audio || this.lastAudio;
     this.updateFlashBanner(dt);
     if (!this.active) return false;
 
@@ -357,8 +607,7 @@ export class KlappersteinModal {
       }
     }
     if (this.duel.phase === 'won' && !this.showIntro) {
-      // Le Schnouki repart lentement vers la droite avec le Klapperstein autour du cou
-      this.schnoukiWalkOff = Math.min(185, this.schnoukiWalkOff + dt * 36);
+      this.schnoukiWalkOff = Math.min(185, this.schnoukiWalkOff + dt * 34);
     }
 
     if (!input) return true;
@@ -388,91 +637,20 @@ export class KlappersteinModal {
     return true;
   }
 
-  handlePointerDown(ux, uy, audio = null) {
-    if (!this.active) return false;
-    this.pointerX = ux;
-    this.pointerY = uy;
-
-    if (hitRect(ux, uy, BTN_QUIT)) {
-      audio?.playSwitch?.();
-      this.close(true);
-      return true;
-    }
-    if (hitRect(ux, uy, BTN_RESTART)) {
-      this.restartDuel(audio);
-      return true;
-    }
-
-    if (this.showIntro) {
-      if (hitRect(ux, uy, this.primaryActionBtn)) {
-        this._beginFromIntro(audio);
-      }
-      return true;
-    }
-
-    if (this.duel.phase === 'choose') {
-      for (const z of this.choiceBtns) {
-        if (hitRect(ux, uy, z)) {
-          this._pickChoice(z.index, audio);
-          return true;
-        }
-      }
-      return true;
-    }
-
-    if (hitRect(ux, uy, this.primaryActionBtn)) {
-      this._handlePrimaryAction(audio);
-      return true;
-    }
-
-    return true;
+  handlePointerDown(_ux, _uy) {
+    // Interactions gérées directement par les boutons HD DOM (#hd-klapperstein)
+    return this.active;
   }
 
-  handlePointerMove(ux, uy) {
-    if (!this.active) return false;
-    this.pointerX = ux;
-    this.pointerY = uy;
-    return true;
+  handlePointerMove(_ux, _uy) {
+    return this.active;
   }
 
-  handlePointerUp(ux, uy) {
-    if (!this.active) return false;
-    this.pointerX = ux;
-    this.pointerY = uy;
-    return true;
+  handlePointerUp(_ux, _uy) {
+    return this.active;
   }
 
-  // ---------------- RENDU 480x270 PIXEL-PERFECT ----------------
-
-  _drawButton(ctx, rect, label, opts = {}) {
-    const hovered = !opts.disabled && hitRect(this.pointerX, this.pointerY, rect);
-    const bg = opts.disabled
-      ? '#1a1e2e'
-      : hovered && opts.hoverBg
-      ? opts.hoverBg
-      : opts.bg || '#1c2842';
-    const border = opts.disabled
-      ? '#37474f'
-      : hovered
-      ? '#fff59d'
-      : opts.border || '#80deea';
-    const fg = opts.disabled ? '#607d8b' : opts.fg || '#ffffff';
-
-    ctx.fillStyle = bg;
-    ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
-    ctx.strokeStyle = border;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(rect.x + 0.5, rect.y + 0.5, rect.w - 1, rect.h - 1);
-
-    ctx.fillStyle = fg;
-    ctx.font = opts.font || 'bold 7px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(
-      label,
-      Math.floor(rect.x + rect.w / 2),
-      Math.floor(rect.y + rect.h / 2 + 2.5)
-    );
-  }
+  // ---------------- RENDU CANVAS 480x270 PIXEL-PERFECT (SCÈNE UNIQUEMENT) ----------------
 
   _drawKlappersteinStone(ctx, cx, cy, scale = 1, withChain = false) {
     const x = Math.floor(cx);
@@ -480,7 +658,6 @@ export class KlappersteinModal {
     const s = scale;
 
     if (withChain) {
-      // Chaîne en fer forgé passant autour du cou
       ctx.strokeStyle = '#cfd8dc';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -490,84 +667,66 @@ export class KlappersteinModal {
       ctx.stroke();
     }
 
-    // Contour sombre pierre sculptée
     const w = Math.round(10 * s);
     const h = Math.round(11 * s);
     ctx.fillStyle = '#1d1624';
     ctx.fillRect(x - Math.floor(w / 2) - 1, y - Math.floor(h / 2) - 1, w + 2, h + 2);
-    // Grès gris-beige
     ctx.fillStyle = '#a8b3bc';
     ctx.fillRect(x - Math.floor(w / 2), y - Math.floor(h / 2), w, h);
     ctx.fillStyle = '#d7dee3';
-    ctx.fillRect(x - Math.floor(w / 2) + 1, y - Math.floor(h / 2) + 1, w - 3, Math.max(2, Math.round(3 * s)));
-    // Yeux écarquillés
+    ctx.fillRect(
+      x - Math.floor(w / 2) + 1,
+      y - Math.floor(h / 2) + 1,
+      w - 3,
+      Math.max(2, Math.round(3 * s))
+    );
     ctx.fillStyle = '#1b140d';
     const eye = Math.max(1, Math.round(2 * s));
     ctx.fillRect(x - Math.round(3 * s), y - Math.round(2 * s), eye, eye);
     ctx.fillRect(x + Math.round(1 * s), y - Math.round(2 * s), eye, eye);
-    // Langue rouge tirée
     ctx.fillStyle = '#e53935';
-    ctx.fillRect(x - Math.max(1, Math.round(1 * s)), y + Math.round(1 * s), Math.max(2, Math.round(2.5 * s)), Math.max(3, Math.round(4 * s)));
+    ctx.fillRect(
+      x - Math.max(1, Math.round(1 * s)),
+      y + Math.round(1 * s),
+      Math.max(2, Math.round(2.5 * s)),
+      Math.max(3, Math.round(4 * s))
+    );
   }
 
-  _drawScoreDots(ctx, x, y, score, total, fillColor) {
-    for (let i = 0; i < total; i++) {
-      const dx = x + i * 9;
-      ctx.fillStyle = i < score ? fillColor : '#1c243a';
-      ctx.fillRect(dx, y, 7, 7);
-      ctx.strokeStyle = i < score ? '#fff59d' : '#546e7a';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(dx + 0.5, y + 0.5, 6, 6);
-    }
-  }
+  _drawCatOnStage(ctx, assets, catCfg, x, floorY, scale = 1, poseType = 'idle', phaseOffset = 0) {
+    const bob =
+      poseType === 'happy'
+        ? Math.round(Math.abs(Math.sin(this.elapsed * 9 + phaseOffset)) * -4)
+        : Math.round(Math.sin(this.elapsed * 4 + phaseOffset) * 1);
 
-  _renderHeader(ctx, activeCatCfg) {
-    ctx.fillStyle = 'rgba(10, 13, 28, 0.94)';
-    ctx.fillRect(0, 0, VIEW_W, 22);
-    ctx.fillStyle = '#ffca28';
-    ctx.fillRect(0, 21, VIEW_W, 1);
+    // Ombre de contact sous le chat
+    ctx.fillStyle = 'rgba(8, 6, 18, 0.48)';
+    ctx.beginPath();
+    ctx.ellipse(x, floorY + 1, Math.round(16 * scale), Math.round(3.5 * scale), 0, 0, Math.PI * 2);
+    ctx.fill();
 
-    this._drawKlappersteinStone(ctx, 13, 11, 0.9, false);
+    const sp = catCfg?.sprites || {};
+    const key =
+      poseType === 'attack'
+        ? sp.attack || sp.idle
+        : poseType === 'hurt'
+        ? sp.hurt || sp.idle
+        : poseType === 'happy'
+        ? sp.fat || sp.idle
+        : sp.idle;
+    const img = assets?.get?.(key) || assets?.get?.(sp.idle);
+    if (!img || img.naturalWidth <= 0) return;
 
-    ctx.textAlign = 'left';
-    ctx.font = 'bold 7.5px monospace';
-    ctx.fillStyle = '#ffca28';
-    ctx.fillText('LA PIERRE DES BAVARDS', 24, 14);
-
-    // Score compact (Chat vs Schnouki)
-    const pts = this.duel.pointsToWin;
-    const catName = (activeCatCfg?.name || 'Skunk').toUpperCase();
-    const catColor = activeCatCfg?.accent || '#ffca28';
-
-    ctx.font = 'bold 6.8px monospace';
-    ctx.fillStyle = catColor;
-    ctx.textAlign = 'right';
-    ctx.fillText(catName, 174, 14);
-    this._drawScoreDots(ctx, 178, 8, this.duel.playerScore, pts, '#69f0ae');
-
-    ctx.fillStyle = '#90a4ae';
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 6.5px monospace';
-    ctx.fillText('VS', 214, 14);
-
-    this._drawScoreDots(ctx, 224, 8, this.duel.enemyScore, pts, '#ff5252');
-    ctx.fillStyle = '#ff8a80';
-    ctx.textAlign = 'left';
-    ctx.fillText('SCHNOUKI', 253, 14);
-
-    // Boutons Recommencer & Quitter (bien dégagés des outils en haut à droite)
-    this._drawButton(ctx, BTN_RESTART, 'RECOMMENCER', {
-      bg: '#1c2b45',
-      hoverBg: '#294066',
-      border: '#80deea',
-      font: 'bold 6.3px monospace',
-    });
-    this._drawButton(ctx, BTN_QUIT, 'QUITTER', {
-      bg: '#6d1f2b',
-      hoverBg: '#8e2737',
-      border: '#ffab91',
-      font: 'bold 6.3px monospace',
-    });
+    const baseW = Math.min(50, Math.max(34, img.naturalWidth * 0.88));
+    const drawW = Math.floor(baseW * scale);
+    const drawH = Math.floor((img.naturalHeight / img.naturalWidth) * drawW);
+    ctx.drawImage(
+      img,
+      Math.floor(x - drawW / 2),
+      Math.floor(floorY - drawH + bob),
+      drawW,
+      drawH
+    );
   }
 
   _renderStageScene(ctx, assets, activeCatCfg) {
@@ -576,10 +735,9 @@ export class KlappersteinModal {
     ctx.rect(STAGE.x, STAGE.y, STAGE.w, STAGE.h);
     ctx.clip();
 
-    // 1. Décor contemporain crépusculaire Place de la Réunion (Hôtel de Ville, terrasses, Poe sur le lampadaire)
+    // 1. Décor Place de la Réunion contemporain SANS HUMAINS (Hôtel de Ville, Klapperstein, terrasses vides, Poe sur le lampadaire)
     const bg = assets?.get?.('klapperstein_duel_bg');
     if (bg && bg.naturalWidth > 0) {
-      // Décalage vertical de -82 px pour cadrer la façade rose, le Klapperstein, Poe, les terrasses et les pavés
       ctx.drawImage(bg, 0, -82, VIEW_W, VIEW_H);
     } else {
       const grad = ctx.createLinearGradient(0, STAGE.y, 0, STAGE.y + STAGE.h);
@@ -589,50 +747,44 @@ export class KlappersteinModal {
       ctx.fillRect(STAGE.x, STAGE.y, STAGE.w, STAGE.h);
     }
 
-    // Légère vignette bas de scène pour détacher les sprites sur les pavés
+    // Léger dégradé crépusculaire en bas de scène pour ancrer les sprites sur les pavés
     const floorGrad = ctx.createLinearGradient(0, STAGE.floorY - 24, 0, STAGE.y + STAGE.h);
     floorGrad.addColorStop(0, 'rgba(10, 10, 22, 0)');
-    floorGrad.addColorStop(1, 'rgba(10, 10, 22, 0.55)');
+    floorGrad.addColorStop(1, 'rgba(10, 10, 22, 0.62)');
     ctx.fillStyle = floorGrad;
-    ctx.fillRect(0, STAGE.floorY - 24, VIEW_W, 34);
+    ctx.fillRect(0, STAGE.floorY - 24, VIEW_W, 38);
 
-    // 2. Chat actif sur les pavés à gauche-centre (vrai sprite animé)
-    const catX = 186;
-    const catBob =
-      this.catPoseType === 'happy'
-        ? Math.round(Math.abs(Math.sin(this.elapsed * 9)) * -4)
-        : Math.round(Math.sin(this.elapsed * 4) * 1);
-    const catGroundY = STAGE.floorY;
+    // 2. Le trio des 3 chats à gauche : les 2 compagnons derrière qui réagissent + le chat actif au premier plan !
+    const activeId = activeCatCfg?.id || 'skunk';
+    const companions = CATS_CONFIG.filter((c) => c.id !== activeId);
+    const companionPose =
+      this.duel.phase === 'won' ||
+      (this.duel.phase === 'feedback' && this.duel.lastResult?.isCorrect)
+        ? 'happy'
+        : this.duel.phase === 'feedback' && this.duel.lastResult && !this.duel.lastResult.isCorrect
+        ? 'hurt'
+        : 'idle';
 
-    // Ombre de contact sous le chat
-    ctx.fillStyle = 'rgba(8, 6, 18, 0.52)';
-    ctx.beginPath();
-    ctx.ellipse(catX, catGroundY + 1, 18, 4, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const spriteMap = activeCatCfg?.sprites || {};
-    const catSpriteKey =
-      this.catPoseType === 'attack'
-        ? spriteMap.attack || spriteMap.idle || 'skunk_idle'
-        : this.catPoseType === 'hurt'
-        ? spriteMap.hurt || spriteMap.idle || 'skunk_idle'
-        : this.catPoseType === 'happy'
-        ? spriteMap.fat || spriteMap.idle || 'skunk_idle'
-        : spriteMap.idle || 'skunk_idle';
-    const catImg = assets?.get?.(catSpriteKey) || assets?.get?.('skunk_idle');
-    if (catImg && catImg.naturalWidth > 0) {
-      const drawW = Math.min(54, Math.max(36, catImg.naturalWidth * 0.92));
-      const drawH = (catImg.naturalHeight / catImg.naturalWidth) * drawW;
-      ctx.drawImage(
-        catImg,
-        Math.floor(catX - drawW / 2),
-        Math.floor(catGroundY - drawH + catBob),
-        Math.floor(drawW),
-        Math.floor(drawH)
-      );
+    if (companions[0]) {
+      this._drawCatOnStage(ctx, assets, companions[0], 116, STAGE.floorY - 5, 0.78, companionPose, 0.6);
+    }
+    if (companions[1]) {
+      this._drawCatOnStage(ctx, assets, companions[1], 150, STAGE.floorY - 2, 0.82, companionPose, 1.4);
     }
 
-    // 3. Schnouki Commère sur les pavés à droite + effet visuel de poids du Klapperstein au cou
+    // Chat actif devant face au Schnouki Commère
+    this._drawCatOnStage(
+      ctx,
+      assets,
+      activeCatCfg || CATS_CONFIG[0],
+      194,
+      STAGE.floorY + 1,
+      0.96,
+      this.catPoseType,
+      0
+    );
+
+    // 3. Schnouki Commère à droite + Klapperstein qui lui pèse sur le cou
     const playerPts = this.duel.playerScore;
     const walkingOff = this.duel.phase === 'won' && !this.showIntro;
     const walkStep = walkingOff ? Math.round(Math.sin(this.elapsed * 10) * 1.5) : 0;
@@ -644,13 +796,11 @@ export class KlappersteinModal {
       this.weightImpactTimer > 0
         ? Math.round(Math.sin(Math.min(1, this.weightImpactTimer / 0.85) * Math.PI) * 5)
         : 0;
-    // Plus le chat marque de points, plus la pierre pèse lourd et tire le Schnouki vers le bas
     const neckSagY = playerPts * 2.5 + impactDropY + walkStep;
-    const schnoukiX = Math.floor(332 + this.schnoukiWalkOff + impactShakeX);
-    const schnoukiGroundY = STAGE.floorY;
+    const schnoukiX = Math.floor(334 + this.schnoukiWalkOff + impactShakeX);
+    const schnoukiGroundY = STAGE.floorY + 1;
 
     if (schnoukiX < VIEW_W + 40) {
-      // Ombre sous le Schnouki
       ctx.fillStyle = 'rgba(8, 6, 18, 0.54)';
       ctx.beginPath();
       ctx.ellipse(schnoukiX, schnoukiGroundY + 1, 17, 4, 0, 0, Math.PI * 2);
@@ -663,13 +813,12 @@ export class KlappersteinModal {
         const eh = Math.max(30, Math.round(44 - playerPts * 1.8));
         ctx.save();
         ctx.translate(schnoukiX, Math.floor(schnoukiGroundY + Math.round(neckSagY * 0.4)));
-        // Face au chat pendant le duel, puis tourne le dos pour repartir humilié à la victoire
         ctx.scale(walkingOff ? 1 : -1, 1);
         ctx.drawImage(enemyImg, -Math.floor(ew / 2), -eh, ew, eh);
         ctx.restore();
       }
 
-      // Effet visuel du Klapperstein qui lui tire sur le cou dès le 1er point marqué !
+      // Klapperstein qui tombe et tire sur le cou du Schnouki Commère dès le 1er point
       if (playerPts > 0) {
         const stoneScale = 0.85 + playerPts * 0.18;
         const stoneDropAnim =
@@ -681,23 +830,12 @@ export class KlappersteinModal {
 
         this._drawKlappersteinStone(ctx, stoneX, stoneY, stoneScale, true);
 
-        // Traits de lourdeur / gouttes de sueur + impact « CLANG ! »
         if (this.weightImpactTimer > 0.15) {
-          ctx.fillStyle = '#ffca28';
-          ctx.font = 'bold 7px monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText(
-            playerPts >= this.duel.pointsToWin ? 'KLAPPERSTEIN !' : '+POIDS !',
-            schnoukiX,
-            schnoukiGroundY - 46
-          );
-          // Flèches vers le bas montrant le poids qui tire sur le cou
           ctx.fillStyle = '#ffab40';
           ctx.fillRect(stoneX - 10, stoneY - 2, 2, 7);
           ctx.fillRect(stoneX + 9, stoneY - 2, 2, 7);
         }
 
-        // Gouttes de sueur bleues quand le Schnouki souffre sous la pierre (2-3 pts)
         if (playerPts >= 2) {
           const dropY = Math.floor((this.elapsed * 22) % 10);
           ctx.fillStyle = '#80deea';
@@ -707,349 +845,27 @@ export class KlappersteinModal {
       }
     }
 
-    // Petites bulles amusées venant des terrasses à gauche quand le chat réussit une vanne ou gagne
-    if (
-      (this.duel.phase === 'feedback' && this.duel.lastResult?.isCorrect) ||
-      this.duel.phase === 'won'
-    ) {
-      const laughY = 104 + Math.round(Math.sin(this.elapsed * 6) * 2);
-      ctx.fillStyle = 'rgba(14, 18, 36, 0.88)';
-      ctx.fillRect(58, laughY, 54, 13);
-      ctx.strokeStyle = '#ffca28';
-      ctx.strokeRect(58.5, laughY + 0.5, 53, 12);
-      ctx.fillStyle = '#fff59d';
-      ctx.font = 'bold 6.5px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(this.duel.phase === 'won' ? 'BRAVO !!' : 'HAHAHA !', 85, laughY + 9);
-    }
-
-    // 4. Bulles de dialogue dans la scène haute
-    this._renderStageBubbles(ctx, assets);
-
     ctx.restore();
-  }
-
-  _drawSpeechBubble(ctx, rect, { border = '#ffca28', speaker = '', speakerColor = '#ffca28', text = '', tailX = null, textColor = '#ffffff' }) {
-    ctx.fillStyle = 'rgba(10, 13, 28, 0.93)';
-    ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
-    ctx.strokeStyle = border;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(rect.x + 0.5, rect.y + 0.5, rect.w - 1, rect.h - 1);
-
-    if (tailX !== null) {
-      const tx = Math.max(rect.x + 10, Math.min(rect.x + rect.w - 10, Math.floor(tailX)));
-      ctx.fillStyle = 'rgba(10, 13, 28, 0.93)';
-      ctx.fillRect(tx - 4, rect.y + rect.h - 1, 8, 5);
-      ctx.fillStyle = border;
-      ctx.fillRect(tx - 4, rect.y + rect.h, 1, 4);
-      ctx.fillRect(tx + 3, rect.y + rect.h, 1, 4);
-      ctx.fillRect(tx - 3, rect.y + rect.h + 4, 6, 1);
-    }
-
-    ctx.textAlign = 'left';
-    let textY = rect.y + 12;
-    if (speaker) {
-      ctx.font = 'bold 6.5px monospace';
-      ctx.fillStyle = speakerColor;
-      ctx.fillText(speaker, rect.x + 8, rect.y + 10);
-      textY = rect.y + 20;
-    }
-
-    ctx.font = 'bold 7px monospace';
-    ctx.fillStyle = textColor;
-    const maxLines = speaker ? Math.max(1, Math.floor((rect.h - 16) / 9.5)) : 3;
-    const lines = wrapTextLines(ctx, text, rect.w - 16, maxLines);
-    lines.forEach((line, idx) => {
-      ctx.fillText(line, rect.x + 8, textY + idx * 9.5);
-    });
-  }
-
-  _renderStageBubbles(ctx, assets) {
-    const oppName = (this.data.duel.opponent || 'Schnouki Commère').toUpperCase();
-
-    if (this.showIntro) {
-      // Bulle de Poe venant du lampadaire à gauche
-      const bub = { x: 42, y: 28, w: 382, h: 48 };
-      this._drawSpeechBubble(ctx, bub, {
-        border: '#ffca28',
-        speaker: 'POE (PERCHÉ SUR LE LAMPADAIRE) :',
-        speakerColor: '#ffca28',
-        text: this.data.duel.introPoe,
-        tailX: 54,
-        textColor: '#fffde7',
-      });
-      return;
-    }
-
-    if (this.duel.phase === 'choose' && this.duel.currentRound) {
-      const bub = { x: 112, y: 28, w: 356, h: 48 };
-      this._drawSpeechBubble(ctx, bub, {
-        border: '#ff7043',
-        speaker: `${oppName} — MANCHE ${this.duel.roundNumber}`,
-        speakerColor: '#ff8a80',
-        text: `« ${this.duel.currentRound.attack} »`,
-        tailX: 332,
-        textColor: '#ffffff',
-      });
-      return;
-    }
-
-    if (this.duel.lastResult) {
-      const res = this.duel.lastResult;
-      const bub = { x: 136, y: 26, w: 334, h: 46 };
-      this._drawSpeechBubble(ctx, bub, {
-        border: res.isCorrect ? '#69f0ae' : '#ff5252',
-        speaker:
-          this.duel.phase === 'won'
-            ? `${oppName} — HUMILIÉ EN PUBLIC !`
-            : res.isCorrect
-            ? `${oppName} VEXÉ ! (+1 POUR TOI)`
-            : `${oppName} MOQUEUR ! (+1 POUR LUI)`,
-        speakerColor: res.isCorrect ? '#69f0ae' : '#ff8a80',
-        text: `« ${res.reaction} »`,
-        tailX: Math.min(440, 332 + this.schnoukiWalkOff),
-        textColor: '#ffffff',
-      });
-
-      // Commentaire de Poe en cas de mauvaise réponse (bulle depuis le lampadaire gauche)
-      if (!res.isCorrect && res.poeComment) {
-        const poeBub = { x: 10, y: 76, w: 238, h: 36 };
-        this._drawSpeechBubble(ctx, poeBub, {
-          border: '#ffca28',
-          speaker: 'POE :',
-          speakerColor: '#ffca28',
-          text: res.poeComment,
-          tailX: 34,
-          textColor: '#e8f5e9',
-        });
-      }
-      return;
-    }
-
-    if (this.duel.phase === 'won') {
-      const bub = { x: 86, y: 28, w: 308, h: 34 };
-      this._drawSpeechBubble(ctx, bub, {
-        border: '#69f0ae',
-        speaker: 'PLACE DE LA RÉUNION — VICTOIRE !',
-        speakerColor: '#69f0ae',
-        text: 'Le Schnouki Commère file tête basse avec le Klapperstein au cou !',
-        textColor: '#fffde7',
-      });
-    }
-  }
-
-  _renderBottomPanel(ctx, assets, activeCatCfg) {
-    const p = BOTTOM_PANEL;
-    ctx.fillStyle = '#0b0e1d';
-    ctx.fillRect(p.x, p.y, p.w, p.h);
-    ctx.strokeStyle = '#ffca28';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(p.x + 0.5, p.y + 0.5, p.w - 1, p.h - 1);
-    ctx.strokeStyle = '#26a69a';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(p.x + 3.5, p.y + 3.5, p.w - 7, p.h - 7);
-
-    this.choiceBtns = [];
-    this.primaryActionBtn = null;
-
-    const catName = (activeCatCfg?.name || 'Skunk').toUpperCase();
-    const catColor = activeCatCfg?.accent || '#ffca28';
-
-    // --- INTRO ---
-    if (this.showIntro) {
-      ctx.textAlign = 'center';
-      ctx.font = 'bold 8.5px monospace';
-      ctx.fillStyle = '#ffca28';
-      ctx.fillText(
-        (this.data.title || 'La Pierre des Bavards').toUpperCase(),
-        VIEW_W / 2,
-        p.y + 20
-      );
-      ctx.font = '6.8px monospace';
-      ctx.fillStyle = '#cfd8dc';
-      ctx.fillText(
-        `Premier à ${this.duel.pointsToWin} bonnes répliques • Aucun chrono • Souris, tactile ou touches 1–4`,
-        VIEW_W / 2,
-        p.y + 35
-      );
-      ctx.fillStyle = '#80deea';
-      ctx.fillText(
-        this.data.location || "Parvis de l'Hôtel de Ville — Place de la Réunion",
-        VIEW_W / 2,
-        p.y + 47
-      );
-
-      this.primaryActionBtn = { x: 146, y: p.y + 56, w: 188, h: 25 };
-      this._drawButton(ctx, this.primaryActionBtn, 'LANCER LE DUEL !', {
-        bg: '#00695c',
-        hoverBg: '#00897b',
-        border: '#ffca28',
-        font: 'bold 8.5px monospace',
-      });
-      return;
-    }
-
-    // --- CHOIX DES 4 RÉPLIQUES ---
-    if (this.duel.phase === 'choose') {
-      const startY = p.y + 6;
-      const btnH = 23;
-      const gap = 2;
-      this.duel.shuffledChoices.forEach((choice, idx) => {
-        const rect = { x: p.x + 6, y: startY + idx * (btnH + gap), w: p.w - 12, h: btnH };
-        this.choiceBtns.push({ ...rect, index: idx });
-        const hovered = hitRect(this.pointerX, this.pointerY, rect);
-
-        ctx.fillStyle = hovered ? '#213554' : '#131a31';
-        ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
-        ctx.strokeStyle = hovered ? '#ffca28' : '#364a6e';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(rect.x + 0.5, rect.y + 0.5, rect.w - 1, rect.h - 1);
-
-        // Badge numéro 1..4
-        ctx.fillStyle = hovered ? '#ffca28' : '#1e2c45';
-        ctx.fillRect(rect.x + 4, rect.y + 4, 15, 15);
-        ctx.fillStyle = hovered ? '#140d00' : '#80deea';
-        ctx.font = 'bold 7.5px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(`${idx + 1}`, rect.x + 11.5, rect.y + 14);
-
-        ctx.textAlign = 'left';
-        ctx.font = '6.6px monospace';
-        ctx.fillStyle = hovered ? '#fff8e1' : '#eceff1';
-        const lines = wrapTextLines(ctx, choice.text, rect.w - 28, 2);
-        const ty = lines.length === 1 ? rect.y + 14 : rect.y + 9.5;
-        lines.forEach((line, lIdx) => {
-          ctx.fillText(line, rect.x + 24, ty + lIdx * 9);
-        });
-      });
-      return;
-    }
-
-    // --- RÉACTION APRÈS RÉPLIQUE ---
-    if (this.duel.phase === 'feedback' && this.duel.lastResult) {
-      const res = this.duel.lastResult;
-      const box = { x: p.x + 8, y: p.y + 9, w: p.w - 16, h: 48 };
-      ctx.fillStyle = res.isCorrect ? '#102b20' : '#2d151b';
-      ctx.fillRect(box.x, box.y, box.w, box.h);
-      ctx.strokeStyle = res.isCorrect ? '#69f0ae' : '#ff7043';
-      ctx.strokeRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1);
-
-      ctx.textAlign = 'left';
-      ctx.font = 'bold 7px monospace';
-      ctx.fillStyle = catColor;
-      ctx.fillText(`${catName} A RÉPLIQUÉ :`, box.x + 8, box.y + 13);
-
-      ctx.font = '7px monospace';
-      ctx.fillStyle = res.isCorrect ? '#b9f6ca' : '#ffccbc';
-      const lines = wrapTextLines(ctx, `« ${res.choiceText} »`, box.w - 16, 2);
-      lines.forEach((line, idx) => {
-        ctx.fillText(line, box.x + 8, box.y + 26 + idx * 10);
-      });
-
-      this.primaryActionBtn = { x: 146, y: p.y + 68, w: 188, h: 28 };
-      this._drawButton(ctx, this.primaryActionBtn, 'MANCHE SUIVANTE →', {
-        bg: '#00695c',
-        hoverBg: '#00897b',
-        border: '#ffca28',
-        font: 'bold 8px monospace',
-      });
-      return;
-    }
-
-    // --- DÉFAITE (REJOUER IMMÉDIATEMENT) ---
-    if (this.duel.phase === 'lost') {
-      ctx.textAlign = 'center';
-      ctx.font = 'bold 9px monospace';
-      ctx.fillStyle = '#ff8a80';
-      ctx.fillText(
-        `LE SCHNOUKI COMMÈRE L’EMPORTE (${this.duel.playerScore}–${this.duel.enemyScore}) !`,
-        VIEW_W / 2,
-        p.y + 25
-      );
-      ctx.font = '7px monospace';
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillText(
-        'Aucune pénalité ! Relève le défi et retourne ses piques contre lui.',
-        VIEW_W / 2,
-        p.y + 45
-      );
-
-      this.primaryActionBtn = { x: 146, y: p.y + 64, w: 188, h: 28 };
-      this._drawButton(ctx, this.primaryActionBtn, 'REJOUER LE DUEL', {
-        bg: '#ad1457',
-        hoverBg: '#c2185b',
-        border: '#ffca28',
-        font: 'bold 8.5px monospace',
-      });
-      return;
-    }
-
-    // --- VICTOIRE & CONCLUSION ---
-    if (this.duel.phase === 'won') {
-      const reward = this.data.reward || {};
-      ctx.textAlign = 'center';
-      ctx.font = 'bold 9.5px monospace';
-      ctx.fillStyle = '#69f0ae';
-      ctx.fillText(
-        `VICTOIRE ${this.duel.playerScore}–${this.duel.enemyScore} ! LE KLAPPERSTEIN AU COU !`,
-        VIEW_W / 2,
-        p.y + 22
-      );
-      ctx.font = '7px monospace';
-      ctx.fillStyle = '#fff59d';
-      ctx.fillText(
-        'Le Schnouki Commère repart humilié devant toute la Place de la Réunion !',
-        VIEW_W / 2,
-        p.y + 37
-      );
-
-      // Bandeau récompense
-      ctx.fillStyle = '#142c22';
-      ctx.fillRect(62, p.y + 45, 356, 18);
-      ctx.strokeStyle = '#69f0ae';
-      ctx.strokeRect(62.5, p.y + 45.5, 355, 17);
-      ctx.font = 'bold 6.8px monospace';
-      ctx.fillStyle = '#b9f6ca';
-      ctx.fillText(
-        `CARNET DÉBLOQUÉ : LE KLAPPERSTEIN  •  BONUS : +${reward.healAmount || 0} PV & +${reward.superGaugeBonus || 0}% STATIQUE`,
-        VIEW_W / 2,
-        p.y + 56.5
-      );
-
-      this.primaryActionBtn = { x: 146, y: p.y + 70, w: 188, h: 28 };
-      this._drawButton(ctx, this.primaryActionBtn, 'REPRENDRE MULHOUSE', {
-        bg: '#2e7d32',
-        hoverBg: '#388e3c',
-        border: '#ffca28',
-        font: 'bold 8.5px monospace',
-      });
-    }
   }
 
   render(ctx, assets = null, activeCatCfg = null) {
     if (!this.active) return;
+    if (activeCatCfg) this.lastActiveCatCfg = activeCatCfg;
 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    ctx.globalAlpha = Math.max(0.15, this.fadeAlpha);
 
-    // Fond global sombre sous la modale
-    ctx.fillStyle = '#090b18';
+    // Fond crépusculaire doux qui s'installe en fondu
+    ctx.fillStyle = `rgba(9, 11, 24, ${(this.fadeAlpha * 0.98).toFixed(3)})`;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
-    // 1. Scène vivante Place de la Réunion (Hôtel de Ville, terrasses, Chat vs Schnouki Commère)
+    ctx.globalAlpha = Math.max(0.05, this.fadeAlpha);
     this._renderStageScene(ctx, assets, activeCatCfg);
-
-    // 2. Barre supérieure (titre, score, Recommencer, Quitter)
-    this._renderHeader(ctx, activeCatCfg);
-
-    // 3. Panneau inférieur RPG 16-bit (intro, 4 répliques mélangées, réactions ou conclusion)
-    this._renderBottomPanel(ctx, assets, activeCatCfg);
-
     ctx.restore();
 
-    // 4. Bandeau FLASH INFO éphémère (placé en bas sur l'intro, ou juste sous le header en jeu pour ne jamais masquer les 4 choix)
-    this.renderFlashBanner(ctx, this.showIntro ? 'bottom' : 'top');
+    // Synchronise l'overlay texte HD (en-tête, bulles, 4 répliques, conclusion) + FLASH INFO
+    this._syncModalDom(activeCatCfg);
+    this._syncFlashDom(this.showIntro ? 'bottom' : 'top');
   }
 
   getSnapshot() {

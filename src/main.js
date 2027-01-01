@@ -13,6 +13,7 @@ import {
   isPlayerInKlappersteinZone,
   isPointInKlappersteinWorldTrigger,
   renderKlappersteinParvisMarker,
+  renderKlappersteinIntroCutscene,
 } from './levels/level1-reunion.js';
 import {
   renderParallaxBackground,
@@ -64,6 +65,7 @@ class MulhouseGame {
     this.klappersteinModal = new KlappersteinModal();
     this.klappersteinAutoTriggered = false;
     this.klappersteinAutoDelay = 0;
+    this.klappersteinTransition = null;
     this.superCutIn = new SuperCutInBanner();
     this.archePreview = new ArchePreviewStage();
     this.sourcePreview = new SourcePreviewStage();
@@ -380,12 +382,12 @@ class MulhouseGame {
         }
 
         // Clic/tap sur le Klapperstein devant l'Hôtel de Ville (Place de la Réunion, TAB-10)
-        if (!(this.bob && this.bob.mounted)) {
+        if (!(this.bob && this.bob.mounted) && !this.klappersteinTransition) {
           const zoom = this.camera.zoom || 1;
           const worldX = cx / zoom + this.camera.x;
           const worldY = cy / zoom + this.camera.y;
           if (isPointInKlappersteinWorldTrigger(worldX, worldY)) {
-            this.openKlappersteinModal();
+            this.startKlappersteinTransition({ withTaunt: false });
             return;
           }
         }
@@ -568,7 +570,34 @@ class MulhouseGame {
     return this.poeModal.getSnapshot();
   }
 
+  startKlappersteinTransition({ withTaunt = true } = {}) {
+    if (
+      this.klappersteinTransition ||
+      (this.mode === KLAPPERSTEIN_MODAL && this.klappersteinModal.isOpen())
+    ) {
+      return false;
+    }
+    this.klappersteinAutoTriggered = true;
+    this.klappersteinAutoDelay = 0;
+    this.carnet.open = false;
+    this.input.clearTouch();
+    this.player.vx = 0;
+    if (withTaunt) {
+      this.player.facing = 1;
+      this.audio.playSwitch();
+    }
+    this.klappersteinTransition = {
+      elapsed: 0,
+      tauntDuration: withTaunt ? 1.45 : 0,
+      fadeDuration: withTaunt ? 0.65 : 0.4,
+      startX: 4680,
+      targetX: 4548,
+    };
+    return true;
+  }
+
   openKlappersteinModal({ forceRestart = false } = {}) {
+    this.klappersteinTransition = null;
     if (this.mode === KLAPPERSTEIN_MODAL && this.klappersteinModal.isOpen()) {
       if (forceRestart) {
         this.klappersteinModal.restartDuel(this.audio);
@@ -838,6 +867,7 @@ class MulhouseGame {
     this.poeModal.resetSession();
     this.klappersteinAutoTriggered = false;
     this.klappersteinAutoDelay = 0;
+    this.klappersteinTransition = null;
     this.superCutIn.reset();
     this.fleeingCrowd.spawnOpeningPanic(this.level.groundY);
     this.activeArena = null;
@@ -922,13 +952,13 @@ class MulhouseGame {
         this.flashInfo.setUrgentMessage(
           finished.clearMessage || "VOIE LIBRE ! EN AVANT VERS L'HÔTEL DE VILLE !"
         );
-        // Déclenchement automatique une fois le parvis de l'Hôtel de Ville sécurisé
+        // Transition douce vers le duel une fois le parvis de l'Hôtel de Ville sécurisé
         if (
           finished.id === 'arena_hotel_de_ville' &&
           !this.klappersteinAutoTriggered &&
           !this.klappersteinModal.isCompleted()
         ) {
-          this.klappersteinAutoDelay = 0.65;
+          this.klappersteinAutoDelay = 0.55;
         }
       }
     }
@@ -949,7 +979,7 @@ class MulhouseGame {
     const shiftHeld =
       this.input.keys.has('ShiftLeft') || this.input.keys.has('ShiftRight');
     if (jp.has('F6') || (shiftHeld && jp.has('KeyK'))) {
-      this._enterKlappersteinDebug(null);
+      this._enterKlappersteinDebug(false);
       return true;
     }
     if (jp.has('KeyJ') || jp.has('F4')) {
@@ -1034,8 +1064,11 @@ class MulhouseGame {
       return;
     }
 
-    // Bandeau FLASH INFO éphémère du Klapperstein (continue de s'effacer en douceur après fermeture)
+    // Bandeau FLASH INFO éphémère & fondu sortant doux du Klapperstein
     this.klappersteinModal.updateFlashBanner(dt);
+    if (this.klappersteinModal.isFadingOut()) {
+      this.klappersteinModal.updateClosingFade(dt);
+    }
 
     // Pause complète pendant la fenêtre RPG 16-bit patrimoniale de Poe (décor visible derrière)
     if (this.mode === POE_PATRIMOINE_MODAL && this.poeModal.isOpen()) {
@@ -1079,6 +1112,21 @@ class MulhouseGame {
       return;
     }
 
+    // Mini-scène de transition douce vers le duel Klapperstein (provocation Schnouki Commère + fondu crépusculaire)
+    if (this.klappersteinTransition) {
+      const tr = this.klappersteinTransition;
+      tr.elapsed += dt;
+      if (this.finale) this.finale.animTime += dt;
+      this.particles.update(dt);
+      this.touchUI.updateVisualState('paused', this.player);
+      if (this.input.consumeCatSwitch) this.input.consumeCatSwitch();
+      if (tr.elapsed >= tr.tauntDuration + tr.fadeDuration) {
+        this.openKlappersteinModal();
+      }
+      this.input.endFrame();
+      return;
+    }
+
     // Toggle Carnet de Mulhouse (met le jeu en pause)
     if (this.input.wasCarnetPressed()) {
       this.carnet.toggle();
@@ -1086,7 +1134,7 @@ class MulhouseGame {
       return;
     }
 
-    // Déclencheur Klapperstein sur le parvis de l'Hôtel de Ville (auto après arène sécurisée, zone parvis, ou Entrée/F)
+    // Déclencheur Klapperstein sur le parvis de l'Hôtel de Ville (mini-scène douce après arène, zone parvis ou Entrée/F)
     if (
       !this.carnet.open &&
       !(this.bob && this.bob.mounted) &&
@@ -1095,7 +1143,7 @@ class MulhouseGame {
       if (this.klappersteinAutoDelay > 0) {
         this.klappersteinAutoDelay = Math.max(0, this.klappersteinAutoDelay - dt);
         if (this.klappersteinAutoDelay === 0 && !this.klappersteinAutoTriggered) {
-          this.openKlappersteinModal();
+          this.startKlappersteinTransition({ withTaunt: true });
           this.input.endFrame();
           return;
         }
@@ -1111,8 +1159,13 @@ class MulhouseGame {
         !this.klappersteinAutoTriggered &&
         !this.klappersteinModal.isCompleted();
 
-      if (manualTrigger || autoParvisTrigger) {
-        this.openKlappersteinModal();
+      if (manualTrigger) {
+        this.startKlappersteinTransition({ withTaunt: false });
+        this.input.endFrame();
+        return;
+      }
+      if (autoParvisTrigger) {
+        this.startKlappersteinTransition({ withTaunt: true });
         this.input.endFrame();
         return;
       }
@@ -1400,11 +1453,19 @@ class MulhouseGame {
     const isPoeDebug = this.finale?.phase === 'poe_debug';
 
     if (!inAnyModal && !isVertical && !(this.bob && this.bob.mounted)) {
-      renderKlappersteinParvisMarker(ctx, this.camera, this.player, {
-        completed: this.klappersteinModal.isCompleted(),
-        arenaBusy: Boolean(this.activeArena),
-        animTime: this.finale?.animTime || 0,
-      });
+      if (!this.klappersteinTransition) {
+        renderKlappersteinParvisMarker(ctx, this.camera, this.player, {
+          completed: this.klappersteinModal.isCompleted(),
+          animTime: this.finale?.animTime || 0,
+        });
+      } else {
+        renderKlappersteinIntroCutscene(
+          ctx,
+          this.assets,
+          this.klappersteinTransition,
+          this.level.groundY
+        );
+      }
     }
 
     this.particles.render(ctx);
@@ -1466,13 +1527,26 @@ class MulhouseGame {
       this._renderUiScaled((c) => this.poeModal.renderClosingFade(c, this.assets));
     }
 
-    // 4c. Modale isolée Klapperstein (« La Pierre des Bavards ») + bandeau FLASH INFO éphémère
+    // 4c. Transition douce (fondu crépusculaire) & Modale isolée Klapperstein + bandeau FLASH INFO HD
+    if (this.klappersteinTransition) {
+      const tr = this.klappersteinTransition;
+      if (tr.elapsed > tr.tauntDuration && tr.fadeDuration > 0) {
+        const p = Math.min(1, (tr.elapsed - tr.tauntDuration) / tr.fadeDuration);
+        ctx.fillStyle = `rgba(9, 11, 24, ${(p * 0.96).toFixed(3)})`;
+        ctx.fillRect(0, 0, this.viewW, this.viewH);
+      }
+    }
     if (inKlappersteinModal) {
       this._renderUiScaled((c) =>
         this.klappersteinModal.render(c, this.assets, this.player.getActiveConfig())
       );
-    } else if (this.klappersteinModal.flashBannerTimer > 0) {
-      this._renderUiScaled((c) => this.klappersteinModal.renderFlashBanner(c));
+    } else {
+      if (this.klappersteinModal.isFadingOut()) {
+        this._renderUiScaled((c) => this.klappersteinModal.renderClosingFade(c));
+      }
+      if (this.klappersteinModal.flashBannerTimer > 0) {
+        this._renderUiScaled((c) => this.klappersteinModal.renderFlashBanner(c));
+      }
     }
 
     // 5. Carnet de Mulhouse (si ouvert)
