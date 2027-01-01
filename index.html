@@ -16,13 +16,20 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./icon.svg" />
-    <script type="module" crossorigin src="./assets/index-CyRtaQbu.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BnhcT4YN.css">
+    <script type="module" crossorigin src="./assets/index-DUMuIpok.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-qbzWEMiE.css">
   </head>
   <body>
     <div id="game-shell">
       <div id="canvas-stage">
         <canvas id="game-canvas" width="480" height="270"></canvas>
+        <!-- Overlay texte HD léger (sans framework) synchronisé sur le Canvas 480x270 pixel-perfect -->
+        <div id="hd-ui-overlay" aria-live="polite">
+          <div id="hd-klapperstein" class="hd-layer hidden"></div>
+          <div id="hd-poe-modal" class="hd-layer hidden"></div>
+          <div id="hd-carnet" class="hd-layer hidden"></div>
+          <div id="hd-flash-banner" class="hd-flash-banner hidden"></div>
+        </div>
       </div>
 
       <!-- Dock de contrôles tactiles SOUS l'écran de jeu (touches directionnelles 8 dir. + actions) -->
