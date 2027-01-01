@@ -62,6 +62,8 @@ class MulhouseGame {
     this.carnet = new CarnetUI();
     this.poeModal = new PoePatrimoineModal();
     this.klappersteinModal = new KlappersteinModal();
+    this.klappersteinAutoTriggered = false;
+    this.klappersteinAutoDelay = 0;
     this.superCutIn = new SuperCutInBanner();
     this.archePreview = new ArchePreviewStage();
     this.sourcePreview = new SourcePreviewStage();
@@ -378,7 +380,7 @@ class MulhouseGame {
         }
 
         // Clic/tap sur le Klapperstein devant l'Hôtel de Ville (Place de la Réunion, TAB-10)
-        if (!this.activeArena && !(this.bob && this.bob.mounted)) {
+        if (!(this.bob && this.bob.mounted)) {
           const zoom = this.camera.zoom || 1;
           const worldX = cx / zoom + this.camera.x;
           const worldY = cy / zoom + this.camera.y;
@@ -581,6 +583,8 @@ class MulhouseGame {
 
     this.preModalMode = prevMode;
     this.mode = KLAPPERSTEIN_MODAL;
+    this.klappersteinAutoTriggered = true;
+    this.klappersteinAutoDelay = 0;
     this.carnet.open = false;
     this.input.clearTouch();
 
@@ -846,6 +850,8 @@ class MulhouseGame {
     this.particles.clear();
     this.poe.reset();
     this.poeModal.resetSession();
+    this.klappersteinAutoTriggered = false;
+    this.klappersteinAutoDelay = 0;
     this.superCutIn.reset();
     this.fleeingCrowd.spawnOpeningPanic(this.level.groundY);
     this.activeArena = null;
@@ -930,6 +936,14 @@ class MulhouseGame {
         this.flashInfo.setUrgentMessage(
           finished.clearMessage || "VOIE LIBRE ! EN AVANT VERS L'HÔTEL DE VILLE !"
         );
+        // Déclenchement automatique une fois le parvis de l'Hôtel de Ville sécurisé
+        if (
+          finished.id === 'arena_hotel_de_ville' &&
+          !this.klappersteinAutoTriggered &&
+          !this.klappersteinModal.isCompleted()
+        ) {
+          this.klappersteinAutoDelay = 0.65;
+        }
       }
     }
   }
@@ -1086,18 +1100,36 @@ class MulhouseGame {
       return;
     }
 
-    // Déclencheur clavier sur le parvis de l'Hôtel de Ville (Entrée ou F devant le Klapperstein)
+    // Déclencheur Klapperstein sur le parvis de l'Hôtel de Ville (auto après arène sécurisée, zone parvis, ou Entrée/F)
     if (
       !this.carnet.open &&
-      !this.activeArena &&
       !(this.bob && this.bob.mounted) &&
-      !this.fleeingCrowd.isIntroBlocking() &&
-      isPlayerInKlappersteinZone(this.player) &&
-      (this.input.justPressed.has('Enter') || this.input.justPressed.has('KeyF'))
+      !this.fleeingCrowd.isIntroBlocking()
     ) {
-      this.openKlappersteinModal();
-      this.input.endFrame();
-      return;
+      if (this.klappersteinAutoDelay > 0) {
+        this.klappersteinAutoDelay = Math.max(0, this.klappersteinAutoDelay - dt);
+        if (this.klappersteinAutoDelay === 0 && !this.klappersteinAutoTriggered) {
+          this.openKlappersteinModal();
+          this.input.endFrame();
+          return;
+        }
+      }
+
+      const inParvis = isPlayerInKlappersteinZone(this.player);
+      const manualTrigger =
+        inParvis &&
+        (this.input.justPressed.has('Enter') || this.input.justPressed.has('KeyF'));
+      const autoParvisTrigger =
+        inParvis &&
+        !this.activeArena &&
+        !this.klappersteinAutoTriggered &&
+        !this.klappersteinModal.isCompleted();
+
+      if (manualTrigger || autoParvisTrigger) {
+        this.openKlappersteinModal();
+        this.input.endFrame();
+        return;
+      }
     }
 
     if (this.carnet.open) {

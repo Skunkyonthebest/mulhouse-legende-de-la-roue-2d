@@ -20,15 +20,15 @@ const _klapFloorY = _hdvSeg?.floorY ?? 236;
 export const KLAPPERSTEIN_PARVIS_ZONE = {
   segmentId: 'TAB-10',
   centerX: _klapCenterX,
-  minX: _klapCenterX - 58,
-  maxX: _klapCenterX + 58,
+  minX: _klapCenterX - 68,
+  maxX: _klapCenterX + 68,
   floorY: _klapFloorY,
-  // Zone cliquable en coordonnées monde (pierre sur la façade + repère parvis)
+  // Zone cliquable généreuse en coordonnées monde (pierre sur la façade + repère parvis)
   clickRect: {
-    x: _klapCenterX - 46,
-    y: _klapFloorY - 96,
-    w: 92,
-    h: 96,
+    x: _klapCenterX - 66,
+    y: _klapFloorY - 104,
+    w: 132,
+    h: 108,
   },
 };
 
@@ -50,11 +50,10 @@ export function renderKlappersteinParvisMarker(
   ctx,
   camera,
   player,
-  { completed = false, arenaBusy = false, animTime = 0 } = {}
+  { completed = false, animTime = 0 } = {}
 ) {
-  if (arenaBusy) return;
   const z = KLAPPERSTEIN_PARVIS_ZONE;
-  if (!camera || !camera.isVisible(z.centerX - 60, 120)) return;
+  if (!camera || !camera.isVisible(z.centerX - 68, 136)) return;
 
   const inRange = isPlayerInKlappersteinZone(player);
   const pulse = 0.5 + 0.5 * Math.sin(animTime * 4.2);

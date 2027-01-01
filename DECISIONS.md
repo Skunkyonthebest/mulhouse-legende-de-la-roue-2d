@@ -11,7 +11,7 @@
 - **Décision** : Le ticker permanent `src/ui/flashInfo.js` étant volontairement masqué depuis le Jalon 2.18 pour maximiser l'espace de jeu, l'activation et la victoire du mini-jeu appellent `flashInfo.setUrgentMessage(...)` **et** affichent une bannière **FLASH INFO éphémère (`~3,8 s`)** superposée proprement sans réintroduire de bandeau permanent en combat.
 
 ## 3. Zone de déclenchement sur le parvis (`TAB-10`)
-- **Décision** : La zone d'interaction est ancrée juste sous le Klapperstein sculpté de la façade de l'Hôtel de Ville (`worldX = 4320 + 186 = 4506`, plage `x ∈ [4456, 4556]`). Elle est interactive dès qu'aucune arène de combat active ni modale Poe ne bloque l'action, et accessible au clic/tap direct sur sa pastille ou au clavier (`E` / `↑` / `Entrée` dans la zone).
+- **Décision** : La zone d'interaction est ancrée juste sous le Klapperstein sculpté de la façade de l'Hôtel de Ville (`worldX = 4320 + 186 = 4506`, plage `x ∈ [4438, 4574]`). Le repère lumineux reste visible et cliquable/tactile à tout moment sur `TAB-10` (même pendant l'arène, avec pause propre du combat), et le mini-jeu s'ouvre également automatiquement (une seule fois par partie si non encore résolu) `0,65 s` après la sécurisation de l'arène `arena_hotel_de_ville` ou au passage sur le parvis libre. Si le joueur clique sur « Quitter », il poursuit librement vers le Temple (`TAB-11`) sans réouverture automatique.
 
 ## 4. Acte 3 — Arrivée prématurée sur l'Hôtel de Ville `(5,4)`
 - **Décision** : Tenter d'entrer sur la case d'arrivée `(5,4)` avant d'avoir traversé les 4 témoins (`Barbel`, `Claus`, `Ursel`, `Hans`) est **rejeté** par le moteur pur `src/systems/klappersteinGrid.js` (`reason: 'missing_witnesses'`) avec affichage d'un message clair dans la modale.
